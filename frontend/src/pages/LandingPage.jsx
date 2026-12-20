@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { CINEMA_IMAGES } from '../assets/images';
-import BrandLogo from '../components/BrandLogo';
 import StreamingPlatformHub from '../components/StreamingPlatformHub';
 
 const FEATURES = [
@@ -61,18 +60,18 @@ const FEATURES = [
 const STEPS = [
   {
     step: '01',
-    title: 'Create a Private Room',
-    desc: 'Name your screening, set up to 5 seats, and generate a private room code and invite link instantly.',
+    title: 'Create a Room',
+    desc: 'Pick Private (invite/code only, up to 5 seats) or Public (open in the community lobby for YouTube watch parties).',
   },
   {
     step: '02',
-    title: 'Drop One-Tap Invites',
-    desc: 'Invite friends directly from your Squad or share your room code—only invited members can enter.',
+    title: 'Invite or Discover',
+    desc: 'Share a private room link with your friends, or let anyone join your open public room directly.',
   },
   {
     step: '03',
     title: 'Press Play & React Live',
-    desc: 'Load a YouTube video or upload your own file, tap Ready, and watch together with live chat and voice/video calls.',
+    desc: 'Load a YouTube video (or upload your own file in Private rooms), tap Ready, and watch together with live chat and calls.',
   },
 ];
 
@@ -92,14 +91,6 @@ const PREVIEW_CHAT = [
 export default function LandingPage() {
   const { user } = useAuth();
 
-  const scrollToSection = (e, id) => {
-    e.preventDefault();
-    const el = document.querySelector(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
-
   return (
     <div className="min-h-full overflow-x-clip bg-[#070B14] text-[#FFFFFF]">
       {/* HERO SECTION + PRODUCT PREVIEW */}
@@ -116,21 +107,18 @@ export default function LandingPage() {
 
         <div className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 sm:pb-20 sm:pt-14 lg:pb-24 lg:pt-16">
           <div className="mx-auto max-w-4xl text-center">
-            <div className="mb-5 flex justify-center">
-              <BrandLogo size="lg" showWordmark={false} />
-            </div>
-
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#101827] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#FFFFFF]">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#101827] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFFFFF]">
               <Zap className="h-3.5 w-3.5 fill-current text-[#00D4FF]" />
-              <span>CINOVA SyncWorld · Private Watch Parties</span>
+              <span>Private &amp; Public Watch Parties</span>
             </div>
 
             <h1 className="font-display text-4xl font-bold leading-[1.08] tracking-tight text-[#FFFFFF] sm:text-5xl lg:text-6xl xl:text-7xl">
-              Different Screens.{' '}
-              <span className="text-[#00D4FF]">Same Madness.</span>
+              Different Screens.
+              <br />
+              <span className="whitespace-nowrap text-[#00D4FF]">Same Madness.</span>
             </h1>
 
-            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#A1AAB8] sm:text-lg">
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#B0BAC9] sm:text-lg">
               Your friends. Your favorite videos. One perfectly synchronized watch party.
             </p>
 
@@ -140,7 +128,7 @@ export default function LandingPage() {
                   to="/dashboard"
                   className="btn-primary inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-sm font-bold sm:text-base"
                 >
-                  Open Command Lounge
+                  Open Dashboard
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               ) : (
@@ -154,21 +142,20 @@ export default function LandingPage() {
                 </Link>
               )}
 
-              <a
-                href="#features"
-                onClick={(e) => scrollToSection(e, '#features')}
+              <Link
+                to="/rooms"
                 className="btn-secondary inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold sm:text-base"
               >
-                Explore Features
-              </a>
+                Browse Public Rooms
+              </Link>
             </div>
 
             {!user && (
-              <p className="mt-4 text-xs text-[#A1AAB8]">
+              <p className="mt-3 text-xs text-[#B0BAC9]">
                 Already have an account?{' '}
                 <Link
                   to="/login"
-                  className="font-semibold text-[#00B7FF] underline-offset-4 hover:underline"
+                  className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-[#00B7FF] underline-offset-4 hover:underline"
                 >
                   Sign In
                 </Link>
@@ -177,7 +164,13 @@ export default function LandingPage() {
           </div>
 
           {/* PROMINENT PRODUCT PREVIEW — Real CINOVA Watch Room Layout */}
-          <div className="mx-auto mt-12 max-w-6xl rounded-2xl border border-[#263449] bg-[#101827] p-3 sm:mt-14 sm:p-5">
+          <div className="mx-auto mt-10 max-w-6xl rounded-2xl border border-[#263449] bg-[#101827] p-3 sm:mt-12 sm:p-5">
+            <div className="mb-2.5 flex items-center justify-between px-1 text-[11px] font-semibold uppercase tracking-widest text-[#8896AB]">
+              <span>Watch Room Preview</span>
+              <span className="rounded-full border border-[#263449] bg-[#050B18] px-2.5 py-0.5 text-[10px]">
+                Interactive inside rooms
+              </span>
+            </div>
             {/* Mock Watch Room Top Header Bar */}
             <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#263449] bg-[#050B18] px-4 py-3">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -220,7 +213,7 @@ export default function LandingPage() {
                     </div>
                     <span className="inline-flex items-center gap-1.5 text-[11px] text-[#A1AAB8]">
                       <Wifi className="h-3 w-3 text-emerald-400" />
-                      Real-Time Socket.IO Sync
+                      Real-Time Live Sync
                     </span>
                   </div>
 
@@ -416,7 +409,7 @@ export default function LandingPage() {
                     </div>
                   </div>
                   <span className="rounded-full border border-[#008CFF] bg-[#0B1A33] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#00D4FF]">
-                    Socket.IO Sync
+                    Live Sync
                   </span>
                 </div>
               </div>
@@ -433,10 +426,10 @@ export default function LandingPage() {
               <span className="text-[#00D4FF]">Zero Digital Distance.</span>
             </h2>
 
-            <p className="text-sm leading-relaxed text-[#A1AAB8] sm:text-base">
+            <p className="text-sm leading-relaxed text-[#B0BAC9] sm:text-base">
               Screen-sharing compresses quality and drifts audio out of sync. CINOVA plays uploaded
-              videos and embedded YouTube streams directly in each viewer’s room while Socket.IO
-              keeps play, pause, and seek aligned in real time.
+              videos and embedded YouTube streams directly in each viewer’s room while keeping
+              play, pause, and seek aligned in real time.
             </p>
 
             <div className="grid gap-4 sm:grid-cols-2">

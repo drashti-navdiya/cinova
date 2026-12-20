@@ -29,6 +29,26 @@ import {
 } from './callSignaling.js';
 
 const chatNotifyThrottle = new Map(); // key: `${roomId}:${recipientId}` -> timestamp
+const CHAT_THROTTLE_TTL_MS = 5 * 60 * 1000;
+const CHAT_THROTTLE_MAX_ENTRIES = 5000;
+const pruneChatNotifyThrottle = (now = Date.now()) => {
+  for (const [key, ts] of chatNotifyThrottle.entries()) {
+    if (now - ts > CHAT_THROTTLE_TTL_MS) {
+      chatNotifyThrottle.delete(key);
+    }
+  }
+  if (chatNotifyThrottle.size > CHAT_THROTTLE_MAX_ENTRIES) {
+    const excess = chatNotifyThrottle.size - CHAT_THROTTLE_MAX_ENTRIES;
+    let removed = 0;
+    for (const key of chatNotifyThrottle.keys()) {
+      chatNotifyThrottle.delete(key);
+      removed += 1;
+      if (removed >= excess) break;
+    }
+  }
+};
+setInterval(() => pruneChatNotifyThrottle(), 5 * 60 * 1000).unref?.();
+
 const ALLOWED_REACTIONS = new Set(['❤️', '😂', '👍', '😮', '😢', '🔥', '👏', '🍿', '🎉']);
 
 const verifyActiveRoomAccess = async (roomId, userId) => {
@@ -51,6 +71,7 @@ export const registerSocketHandlers = (io) => {
     socket.join(`user:${user.id}`);
     socket.data.joinedRooms = new Set();
     socket.data.recentClientMsgIds = new Map();
+    socket.data.chatTimestamps = [];
 
     // Register multi-device presence with token expiry
     registerUserSocket(io, user.id, socket.id, socket.data.tokenExpMs).catch(() => {});
@@ -178,6 +199,16 @@ export const registerSocketHandlers = (io) => {
           return;
         }
 
+        if (access.room.visibility === 'public') {
+          if (typeof ack === 'function') {
+            ack({
+              success: false,
+              message: 'Uploaded videos are disabled in Public Rooms. Use synchronized YouTube links instead.',
+            });
+          }
+          return;
+        }
+
         const [videoRows] = await db.query(
           `SELECT id, title FROM videos
            WHERE id = ? AND room_id = ? AND status = 'available' LIMIT 1`,
@@ -257,9 +288,21 @@ export const registerSocketHandlers = (io) => {
           return;
         }
 
-        const { member } = access;
+        const { room, member } = access;
         if (!parsedVideoId) {
           if (typeof ack === 'function') ack({ success: false, message: 'No active video selected.' });
+          return;
+        }
+
+        // Verify the video actually belongs to this room and is available
+        const [videoCheck] = await db.query(
+          `SELECT id FROM videos WHERE id = ? AND room_id = ? AND status = 'available' LIMIT 1`,
+          [parsedVideoId, parsedRoomId]
+        );
+        if (videoCheck.length === 0) {
+          if (typeof ack === 'function') {
+            ack({ success: false, message: 'Selected video does not belong to this room.' });
+          }
           return;
         }
 
@@ -297,6 +340,19 @@ export const registerSocketHandlers = (io) => {
         const access = await verifyActiveRoomAccess(parsedRoomId, user.id);
         if (access.error) {
           if (typeof ack === 'function') ack({ success: false, message: access.error });
+          return;
+        }
+
+        // In PUBLIC rooms, enforce host-only playback controls so visitors cannot hijack playback
+        const isHost =
+          access.member.role === 'host' || Number(access.room.creator_id) === Number(user.id);
+        if (access.room.visibility === 'public' && !isHost) {
+          if (typeof ack === 'function') {
+            ack({
+              success: false,
+              message: 'Only the host can control playback in a Public Room.',
+            });
+          }
           return;
         }
 
@@ -445,6 +501,19 @@ export const registerSocketHandlers = (io) => {
           return;
         }
 
+        // Lightweight per-socket chat rate limit (max 12 messages per 5 seconds)
+        const nowTs = Date.now();
+        socket.data.chatTimestamps = (socket.data.chatTimestamps || []).filter(
+          (t) => nowTs - t < 5000
+        );
+        if (socket.data.chatTimestamps.length >= 12) {
+          if (typeof ack === 'function') {
+            ack({ success: false, message: 'You are sending messages too fast. Please slow down.' });
+          }
+          return;
+        }
+        socket.data.chatTimestamps.push(nowTs);
+
         const access = await verifyActiveRoomAccess(parsedRoomId, user.id);
         if (access.error) {
           if (typeof ack === 'function') ack({ success: false, message: access.error });
@@ -497,6 +566,9 @@ export const registerSocketHandlers = (io) => {
               const lastSent = chatNotifyThrottle.get(throttleKey) || 0;
               if (now - lastSent < 25 * 1000) continue;
               chatNotifyThrottle.set(throttleKey, now);
+              if (chatNotifyThrottle.size > CHAT_THROTTLE_MAX_ENTRIES) {
+                pruneChatNotifyThrottle(now);
+              }
 
               await createNotification(
                 {

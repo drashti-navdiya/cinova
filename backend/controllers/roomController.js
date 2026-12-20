@@ -10,7 +10,7 @@ import {
   getRoomMember,
   getRoomMembersWithStatus,
 } from '../services/roomService.js';
-import { areBuddies, expireRoomInvites } from '../services/buddyService.js';
+import { areBuddies, expireRoomInvites, expireUserRoomInvite } from '../services/buddyService.js';
 import { setRoomPlatformStream } from '../services/platformService.js';
 import { parseAndValidatePlatformUrl } from '../utils/platformValidator.js';
 import { safeDeleteFile } from '../utils/helpers.js';
@@ -18,7 +18,7 @@ import {
   createNotification,
   createNotificationsForUsers,
 } from '../services/notificationService.js';
-import { destroyRoomCall } from '../socket/callSignaling.js';
+import { destroyRoomCall, removeUserFromRoomCall } from '../socket/callSignaling.js';
 
 const createUniqueRoomIdentifiers = async (conn) => {
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -38,8 +38,20 @@ const createUniqueRoomIdentifiers = async (conn) => {
 export const createRoom = async (req, res) => {
   const conn = await db.getConnection();
   try {
-    const { title, maxMembers, platformId = null, platformUrl = '', platformTitle = '' } = req.body || {};
+    const {
+      title,
+      maxMembers,
+      visibility = 'private',
+      category = '',
+      description = '',
+      platformId = null,
+      platformUrl = '',
+      platformTitle = '',
+    } = req.body || {};
     const cleanTitle = title && String(title).trim() ? String(title).trim() : `${req.user.name}'s Watch Party`;
+    const normalizedVisibility = String(visibility).toLowerCase() === 'public' ? 'public' : 'private';
+    const cleanCategory = String(category || '').trim().slice(0, 50) || null;
+    const cleanDescription = String(description || '').trim().slice(0, 400) || null;
     const parsedMax = Math.min(5, Math.max(1, Number(maxMembers) || 5));
 
     let platformInit = null;
@@ -47,6 +59,12 @@ export const createRoom = async (req, res) => {
       const validation = parseAndValidatePlatformUrl(platformUrl, platformId);
       if (!validation.valid) {
         return res.status(400).json({ success: false, message: validation.error });
+      }
+      if (normalizedVisibility === 'public' && !validation.platform.embedSupported) {
+        return res.status(400).json({
+          success: false,
+          message: 'Public rooms support synchronized YouTube links only.',
+        });
       }
       platformInit = validation;
     }
@@ -56,9 +74,18 @@ export const createRoom = async (req, res) => {
     const { roomCode, inviteToken } = await createUniqueRoomIdentifiers(conn);
 
     const [roomRes] = await conn.query(
-      `INSERT INTO rooms (room_code, invite_token, title, creator_id, max_members, status)
-       VALUES (?, ?, ?, ?, ?, 'active')`,
-      [roomCode, inviteToken, cleanTitle.slice(0, 150), req.user.id, parsedMax]
+      `INSERT INTO rooms (room_code, invite_token, title, category, description, creator_id, max_members, status, visibility)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+      [
+        roomCode,
+        inviteToken,
+        cleanTitle.slice(0, 150),
+        cleanCategory,
+        cleanDescription,
+        req.user.id,
+        parsedMax,
+        normalizedVisibility,
+      ]
     );
     const roomId = roomRes.insertId;
 
@@ -163,13 +190,260 @@ export const listMyRooms = async (req, res) => {
   }
 };
 
-export const getRoomByInvite = async (req, res) => {
+/**
+ * Lists active PUBLIC rooms only. Never exposes private rooms, invite tokens, room codes,
+ * member emails, or private uploaded video details.
+ */
+export const listPublicRooms = async (req, res) => {
   try {
-    const { inviteToken } = req.params;
+    const q = String(req.query.q || '').trim().slice(0, 100);
+    const category = String(req.query.category || '').trim().slice(0, 50);
+
+    const conditions = [`r.visibility = 'public'`, `r.status = 'active'`];
+    const params = [];
+
+    if (q) {
+      const like = `%${q}%`;
+      conditions.push(`(r.title LIKE ? OR r.description LIKE ? OR u.name LIKE ?)`);
+      params.push(like, like, like);
+    }
+    if (category && category.toLowerCase() !== 'all') {
+      conditions.push(`LOWER(r.category) = LOWER(?)`);
+      params.push(category);
+    }
+
+    const userId = req.user?.id ? Number(req.user.id) : null;
+    const membershipSelect = userId
+      ? `(SELECT rm_me.status FROM room_members rm_me WHERE rm_me.room_id = r.id AND rm_me.user_id = ? LIMIT 1) AS my_membership_status,`
+      : `NULL AS my_membership_status,`;
+    const queryParams = userId ? [userId, ...params] : params;
+
     const [rows] = await db.query(
       `SELECT
-         r.id, r.room_code, r.invite_token, r.title, r.creator_id, r.max_members, r.status, r.created_at,
+         r.id,
+         r.title,
+         r.category,
+         r.description,
+         r.visibility,
+         r.max_members,
+         r.status,
+         r.created_at,
+         r.creator_id,
          u.name AS creator_name,
+         u.avatar AS creator_avatar,
+         ${membershipSelect}
+         (
+           SELECT COUNT(*)
+           FROM room_members rm2
+           WHERE rm2.room_id = r.id AND rm2.status = 'active'
+         ) AS active_member_count,
+         ps.source_type AS playback_source_type,
+         ps.platform_name AS playback_platform_name,
+         ps.external_title AS playback_external_title,
+         ps.external_video_id AS playback_external_video_id,
+         ps.embed_supported AS playback_embed_supported,
+         ps.is_playing AS playback_is_playing
+       FROM rooms r
+       JOIN users u ON u.id = r.creator_id
+       LEFT JOIN playback_states ps ON ps.room_id = r.id
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY active_member_count DESC, r.updated_at DESC
+       LIMIT 60`,
+      queryParams
+    );
+
+    const rooms = rows.map((r) => {
+      const isYoutube =
+        r.playback_source_type === 'external' &&
+        Boolean(r.playback_embed_supported) &&
+        Boolean(r.playback_external_video_id);
+      const isFull = Number(r.active_member_count || 0) >= Number(r.max_members || 5);
+      return {
+        id: r.id,
+        title: r.title,
+        category: r.category || null,
+        description: r.description || null,
+        visibility: r.visibility,
+        status: r.status,
+        max_members: Number(r.max_members || 5),
+        active_member_count: Number(r.active_member_count || 0),
+        is_full: isFull,
+        creator_id: r.creator_id,
+        creator_name: r.creator_name,
+        creator_avatar: r.creator_avatar || null,
+        created_at: r.created_at,
+        my_membership_status: r.my_membership_status || null,
+        media_title: isYoutube ? r.playback_external_title || 'YouTube Watch Party' : null,
+        media_platform: isYoutube ? r.playback_platform_name || 'YouTube' : null,
+        media_thumbnail: isYoutube
+          ? `https://img.youtube.com/vi/${r.playback_external_video_id}/hqdefault.jpg`
+          : null,
+        is_playing: Boolean(r.playback_is_playing),
+      };
+    });
+
+    return res.json({ success: true, rooms });
+  } catch (error) {
+    console.error('[Rooms] List public rooms error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to load public rooms.' });
+  }
+};
+
+/**
+ * Joins a PUBLIC room directly by roomId without needing an invitation code.
+ * Private rooms are strictly rejected here.
+ */
+export const joinPublicRoom = async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const roomId = Number(req.params.roomId);
+    if (!roomId) {
+      return res.status(400).json({ success: false, message: 'Invalid room ID.' });
+    }
+
+    await conn.beginTransaction();
+
+    const [roomRows] = await conn.query(
+      `SELECT * FROM rooms WHERE id = ? LIMIT 1 FOR UPDATE`,
+      [roomId]
+    );
+    const room = roomRows[0];
+    if (!room) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Room not found.' });
+    }
+    if (room.visibility !== 'public') {
+      await conn.rollback();
+      return res.status(403).json({
+        success: false,
+        message: 'This room is private. You need a valid invitation link or room code to join.',
+      });
+    }
+    if (room.status !== 'active') {
+      await conn.rollback();
+      return res.status(410).json({
+        success: false,
+        message: `This room has been ${room.status} and can no longer be joined.`,
+      });
+    }
+
+    const existingMember = await getRoomMember(room.id, req.user.id, conn);
+    if (existingMember?.status === 'removed') {
+      const [approvedReqs] = await conn.query(
+        `SELECT id FROM room_member_rejoin_requests
+         WHERE room_id = ? AND user_id = ? AND status = 'approved'
+         ORDER BY reviewed_at DESC LIMIT 1`,
+        [room.id, req.user.id]
+      );
+      if (approvedReqs.length === 0) {
+        const [pendingReqs] = await conn.query(
+          `SELECT id FROM room_member_rejoin_requests
+           WHERE room_id = ? AND user_id = ? AND status = 'pending' LIMIT 1`,
+          [room.id, req.user.id]
+        );
+        await conn.rollback();
+        return res.status(403).json({
+          success: false,
+          code: 'REMOVED_REQUIRES_APPROVAL',
+          roomId: room.id,
+          hasPendingRequest: pendingReqs.length > 0,
+          message: 'You were removed from this room by the host. Request host approval to rejoin.',
+        });
+      }
+    }
+
+    let joinedFreshly = false;
+    if (!existingMember || existingMember.status !== 'active') {
+      const currentCount = await getActiveMemberCount(room.id, conn);
+      const effectiveMax = Math.min(5, Number(room.max_members || 5));
+      if (currentCount >= effectiveMax) {
+        await conn.rollback();
+        return res.status(409).json({
+          success: false,
+          code: 'ROOM_FULL',
+          message: `This room is full (${effectiveMax}/${effectiveMax} seats).`,
+        });
+      }
+
+      if (!existingMember) {
+        const role = Number(room.creator_id) === Number(req.user.id) ? 'host' : 'member';
+        await conn.query(
+          `INSERT INTO room_members (room_id, user_id, role, status) VALUES (?, ?, ?, 'active')`,
+          [room.id, req.user.id, role]
+        );
+      } else {
+        await conn.query(
+          `UPDATE room_members SET status = 'active', left_at = NULL, rejoined_at = NOW() WHERE id = ?`,
+          [existingMember.id]
+        );
+      }
+      joinedFreshly = true;
+    }
+
+    await conn.query(
+      `UPDATE rooms SET empty_since = NULL, empty_expires_at = NULL WHERE id = ?`,
+      [room.id]
+    );
+
+    let systemMsg = null;
+    if (joinedFreshly) {
+      systemMsg = await addSystemMessage(room.id, `${req.user.name} joined the room.`, conn);
+    }
+
+    await conn.commit();
+
+    const io = req.app.get('io');
+    if (io && joinedFreshly) {
+      const members = await getRoomMembersWithStatus(room.id);
+      io.to(`room:${room.id}`).emit('room:members_updated', { roomId: room.id, members });
+      if (systemMsg) {
+        io.to(`room:${room.id}`).emit('chat:message', systemMsg);
+      }
+    }
+
+    const payload = await getFullRoomPayload(room.id, req.user.id);
+    return res.json({
+      success: true,
+      message: 'Joined public room successfully.',
+      ...payload,
+    });
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    console.error('[Rooms] Join public room error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to join public room.' });
+  } finally {
+    conn.release();
+  }
+};
+
+export const getRoomByInvite = async (req, res) => {
+  try {
+    const rawToken = String(req.params.inviteToken || '').trim();
+    if (!rawToken) {
+      return res.status(400).json({ success: false, message: 'Invalid invitation link.' });
+    }
+
+    // Long cryptographic invite tokens (32 hex chars) can be previewed before login.
+    // Short room codes require authentication to prevent anonymous room enumeration.
+    const isLongInviteToken = /^[a-f0-9]{24,}$/i.test(rawToken);
+    if (!isLongInviteToken && !req.user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Please sign in to look up a room by room code.',
+      });
+    }
+
+    const whereClause = isLongInviteToken
+      ? `r.invite_token = ?`
+      : `UPPER(r.room_code) = UPPER(?)`;
+
+    // NEVER return invite_token in this preview endpoint!
+    const [rows] = await db.query(
+      `SELECT
+         r.id, r.room_code, r.title, r.category, r.description, r.visibility,
+         r.creator_id, r.max_members, r.status, r.created_at,
+         u.name AS creator_name,
+         u.avatar AS creator_avatar,
          (
            SELECT COUNT(*)
            FROM room_members rm
@@ -177,9 +451,9 @@ export const getRoomByInvite = async (req, res) => {
          ) AS active_member_count
        FROM rooms r
        JOIN users u ON u.id = r.creator_id
-       WHERE r.invite_token = ? OR UPPER(r.room_code) = UPPER(?)
+       WHERE ${whereClause}
        LIMIT 1`,
-      [inviteToken, inviteToken]
+      [rawToken]
     );
 
     const room = rows[0];
@@ -426,8 +700,18 @@ export const leaveRoom = async (req, res) => {
     }
 
     const io = req.app.get('io');
-    await expireRoomInvites(roomId, io);
+    if (remainingActive === 0) {
+      await expireRoomInvites(roomId, io);
+    } else {
+      await expireUserRoomInvite(roomId, req.user.id, io);
+    }
     if (io) {
+      removeUserFromRoomCall(io, roomId, req.user.id, 'left');
+      const leavingSockets = await io.in(`user:${req.user.id}`).fetchSockets();
+      for (const s of leavingSockets) {
+        s.leave(`room:${roomId}`);
+        s.data?.joinedRooms?.delete(roomId);
+      }
       const members = await getRoomMembersWithStatus(roomId);
       io.to(`room:${roomId}`).emit('room:members_updated', { roomId, members });
       io.to(`room:${roomId}`).emit('chat:message', systemMsg);
@@ -607,7 +891,8 @@ export const removeMember = async (req, res) => {
 
     const members = await getRoomMembersWithStatus(roomId);
     const io = req.app.get('io');
-    await expireRoomInvites(roomId, io);
+    // Only expire pending invites addressed to the removed member — do NOT disrupt other members' invites!
+    await expireUserRoomInvite(roomId, targetUserId, io);
 
     await createNotification(
       {
@@ -623,7 +908,10 @@ export const removeMember = async (req, res) => {
     );
 
     if (io) {
-      // Notify the removed user & force-leave their sockets from this room immediately
+      // Remove from active WebRTC call immediately
+      removeUserFromRoomCall(io, roomId, targetUserId, 'removed');
+
+      // Notify the removed user & force-leave their sockets from this room and joinedRooms state immediately
       io.to(`user:${targetUserId}`).emit('room:member_removed', {
         roomId,
         roomTitle: room.title,
@@ -632,6 +920,7 @@ export const removeMember = async (req, res) => {
       const userSockets = await io.in(`user:${targetUserId}`).fetchSockets();
       for (const s of userSockets) {
         s.leave(`room:${roomId}`);
+        s.data?.joinedRooms?.delete(roomId);
       }
 
       // Update remaining members
@@ -1102,11 +1391,30 @@ export const deleteRoom = async (req, res) => {
       const ph = videoIds.map(() => '?').join(',');
       await conn.query(`DELETE FROM playback_readiness WHERE video_id IN (${ph})`, videoIds);
       await conn.query(`DELETE FROM watch_progress WHERE video_id IN (${ph})`, videoIds);
-      await conn.query(`DELETE FROM watch_history WHERE video_id IN (${ph})`, videoIds);
+
+      // Preserve personal watch history per project requirements:
+      // snapshot video/room titles and detach FK references instead of deleting history!
+      await conn.query(
+        `UPDATE watch_history wh
+         JOIN videos v ON v.id = wh.video_id
+         SET wh.video_title_snapshot = COALESCE(wh.video_title_snapshot, v.title),
+             wh.room_title_snapshot = COALESCE(wh.room_title_snapshot, ?),
+             wh.video_id = NULL,
+             wh.last_room_id = CASE WHEN wh.last_room_id = ? THEN NULL ELSE wh.last_room_id END
+         WHERE wh.video_id IN (${ph})`,
+        [room.title, roomId, ...videoIds]
+      );
     }
 
     await conn.query(`DELETE FROM playback_states WHERE room_id = ?`, [roomId]);
-    await conn.query(`DELETE FROM watch_history WHERE last_room_id = ?`, [roomId]);
+    // Detach last_room_id without deleting watch_history rows belonging to videos from OTHER rooms
+    await conn.query(
+      `UPDATE watch_history
+       SET room_title_snapshot = COALESCE(room_title_snapshot, ?),
+           last_room_id = NULL
+       WHERE last_room_id = ?`,
+      [room.title, roomId]
+    );
     await conn.query(`DELETE FROM videos WHERE room_id = ?`, [roomId]);
     await conn.query(`DELETE FROM room_invites WHERE room_id = ?`, [roomId]);
     await conn.query(`DELETE FROM room_member_rejoin_requests WHERE room_id = ?`, [roomId]);

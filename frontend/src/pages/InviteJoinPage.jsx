@@ -83,12 +83,20 @@ export default function InviteJoinPage() {
           <>
             <h1 className="font-display text-2xl font-bold text-white">Invitation Unavailable</h1>
             <p className="mt-2 text-sm text-red-300">{error}</p>
-            <Link
-              to="/dashboard"
-              className="btn-secondary mt-6 inline-block rounded-xl px-6 py-2.5 text-sm font-semibold"
-            >
-              Back to Dashboard
-            </Link>
+            <div className="mt-6 flex flex-col justify-center gap-2.5 sm:flex-row">
+              <Link
+                to={user ? '/dashboard' : '/'}
+                className="btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-xl px-6 py-2.5 text-sm font-semibold"
+              >
+                {user ? 'Back to Dashboard' : 'Back to Home'}
+              </Link>
+              <Link
+                to="/rooms"
+                className="btn-primary inline-flex min-h-[44px] items-center justify-center rounded-xl px-6 py-2.5 text-sm font-bold"
+              >
+                Browse Public Rooms
+              </Link>
+            </div>
           </>
         ) : (
           <>

@@ -13,7 +13,7 @@ import {
   Maximize,
   Minimize,
 } from 'lucide-react';
-import api, { getVideoStreamUrl } from '../services/api';
+import api, { fetchSignedVideoStreamUrl } from '../services/api';
 import { formatDuration, getRetentionLabel } from '../utils/format';
 import CinemaLoader from '../components/CinemaLoader';
 import VideoOverlayControls from '../components/VideoOverlayControls';
@@ -31,6 +31,7 @@ export default function SoloWatchPage() {
   const appliedInitialSeekRef = useRef(false);
 
   const [video, setVideo] = useState(null);
+  const [signedStreamUrl, setSignedStreamUrl] = useState('');
   const [savedPosition, setSavedPosition] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -57,6 +58,10 @@ export default function SoloWatchPage() {
         const { data } = await api.get(`/videos/${videoId}`);
         setVideo(data.video);
         setSavedPosition(Number(data.progress?.last_position_seconds || 0));
+        if (data.video?.status === 'available') {
+          const streamUrl = await fetchSignedVideoStreamUrl(videoId);
+          setSignedStreamUrl(streamUrl);
+        }
       } catch (err) {
         setError(err.response?.data?.message || 'Unable to load video.');
       } finally {
@@ -97,8 +102,18 @@ export default function SoloWatchPage() {
   };
 
   useEffect(() => {
+    const el = videoRef.current;
     return () => {
-      saveProgress(true);
+      if (el && video && video.status === 'available') {
+        api.post('/history/progress', {
+          videoId: video.id,
+          positionSeconds: el.currentTime || 0,
+          durationSeconds: Number.isFinite(el.duration) ? el.duration : video.duration_seconds,
+          watchedDeltaSeconds: 0,
+          isCompleted:
+            Number.isFinite(el.duration) && el.duration > 5 && el.currentTime / el.duration >= 0.95,
+        }).catch(() => {});
+      }
     };
   }, [video]);
 
@@ -177,7 +192,9 @@ export default function SoloWatchPage() {
           <div className="flex items-center gap-3.5">
             <Link
               to="/history"
-              className="btn-secondary rounded-xl p-2.5"
+              aria-label="Back to Watch History"
+              title="Back to Watch History"
+              className="btn-secondary inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl p-2.5"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
@@ -244,7 +261,7 @@ export default function SoloWatchPage() {
             >
               <video
                 ref={videoRef}
-                src={getVideoStreamUrl(video.id)}
+                src={signedStreamUrl || undefined}
                 playsInline
                 muted={isMuted}
                 onLoadedMetadata={handleLoadedMetadata}
@@ -340,6 +357,7 @@ export default function SoloWatchPage() {
                       setCurrentTime(target);
                       if (videoRef.current) videoRef.current.currentTime = target;
                     }}
+                    aria-label="Seek video position"
                     className="cinema-slider flex-1 cursor-pointer"
                   />
                   <span className="w-12 font-mono text-xs text-[#A1AAB8]">
@@ -392,6 +410,7 @@ export default function SoloWatchPage() {
                         setIsMuted(v === 0);
                         if (videoRef.current) videoRef.current.volume = v;
                       }}
+                      aria-label="Volume"
                       className={`cinema-slider ${
                         isFullscreen ? 'w-16 sm:w-24' : 'hidden w-20 sm:block'
                       }`}

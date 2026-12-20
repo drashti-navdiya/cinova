@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Zap } from 'lucide-react';
+import { Eye, EyeOff, LogIn, Zap } from 'lucide-react';
 import AssetSvgIcon from '../components/AssetSvgIcon';
 import { useAuth } from '../context/AuthContext';
 import { CINEMA_IMAGES } from '../assets/images';
@@ -30,9 +30,7 @@ export default function LoginPage() {
       setError(
         err.response?.data?.message ||
           (!err.response
-            ? err.message === 'Network Error'
-              ? 'Cannot reach the server. Check that the backend is running and CORS/VITE_API_URL are configured.'
-              : err.message
+            ? 'Unable to connect right now. Please check your internet connection and try again.'
             : 'Invalid email or password.')
       );
     } finally {
@@ -41,7 +39,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-hidden bg-[#070B14] px-4 py-12 text-white">
+    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-x-clip bg-[#070B14] px-4 py-8 text-white sm:py-12">
       <div className="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] lg:grid-cols-12">
         {/* Left Showcase */}
         <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[#263449] bg-[#050B18] p-8 lg:col-span-5 lg:flex">
@@ -50,10 +48,7 @@ export default function LoginPage() {
             className="absolute inset-0 bg-cover bg-center grayscale opacity-20"
             style={{ backgroundImage: `url(${CINEMA_IMAGES.electricCinema})` }}
           />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-[#050B18]/80"
-          />
+          <div aria-hidden="true" className="absolute inset-0 bg-[#050B18]/80" />
 
           <div className="relative">
             <BrandLogo size="md" showTagline />
@@ -67,29 +62,32 @@ export default function LoginPage() {
             <h2 className="font-display text-2xl font-bold leading-snug text-white">
               Your Squad. Your Screen. Your Rules.
             </h2>
-            <p className="text-xs leading-relaxed text-[#A1AAB8]">
-              Jump back into live watch rooms, accept direct squad invites, and pick up right where
-              you paused.
+            <p className="text-xs leading-relaxed text-[#B0BAC9]">
+              Jump back into live watch rooms, accept direct invites, and pick up right where you
+              paused.
             </p>
           </div>
         </div>
 
         {/* Right Form Panel */}
-        <div className="p-7 sm:p-10 lg:col-span-7">
+        <div className="p-6 sm:p-10 lg:col-span-7">
           <div className="mb-7">
             <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
-              <AssetSvgIcon name="logout" className="h-6 w-6 text-[#00B7FF]" />
+              <LogIn className="h-6 w-6 text-[#00B7FF]" aria-hidden="true" />
             </div>
             <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
-              Back for another round
+              Sign in to CINOVA
             </h1>
-            <p className="mt-1 text-sm text-[#A1AAB8]">
-              Sign in to enter your watch rooms and Replay Vault.
+            <p className="mt-1 text-sm text-[#B0BAC9]">
+              Welcome back — enter your watch rooms and Watch History.
             </p>
           </div>
 
           {error && (
-            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-500/45 bg-[#1c090c] p-3.5 text-sm text-red-200">
+            <div
+              role="alert"
+              className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-500/45 bg-[#1c090c] p-3.5 text-sm text-red-200"
+            >
               <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-red-400" />
               <span>{error}</span>
             </div>
@@ -97,46 +95,64 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]">
+              <label
+                htmlFor="login-email"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#B0BAC9]"
+              >
                 Email Address
               </label>
               <div className="relative">
                 <AssetSvgIcon
                   name="mail"
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#718096]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8896AB]"
                 />
                 <input
+                  id="login-email"
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="alex@example.com"
-                  className="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm outline-none"
+                  className="input-field min-h-[44px] w-full rounded-xl py-3 pl-10 pr-4 text-sm outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]">
-                Password
-              </label>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="login-password"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#B0BAC9]"
+                >
+                  Password
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold text-[#00B7FF] transition-colors hover:text-white"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <AssetSvgIcon
                   name="lock"
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#718096]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8896AB]"
                 />
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="input-field w-full rounded-xl py-3 pl-10 pr-11 text-sm outline-none"
+                  className="input-field min-h-[44px] w-full rounded-xl py-3 pl-10 pr-12 text-sm outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-[#A1AAB8] transition-colors hover:text-white"
+                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#B0BAC9] transition-colors hover:bg-[#131D2D] hover:text-white"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -147,13 +163,13 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="btn-primary mt-2 w-full rounded-xl py-3.5 text-sm font-bold disabled:opacity-60"
+              className="btn-primary mt-2 min-h-[48px] w-full rounded-xl py-3.5 text-sm font-bold disabled:opacity-60"
             >
               {submitting ? 'Signing In...' : 'Sign In'}
             </button>
           </form>
 
-          <p className="mt-7 text-center text-sm text-[#A1AAB8]">
+          <p className="mt-7 text-center text-sm text-[#B0BAC9]">
             New to CINOVA?{' '}
             <Link
               to="/register"

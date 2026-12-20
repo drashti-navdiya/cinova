@@ -28,8 +28,8 @@
 
   /* Text Tokens */
   --color-cinova-text: #FFFFFF;
-  --color-cinova-secondary: #A1AAB8;
-  --color-cinova-muted: #718096;
+  --color-cinova-secondary: #B0BAC9;
+  --color-cinova-muted: #8896AB;
 }
 
 :root {
@@ -43,18 +43,18 @@
   --cinova-border-default: #263449;
   --cinova-border-active: #008CFF;
   --cinova-border-focus: #00B7FF;
-  --cinova-blue-deep: #0066FF;
-  --cinova-blue: #008CFF;
-  --cinova-blue-neon: #00B7FF;
+  --cinova-blue-deep: #0052CC;
+  --cinova-blue: #0073E6;
+  --cinova-blue-neon: #00A3FF;
   --cinova-blue-bright: #00D4FF;
   --cinova-blue-muted: rgba(0, 140, 255, 0.14);
-  --cinova-gradient-primary: linear-gradient(135deg, #0066FF 0%, #008CFF 55%, #00D4FF 100%);
-  --cinova-gradient-hover: linear-gradient(135deg, #0077FF 0%, #009EFF 55%, #1EE0FF 100%);
-  --cinova-shadow-accent: 0 0 0 1px rgba(0, 140, 255, 0.18), 0 10px 26px -14px rgba(0, 140, 255, 0.35);
-  --cinova-focus-ring: 0 0 0 3px rgba(0, 183, 255, 0.18);
+  --cinova-gradient-primary: linear-gradient(135deg, #0052CC 0%, #006CE0 58%, #0088F0 100%);
+  --cinova-gradient-hover: linear-gradient(135deg, #0060EB 0%, #007CF5 58%, #009EFF 100%);
+  --cinova-shadow-accent: 0 0 0 1px rgba(0, 140, 255, 0.22), 0 10px 26px -14px rgba(0, 140, 255, 0.45);
+  --cinova-focus-ring: 0 0 0 3px rgba(0, 183, 255, 0.22);
   --cinova-text: #FFFFFF;
-  --cinova-text-secondary: #A1AAB8;
-  --cinova-text-muted: #718096;
+  --cinova-text-secondary: #B0BAC9;
+  --cinova-text-muted: #8896AB;
 }
 
 @layer base {

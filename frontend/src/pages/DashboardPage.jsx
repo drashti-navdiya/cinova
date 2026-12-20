@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, ChevronDown, Clock, RotateCcw, Send, Share2, Trash2, X, Zap } from 'lucide-react';
+import { Check, ChevronDown, Clock, Globe, Lock, RotateCcw, Search, Send, Share2, Trash2, X, Zap } from 'lucide-react';
 import AssetSvgIcon from '../components/AssetSvgIcon';
 import api from '../services/api';
 import { getSocket } from '../services/socket';
@@ -25,6 +25,9 @@ export default function DashboardPage() {
   // Create room form
   const [roomTitle, setRoomTitle] = useState('');
   const [maxMembers, setMaxMembers] = useState(5);
+  const [visibility, setVisibility] = useState('private');
+  const [roomCategory, setRoomCategory] = useState('Movies');
+  const [roomDescription, setRoomDescription] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
 
@@ -45,7 +48,9 @@ export default function DashboardPage() {
   const [rejoiningRoomId, setRejoiningRoomId] = useState(null);
   const [launchingPlatformRoom, setLaunchingPlatformRoom] = useState(false);
   const [platformLaunchError, setPlatformLaunchError] = useState('');
-  const [roomFilter, setRoomFilter] = useState('all'); // 'all' | 'active' | 'past'
+  const [roomFilter, setRoomFilter] = useState('active'); // 'active' | 'past' | 'all'
+  const [roomSearch, setRoomSearch] = useState('');
+  const [visibleRoomsLimit, setVisibleRoomsLimit] = useState(6);
   const [activeDropdown, setActiveDropdown] = useState(null); // null | 'create' | 'join'
   const [hubUploadFile, setHubUploadFile] = useState(null);
   const [hubUploadTitle, setHubUploadTitle] = useState('');
@@ -227,12 +232,15 @@ export default function DashboardPage() {
       const { data } = await api.post('/rooms', {
         title: roomTitle.trim() || `${user.name}'s Watch Party`,
         maxMembers,
+        visibility,
+        category: visibility === 'public' ? roomCategory : null,
+        description: visibility === 'public' ? roomDescription.trim() : null,
       });
       navigate(`/room/${data.room.id}`);
     } catch (err) {
       setCreateError(
         err.response?.data?.message ||
-          'Cannot reach the backend server. Make sure the backend is running on port 5000.'
+          'Unable to create your room right now. Please check your connection and try again.'
       );
     } finally {
       setCreating(false);
@@ -269,7 +277,7 @@ export default function DashboardPage() {
       } else {
         setJoinError(
           resp?.message ||
-            'Cannot reach the backend server. Make sure the backend is running on port 5000.'
+            'Unable to join this room right now. Please check your connection and try again.'
         );
       }
     } finally {
@@ -325,6 +333,7 @@ export default function DashboardPage() {
   const onlineBuddyCount = buddies.filter((b) => b.is_online).length;
   const activeRoomsCount = rooms.filter((r) => r.status === 'active').length;
   const pastRoomsCount = rooms.length - activeRoomsCount;
+  const normalizedRoomSearch = roomSearch.trim().toLowerCase();
   const filteredRooms = [...rooms]
     .sort((a, b) => {
       if (a.status === 'active' && b.status !== 'active') return -1;
@@ -332,10 +341,16 @@ export default function DashboardPage() {
       return 0;
     })
     .filter((r) => {
-      if (roomFilter === 'active') return r.status === 'active';
-      if (roomFilter === 'past') return r.status !== 'active';
+      if (roomFilter === 'active' && r.status !== 'active') return false;
+      if (roomFilter === 'past' && r.status === 'active') return false;
+      if (normalizedRoomSearch) {
+        const hay = `${r.title || ''} ${r.creator_name || ''} ${r.room_code || ''}`.toLowerCase();
+        if (!hay.includes(normalizedRoomSearch)) return false;
+      }
       return true;
     });
+  const visibleRooms = filteredRooms.slice(0, visibleRoomsLimit);
+  const hiddenRoomsCount = Math.max(0, filteredRooms.length - visibleRooms.length);
 
   return (
     <div className="min-h-full overflow-x-clip bg-[#070B14] text-white">
@@ -556,26 +571,92 @@ export default function DashboardPage() {
               )}
 
               <form onSubmit={handleCreateRoom} className="space-y-4">
+                {/* Room Visibility Selector */}
+                <div>
+                  <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]">
+                    Room Visibility
+                  </span>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setVisibility('private')}
+                      aria-pressed={visibility === 'private'}
+                      className={`flex min-h-[74px] items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+                        visibility === 'private'
+                          ? 'border-[#008CFF] bg-[#0B1A33]'
+                          : 'border-[#263449] bg-[#050B18] hover:border-[#008CFF]'
+                      }`}
+                    >
+                      <span
+                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+                          visibility === 'private'
+                            ? 'border-[#00B7FF]/60 bg-[#008CFF] text-white'
+                            : 'border-[#263449] bg-[#131D2D] text-[#A1AAB8]'
+                        }`}
+                      >
+                        <Lock className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold text-white">Private Room</span>
+                        <span className="mt-0.5 block text-xs leading-snug text-[#A1AAB8]">
+                          Invite or code only. Supports uploaded videos &amp; YouTube.
+                        </span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setVisibility('public')}
+                      aria-pressed={visibility === 'public'}
+                      className={`flex min-h-[74px] items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+                        visibility === 'public'
+                          ? 'border-[#008CFF] bg-[#0B1A33]'
+                          : 'border-[#263449] bg-[#050B18] hover:border-[#008CFF]'
+                      }`}
+                    >
+                      <span
+                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+                          visibility === 'public'
+                            ? 'border-[#00B7FF]/60 bg-[#008CFF] text-white'
+                            : 'border-[#263449] bg-[#131D2D] text-[#A1AAB8]'
+                        }`}
+                      >
+                        <Globe className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold text-white">Public Room</span>
+                        <span className="mt-0.5 block text-xs leading-snug text-[#A1AAB8]">
+                          Listed in Public Rooms. Host controls playback (YouTube only).
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
                 <div className="grid gap-4 md:grid-cols-2 md:items-end">
                   <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]">
+                    <label
+                      htmlFor="create-room-title"
+                      className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                    >
                       Room Name (Optional)
                     </label>
                     <input
+                      id="create-room-title"
                       type="text"
                       value={roomTitle}
                       onChange={(e) => setRoomTitle(e.target.value)}
                       placeholder={`${user?.name || 'Movie'}'s Watch Party`}
                       maxLength={150}
-                      className="w-full rounded-xl border border-[#263449] bg-[#050B18] px-4 py-3 text-sm text-[#FFFFFF] placeholder:text-[#718096] transition-colors focus:border-[#00B7FF] focus:outline-none sm:text-base"
+                      className="w-full min-h-[44px] rounded-xl border border-[#263449] bg-[#050B18] px-4 py-3 text-sm text-[#FFFFFF] placeholder:text-[#8896AB] transition-colors focus:border-[#00B7FF] focus:outline-none sm:text-base"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]">
+                    <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]">
                       Max Seats
-                    </label>
-                    <div className="grid grid-cols-4 gap-2.5">
+                    </span>
+                    <div className="grid grid-cols-4 gap-2">
                       {[2, 3, 4, 5].map((n) => {
                         const selected = maxMembers === n;
                         return (
@@ -583,13 +664,13 @@ export default function DashboardPage() {
                             key={n}
                             type="button"
                             onClick={() => setMaxMembers(n)}
-                            className={`font-display rounded-xl border py-3 text-xs font-bold tracking-tight transition-colors sm:text-sm ${
+                            className={`font-display min-h-[44px] rounded-xl border py-2.5 text-xs font-bold tracking-tight transition-colors sm:text-sm ${
                               selected
                                 ? 'border-[#008CFF] bg-[#008CFF] text-[#FFFFFF]'
                                 : 'border-[#263449] bg-[#050B18] text-[#A1AAB8] hover:border-[#008CFF] hover:text-[#FFFFFF]'
                             }`}
                           >
-                            {n} Seats
+                            {n}
                           </button>
                         );
                       })}
@@ -597,13 +678,61 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
+                {visibility === 'public' && (
+                  <div className="grid gap-4 rounded-xl border border-[#1B263B] bg-[#050B18] p-4 md:grid-cols-12">
+                    <div className="md:col-span-4">
+                      <label
+                        htmlFor="create-room-category"
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                      >
+                        Category
+                      </label>
+                      <select
+                        id="create-room-category"
+                        value={roomCategory}
+                        onChange={(e) => setRoomCategory(e.target.value)}
+                        className="input-field min-h-[44px] w-full rounded-xl px-3.5 py-2.5 text-sm"
+                      >
+                        {['Movies', 'Music', 'Anime', 'Gaming', 'Trailers', 'Comedy', 'Study', 'Other'].map(
+                          (cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </div>
+                    <div className="md:col-span-8">
+                      <label
+                        htmlFor="create-room-desc"
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                      >
+                        Short Description (Optional)
+                      </label>
+                      <input
+                        id="create-room-desc"
+                        type="text"
+                        value={roomDescription}
+                        onChange={(e) => setRoomDescription(e.target.value)}
+                        maxLength={400}
+                        placeholder="e.g. Chill sci-fi trailers & soundtrack night"
+                        className="input-field min-h-[44px] w-full rounded-xl px-4 py-2.5 text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={creating}
-                  className="btn-primary font-display inline-flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold tracking-tight disabled:opacity-60 sm:text-base"
+                  className="btn-primary font-display inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold tracking-tight disabled:opacity-60 sm:text-base"
                 >
                   <AssetSvgIcon name="add" className="h-4 w-4 text-[#FFFFFF] sm:h-5 sm:w-5" />
-                  {creating ? 'Creating Room...' : 'Create Watch Room'}
+                  {creating
+                    ? 'Creating Room...'
+                    : visibility === 'public'
+                    ? 'Create Public Watch Room'
+                    : 'Create Private Watch Room'}
                 </button>
               </form>
             </div>
@@ -817,27 +946,57 @@ export default function DashboardPage() {
             </span>
           </div>
 
-          <div className="mb-5 flex justify-center">
-            <div className="grid w-full max-w-md grid-cols-3 gap-1 rounded-xl border border-[#263449] bg-[#101827] p-1">
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[#263449] bg-[#101827] p-1 sm:w-auto sm:min-w-[320px]">
               {[
-                { id: 'all', label: `All (${rooms.length})` },
                 { id: 'active', label: `Active (${activeRoomsCount})` },
                 { id: 'past', label: `Past (${pastRoomsCount})` },
+                { id: 'all', label: `All (${rooms.length})` },
               ].map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setRoomFilter(tab.id)}
-                  className={`font-display rounded-lg px-3 py-1.5 text-center text-xs font-bold tracking-tight transition-colors sm:py-2 sm:text-[13px] ${
+                  onClick={() => {
+                    setRoomFilter(tab.id);
+                    setVisibleRoomsLimit(6);
+                  }}
+                  className={`font-display min-h-[38px] rounded-lg px-3 py-1.5 text-center text-xs font-bold tracking-tight transition-colors sm:text-[13px] ${
                     roomFilter === tab.id
-                      ? 'bg-[#008CFF] text-[#FFFFFF]'
-                      : 'text-[#A1AAB8] hover:bg-[#131D2D] hover:text-[#FFFFFF]'
+                      ? 'bg-[#0073E6] text-[#FFFFFF]'
+                      : 'text-[#B0BAC9] hover:bg-[#131D2D] hover:text-[#FFFFFF]'
                   }`}
                 >
                   {tab.label}
                 </button>
               ))}
             </div>
+
+            {rooms.length > 3 && (
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8896AB]" />
+                <input
+                  type="search"
+                  value={roomSearch}
+                  onChange={(e) => {
+                    setRoomSearch(e.target.value);
+                    setVisibleRoomsLimit(6);
+                  }}
+                  placeholder="Search your rooms..."
+                  aria-label="Search your rooms"
+                  className="input-field min-h-[42px] w-full rounded-xl py-2 pl-9 pr-9 text-xs sm:text-sm"
+                />
+                {roomSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setRoomSearch('')}
+                    aria-label="Clear room search"
+                    className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#8896AB] hover:bg-[#131D2D] hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {loading ? (
@@ -850,20 +1009,27 @@ export default function DashboardPage() {
               ))}
             </div>
           ) : filteredRooms.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#263449] bg-[#101827] p-12 text-center">
-              <AssetSvgIcon name="movie" className="mx-auto h-10 w-10 text-[#718096]" />
+            <div className="rounded-2xl border border-dashed border-[#263449] bg-[#101827] p-10 text-center">
+              <AssetSvgIcon name="movie" className="mx-auto h-10 w-10 text-[#8896AB]" />
               <p className="mt-3 text-sm font-semibold text-white">
-                {rooms.length === 0 ? 'No rooms yet' : `No ${roomFilter} rooms`}
-              </p>
-              <p className="mt-1 text-xs text-[#A1AAB8]">
                 {rooms.length === 0
-                  ? "Create your first private room or enter a friend's room code above."
+                  ? 'No rooms yet'
+                  : normalizedRoomSearch
+                  ? 'No matching rooms found'
+                  : `No ${roomFilter} rooms`}
+              </p>
+              <p className="mt-1 text-xs text-[#B0BAC9]">
+                {rooms.length === 0
+                  ? "Create your first room or enter a friend's room code above."
+                  : normalizedRoomSearch
+                  ? 'Try a different keyword or clear the search.'
                   : 'Switch tabs above to view your other rooms.'}
               </p>
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredRooms.map((room) => {
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleRooms.map((room) => {
                 const isActive = room.status === 'active';
                 const isHost = Number(room.creator_id) === Number(user?.id) || room.my_role === 'host';
                 const isRemoved = room.my_membership_status === 'removed';
@@ -877,16 +1043,31 @@ export default function DashboardPage() {
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-display line-clamp-1 text-base font-bold text-white">
-                          {room.title}
-                        </h3>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          {room.visibility === 'public' ? (
+                            <Globe
+                              className="h-3.5 w-3.5 shrink-0 text-emerald-400"
+                              title="Public Room"
+                              aria-label="Public Room"
+                            />
+                          ) : (
+                            <Lock
+                              className="h-3.5 w-3.5 shrink-0 text-[#8896AB]"
+                              title="Private Room"
+                              aria-label="Private Room"
+                            />
+                          )}
+                          <h3 className="font-display line-clamp-1 text-base font-bold text-white">
+                            {room.title}
+                          </h3>
+                        </div>
                         <span
                           className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                             isRemoved && isActive
                               ? 'border border-amber-500/45 bg-[#291b06] text-amber-200'
                               : isActive
                               ? 'border border-[#008CFF] bg-[#0B1A33] text-white'
-                              : 'border border-[#1B263B] bg-[#131D2D] text-[#A1AAB8]'
+                              : 'border border-[#1B263B] bg-[#131D2D] text-[#B0BAC9]'
                           }`}
                         >
                           {isActive && !isRemoved && (
@@ -909,7 +1090,8 @@ export default function DashboardPage() {
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <AssetSvgIcon name="movie" className="h-3.5 w-3.5 text-[#A1AAB8]" />
-                          {room.available_video_count} videos
+                          {room.available_video_count}{' '}
+                          {Number(room.available_video_count) === 1 ? 'video' : 'videos'}
                         </span>
                       </div>
 
@@ -1021,7 +1203,31 @@ export default function DashboardPage() {
                   </div>
                 );
               })}
-            </div>
+              </div>
+
+              {(hiddenRoomsCount > 0 || (visibleRoomsLimit > 6 && filteredRooms.length > 6)) && (
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  {hiddenRoomsCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleRoomsLimit((n) => n + 6)}
+                      className="btn-secondary inline-flex min-h-[42px] items-center gap-2 rounded-xl px-5 py-2 text-xs font-bold"
+                    >
+                      Show More Rooms ({hiddenRoomsCount} more)
+                    </button>
+                  )}
+                  {visibleRoomsLimit > 6 && (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleRoomsLimit(6)}
+                      className="btn-ghost inline-flex min-h-[42px] items-center rounded-xl px-4 py-2 text-xs font-semibold"
+                    >
+                      Show Less
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </section>
 
@@ -1102,7 +1308,7 @@ export default function DashboardPage() {
                 <h2 className="font-display text-lg font-bold text-white">Delete Watch Room?</h2>
                 <p className="mt-1 text-xs leading-relaxed text-[#A1AAB8]">
                   Permanently delete <span className="font-semibold text-white">{roomToDelete.title}</span>?
-                  All participants will be notified and disconnected, and room videos/chat will be removed.
+                  All participants will be notified and disconnected, and room chat and uploaded files will be removed. Personal Watch History records will be preserved.
                 </p>
               </div>
             </div>

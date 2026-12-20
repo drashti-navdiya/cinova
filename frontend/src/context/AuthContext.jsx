@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import api from '../services/api';
-import { disconnectSocket } from '../services/socket';
+import api, { clearAuthToken, getAuthToken, setAuthToken } from '../services/api';
+import { disconnectSocket, getSocket } from '../services/socket';
 
 const AuthContext = createContext(null);
 
@@ -9,7 +9,7 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   const loadUser = useCallback(async () => {
-    const token = localStorage.getItem('cinecrew_token');
+    const token = getAuthToken();
     if (!token) {
       setUser(null);
       setLoading(false);
@@ -20,7 +20,7 @@ export const AuthProvider = ({ children }) => {
       const { data } = await api.get('/auth/me');
       setUser(data.user);
     } catch {
-      localStorage.removeItem('cinecrew_token');
+      clearAuthToken();
       setUser(null);
     } finally {
       setLoading(false);
@@ -34,11 +34,9 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
     if (!data?.token || !data?.user) {
-      throw new Error(
-        data?.message || 'Unexpected response from server. Check VITE_API_URL configuration.'
-      );
+      throw new Error(data?.message || 'Unable to sign in right now. Please try again.');
     }
-    localStorage.setItem('cinecrew_token', data.token);
+    setAuthToken(data.token);
     setUser(data.user);
     return data.user;
   };
@@ -46,11 +44,9 @@ export const AuthProvider = ({ children }) => {
   const register = async (name, email, password, avatar = null) => {
     const { data } = await api.post('/auth/register', { name, email, password, avatar });
     if (!data?.token || !data?.user) {
-      throw new Error(
-        data?.message || 'Unexpected response from server. Check VITE_API_URL configuration.'
-      );
+      throw new Error(data?.message || 'Unable to create your account right now. Please try again.');
     }
-    localStorage.setItem('cinecrew_token', data.token);
+    setAuthToken(data.token);
     setUser(data.user);
     return data.user;
   };
@@ -61,7 +57,7 @@ export const AuthProvider = ({ children }) => {
     } catch {
       // Proceed with local cleanup even if request fails
     } finally {
-      localStorage.removeItem('cinecrew_token');
+      clearAuthToken();
       disconnectSocket();
       setUser(null);
     }
@@ -69,6 +65,13 @@ export const AuthProvider = ({ children }) => {
 
   const updateUser = (updatedUser) => {
     setUser(updatedUser);
+  };
+
+  const refreshSessionToken = (newToken) => {
+    if (!newToken) return;
+    setAuthToken(newToken);
+    // Reconnect socket smoothly with the refreshed token version
+    getSocket();
   };
 
   return (
@@ -80,6 +83,7 @@ export const AuthProvider = ({ children }) => {
         register,
         logout,
         updateUser,
+        refreshSessionToken,
         refreshUser: loadUser,
       }}
     >

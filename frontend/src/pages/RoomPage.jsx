@@ -6,7 +6,9 @@ import {
   Check,
   CheckCheck,
   CornerUpLeft,
+  Globe,
   Loader2,
+  Lock,
   Maximize,
   Minimize,
   Pause,
@@ -22,7 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import AssetSvgIcon from '../components/AssetSvgIcon';
-import api, { getVideoStreamUrl } from '../services/api';
+import api, { fetchSignedVideoStreamUrl } from '../services/api';
 import { getSocket } from '../services/socket';
 import { useAuth } from '../context/AuthContext';
 import { useBuddies } from '../context/BuddyContext';
@@ -239,6 +241,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
   const [playbackDriftHigh, setPlaybackDriftHigh] = useState(false);
   const [syncPending, setSyncPending] = useState(false);
   const [videoReloadKey, setVideoReloadKey] = useState(0);
+  const [signedStreamUrl, setSignedStreamUrl] = useState('');
   const [syncNotice, setSyncNotice] = useState('');
   const syncPendingRef = useRef(false);
   const syncPendingTimerRef = useRef(null);
@@ -468,7 +471,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
         setIsCreator(Boolean(data.isCreator));
         playbackStateRef.current = data.playbackState;
         setPlaybackState(data.playbackState);
-        if (data.playbackState?.source_type === 'external') {
+        if (data.playbackState?.source_type === 'external' || data.room?.visibility === 'public') {
           setActiveMediaTab('platforms');
         }
       } catch (err) {
@@ -818,7 +821,30 @@ export default function RoomPage({ getFallbackBackRoute }) {
     setVideoBuffering(false);
     setPlaybackDriftHigh(false);
     setVideoLoading(Boolean(currentVideo?.id));
+    setSignedStreamUrl('');
   }, [currentVideo?.id]);
+
+  // Fetch short-lived, single-video signed stream URL (avoids putting long-lived JWT in query string)
+  useEffect(() => {
+    if (!currentVideo?.id) {
+      setSignedStreamUrl('');
+      return undefined;
+    }
+    let active = true;
+    fetchSignedVideoStreamUrl(currentVideo.id)
+      .then((url) => {
+        if (active) setSignedStreamUrl(url);
+      })
+      .catch(() => {
+        if (active) {
+          setVideoLoading(false);
+          setVideoError('Unable to load this video stream. Please retry.');
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentVideo?.id, videoReloadKey]);
 
   useEffect(() => {
     return () => {
@@ -1464,7 +1490,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
         <RoomActionConfirmModal
           open={deleteConfirmOpen}
           title="Delete Watch Room Permanently?"
-          description="This will permanently delete this room, its chat history, and uploaded videos for all participants. This action cannot be undone."
+          description="This will permanently delete this room, its chat history, and uploaded video files for all participants. Personal Watch History records will be preserved."
           cancelLabel="Cancel"
           confirmLabel="Delete Room"
           submittingLabel="Deleting..."
@@ -1666,6 +1692,20 @@ export default function RoomPage({ getFallbackBackRoute }) {
                   {room.title}
                 </h1>
                 <span
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    room.visibility === 'public'
+                      ? 'border-emerald-500/45 bg-[#071f17] text-emerald-300'
+                      : 'border-[#263449] bg-[#131D2D] text-[#A1AAB8]'
+                  }`}
+                >
+                  {room.visibility === 'public' ? (
+                    <Globe className="h-3 w-3" />
+                  ) : (
+                    <Lock className="h-3 w-3" />
+                  )}
+                  {room.visibility === 'public' ? 'Public' : 'Private'}
+                </span>
+                <span
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                     socketConnected
                       ? 'border-[#263449] bg-[#131D2D] text-[#FFFFFF]'
@@ -1824,10 +1864,10 @@ export default function RoomPage({ getFallbackBackRoute }) {
           </div>
         )}
 
-        {/* Main Layout: Theater + Sidebar */}
-        <div className="grid gap-5 lg:grid-cols-12 lg:items-start xl:gap-6">
-          {/* Left/Center Theater & Video Library */}
-          <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-8">
+        {/* Main Layout: Theater + Independent Scrollable Chat Sidebar */}
+        <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12 lg:items-start xl:gap-6">
+          {/* Player & Readiness (Row 1 Left on desktop, Top on mobile) */}
+          <div className="order-1 flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-span-8">
             {/* Synchronized Player Card */}
             <div
               ref={playerContainerRef}
@@ -1961,7 +2001,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                     <video
                       ref={videoRef}
                       key={`${currentVideo.id}-${videoReloadKey}`}
-                      src={getVideoStreamUrl(currentVideo.id)}
+                      src={signedStreamUrl || undefined}
                       playsInline
                       muted={isMuted}
                       onLoadStart={() => {
@@ -2528,34 +2568,42 @@ export default function RoomPage({ getFallbackBackRoute }) {
                 </div>
               </div>
             )}
+          </div>
 
-            {/* Media Source Switcher: Upload & Queue vs Streaming Platforms */}
-            <div ref={mediaSectionRef} className="space-y-4">
+          {/* Media Source Switcher: Upload & Queue vs Streaming Platforms (Row 2 Left on desktop, Below Chat on mobile) */}
+          <div ref={mediaSectionRef} className="order-3 min-w-0 space-y-4 lg:col-span-8">
+              {room.visibility === 'public' ? (
+                <div className="rounded-2xl border border-[#263449] bg-[#101827] px-4 py-3 text-xs text-[#A1AAB8]">
+                  <span className="font-semibold text-white">Public Room:</span> Synchronized YouTube playback only. File uploads are enabled in Private Rooms.
+                </div>
+              ) : null}
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="inline-flex w-full flex-wrap gap-1.5 rounded-2xl border border-[#263449] bg-[#101827] p-1.5 sm:w-auto">
-                  <button
-                    type="button"
-                    onClick={() => setActiveMediaTab('queue')}
-                    className={`flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors sm:flex-initial sm:px-4 ${
-                      activeMediaTab === 'queue'
-                        ? 'bg-[#008CFF] text-[#FFFFFF]'
-                        : 'border border-transparent text-[#A1AAB8] hover:bg-[#131D2D] hover:text-[#FFFFFF]'
-                    }`}
-                  >
-                    <AssetSvgIcon name="upload" className="h-3.5 w-3.5" />
-                    <span>Upload &amp; Queue ({videos.length})</span>
-                  </button>
+                  {room.visibility !== 'public' && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveMediaTab('queue')}
+                      className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors sm:flex-initial sm:px-4 ${
+                        activeMediaTab === 'queue'
+                          ? 'bg-[#008CFF] text-[#FFFFFF]'
+                          : 'border border-transparent text-[#A1AAB8] hover:bg-[#131D2D] hover:text-[#FFFFFF]'
+                      }`}
+                    >
+                      <AssetSvgIcon name="upload" className="h-3.5 w-3.5" />
+                      <span>Upload &amp; Queue ({videos.length})</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setActiveMediaTab('platforms')}
-                    className={`flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors sm:flex-initial sm:px-4 ${
-                      activeMediaTab === 'platforms'
+                    className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors sm:flex-initial sm:px-4 ${
+                      activeMediaTab === 'platforms' || room.visibility === 'public'
                         ? 'bg-[#008CFF] text-[#FFFFFF]'
                         : 'border border-transparent text-[#A1AAB8] hover:bg-[#131D2D] hover:text-[#FFFFFF]'
                     }`}
                   >
                     <AssetSvgIcon name="tv" className="h-3.5 w-3.5" />
-                    <span>YouTube &amp; Streaming Platforms</span>
+                    <span>{room.visibility === 'public' ? 'YouTube Video Controls' : 'YouTube & Streaming Platforms'}</span>
                   </button>
                 </div>
 
@@ -2577,7 +2625,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                 </button>
               </div>
 
-              {activeMediaTab === 'queue' ? (
+              {activeMediaTab === 'queue' && room.visibility !== 'public' ? (
                 <div className="grid gap-5 md:grid-cols-2">
                   {/* Upload Video Card */}
                   <VideoUploadForm
@@ -2802,10 +2850,9 @@ export default function RoomPage({ getFallbackBackRoute }) {
                   }}
                 />
               )}
-            </div>
           </div>
 
-          {/* Right Sidebar: Shared Chatboard & Members */}
+          {/* Right Sidebar: Shared Chatboard & Members (Beside Theater on desktop, Right below Player on mobile) */}
           {(() => {
             const callBusy = [
               'calling',
@@ -2818,10 +2865,10 @@ export default function RoomPage({ getFallbackBackRoute }) {
             return (
               <aside
                 ref={commsSectionRef}
-                className="flex h-[500px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] sm:h-[560px] lg:sticky lg:top-20 lg:col-span-4 lg:h-[calc(100vh-6.5rem)] lg:max-h-[720px] lg:min-h-[560px]"
+                className="order-2 flex h-[56dvh] max-h-[540px] min-h-[380px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] sm:h-[540px] sm:max-h-[600px] lg:sticky lg:top-20 lg:col-span-4 lg:row-span-2 lg:h-[calc(100dvh-6rem)] lg:max-h-[760px] lg:min-h-[480px]"
               >
                 {/* Call Controls Bar inside Squad Comms Header */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#263449] bg-[#050B18] px-4 py-3">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#263449] bg-[#050B18] px-4 py-3">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span
                       className={`h-2 w-2 shrink-0 rounded-full ${
@@ -2874,7 +2921,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                   !roomActiveCall.participants?.some(
                     (p) => Number(p.id) === Number(user?.id)
                   ) && (
-                    <div className="flex items-center justify-between gap-2 border-b border-emerald-500/40 bg-[#071f17] px-4 py-2.5 text-xs">
+                    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-emerald-500/40 bg-[#071f17] px-4 py-2.5 text-xs">
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-emerald-200">
                           {roomActiveCall.callType === 'video' ? 'Video' : 'Voice'} call in progress
@@ -2894,7 +2941,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                   )}
 
                 {/* Chatboard & Members Tabs */}
-                <div className="grid grid-cols-2 gap-1.5 border-b border-[#263449] bg-[#050B18] p-2">
+                <div className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-[#263449] bg-[#050B18] p-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -2957,14 +3004,14 @@ export default function RoomPage({ getFallbackBackRoute }) {
                 {activeTab === 'chat' ? (
                   <>
                     {/* Chat Messages (independent scrolling — never moves the video player!) */}
-                    <div className="relative flex flex-1 flex-col overflow-hidden bg-[#101827]">
+                    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#101827]">
                       <div
                         ref={chatScrollContainerRef}
                         onScroll={handleChatScroll}
                         onClick={() => {
                           if (reactionPickerMsgId !== null) setReactionPickerMsgId(null);
                         }}
-                        className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4"
+                        className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4"
                       >
                         {chatMessages.length === 0 ? (
                           <div className="flex h-full flex-col items-center justify-center px-4 py-10 text-center">
@@ -3301,7 +3348,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                     )}
 
                     {/* Quick Emoji Reactions */}
-                    <div className="flex items-center justify-between gap-2 border-t border-[#263449] bg-[#050B18] px-3 pt-2.5">
+                    <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#263449] bg-[#050B18] px-3 pt-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {REACTION_EMOJIS.map((emoji) => (
                           <button
@@ -3327,7 +3374,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                     {/* Chat Input & Send */}
                     <form
                       onSubmit={handleSendChat}
-                      className="flex items-center gap-2 bg-[#050B18] p-3 pt-2"
+                      className="flex shrink-0 items-center gap-2 bg-[#050B18] p-3 pt-2"
                     >
                       <input
                         ref={chatInputRef}
@@ -3344,12 +3391,12 @@ export default function RoomPage({ getFallbackBackRoute }) {
                         }
                         maxLength={2000}
                         aria-label="Chat message"
-                        className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#263449] bg-[#101827] px-3.5 py-2.5 text-xs text-[#FFFFFF] placeholder:text-[#718096] transition-colors focus:border-[#00B7FF] focus:outline-none disabled:cursor-not-allowed disabled:opacity-55"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#263449] bg-[#101827] px-3.5 py-2.5 text-sm text-[#FFFFFF] placeholder:text-[#8896AB] transition-colors focus:border-[#00B7FF] focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 sm:text-xs"
                       />
                       <button
                         type="submit"
                         disabled={sendingChat || !chatInput.trim() || !socketConnected}
-                        className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-[#008CFF] text-[#FFFFFF] transition-colors hover:bg-[#00B7FF] disabled:cursor-not-allowed disabled:opacity-45"
+                        className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl bg-[#008CFF] text-[#FFFFFF] transition-colors hover:bg-[#00B7FF] disabled:cursor-not-allowed disabled:opacity-45"
                         title="Send message"
                         aria-label="Send message"
                       >
@@ -3362,7 +3409,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                     </form>
                   </>
                 ) : (
-                  <div className="flex-1 space-y-4 overflow-y-auto bg-[#101827] p-4">
+                  <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-[#101827] p-4">
                     {/* Live Presence Summary */}
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-[#1B263B] bg-[#050B18] px-3.5 py-2 text-[11px]">
                       <span className="inline-flex items-center gap-1.5 font-semibold text-[#FFFFFF]">

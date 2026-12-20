@@ -2,12 +2,12 @@ import db from '../config/db.js';
 
 const getExistingColumns = async (tableName) => {
   const [cols] = await db.query(
-    `SELECT COLUMN_NAME
+    `SELECT COLUMN_NAME, IS_NULLABLE
      FROM INFORMATION_SCHEMA.COLUMNS
      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
     [tableName]
   );
-  return new Set(cols.map((c) => c.COLUMN_NAME));
+  return new Map(cols.map((c) => [c.COLUMN_NAME, c]));
 };
 
 const getExistingIndexes = async (tableName) => {
@@ -20,8 +20,20 @@ const getExistingIndexes = async (tableName) => {
   return new Set(rows.map((r) => r.INDEX_NAME));
 };
 
+const getForeignKeys = async (tableName) => {
+  const [rows] = await db.query(
+    `SELECT CONSTRAINT_NAME, COLUMN_NAME
+     FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = ?
+       AND REFERENCED_TABLE_NAME IS NOT NULL`,
+    [tableName]
+  );
+  return rows;
+};
+
 export const ensureUpgradeSchema = async () => {
-  // 1. Users table additions: username, bio, last_seen_at
+  // 1. Users table additions: username, bio, last_seen_at, token_version
   const userCols = await getExistingColumns('users');
   const userIndexes = await getExistingIndexes('users');
 
@@ -40,6 +52,11 @@ export const ensureUpgradeSchema = async () => {
       `ALTER TABLE users ADD COLUMN last_seen_at DATETIME DEFAULT NULL AFTER is_active`
     );
   }
+  if (!userCols.has('token_version')) {
+    await db.query(
+      `ALTER TABLE users ADD COLUMN token_version INT UNSIGNED NOT NULL DEFAULT 0 AFTER is_active`
+    );
+  }
   if (!userIndexes.has('uq_users_username')) {
     try {
       await db.query(`ALTER TABLE users ADD UNIQUE KEY uq_users_username (username)`);
@@ -48,7 +65,70 @@ export const ensureUpgradeSchema = async () => {
     }
   }
 
-  // 2. Chat messages reply_to_message_id addition
+  // 2. Rooms table additions: visibility ('private' | 'public'), category, description
+  const roomCols = await getExistingColumns('rooms');
+  const roomIndexes = await getExistingIndexes('rooms');
+
+  if (!roomCols.has('visibility')) {
+    await db.query(
+      `ALTER TABLE rooms ADD COLUMN visibility ENUM('private', 'public') NOT NULL DEFAULT 'private' AFTER status`
+    );
+  }
+  if (!roomCols.has('category')) {
+    await db.query(
+      `ALTER TABLE rooms ADD COLUMN category VARCHAR(50) DEFAULT NULL AFTER title`
+    );
+  }
+  if (!roomCols.has('description')) {
+    await db.query(
+      `ALTER TABLE rooms ADD COLUMN description VARCHAR(400) DEFAULT NULL AFTER category`
+    );
+  }
+  if (!roomIndexes.has('idx_rooms_visibility_status')) {
+    try {
+      await db.query(
+        `ALTER TABLE rooms ADD INDEX idx_rooms_visibility_status (visibility, status)`
+      );
+    } catch {
+      // Ignore if already present
+    }
+  }
+
+  // 3. Watch history preservation snapshots (allows preserving watch_history after room/video deletion)
+  const historyCols = await getExistingColumns('watch_history');
+  if (!historyCols.has('video_title_snapshot')) {
+    await db.query(
+      `ALTER TABLE watch_history ADD COLUMN video_title_snapshot VARCHAR(255) DEFAULT NULL AFTER last_room_id`
+    );
+  }
+  if (!historyCols.has('room_title_snapshot')) {
+    await db.query(
+      `ALTER TABLE watch_history ADD COLUMN room_title_snapshot VARCHAR(150) DEFAULT NULL AFTER video_title_snapshot`
+    );
+  }
+  if (historyCols.get('video_id')?.IS_NULLABLE === 'NO') {
+    try {
+      const fks = await getForeignKeys('watch_history');
+      const videoFk = fks.find((fk) => fk.COLUMN_NAME === 'video_id');
+      if (videoFk) {
+        await db.query(
+          `ALTER TABLE watch_history DROP FOREIGN KEY \`${videoFk.CONSTRAINT_NAME}\``
+        );
+      }
+      await db.query(
+        `ALTER TABLE watch_history MODIFY COLUMN video_id INT UNSIGNED DEFAULT NULL`
+      );
+      await db.query(
+        `ALTER TABLE watch_history
+         ADD CONSTRAINT fk_history_video
+         FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE SET NULL`
+      );
+    } catch (err) {
+      console.warn('[Schema] Could not alter watch_history.video_id FK automatically:', err.message);
+    }
+  }
+
+  // 4. Chat messages reply_to_message_id addition
   const chatCols = await getExistingColumns('chat_messages');
   const chatIndexes = await getExistingIndexes('chat_messages');
 
@@ -65,7 +145,23 @@ export const ensureUpgradeSchema = async () => {
     }
   }
 
-  // 3. Chat message reactions table (one reaction per user per message, changeable/removable)
+  // 5. Password reset tokens table (hashed single-use reset tokens)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      user_id INT UNSIGNED NOT NULL,
+      token_hash VARCHAR(64) NOT NULL,
+      expires_at DATETIME NOT NULL,
+      used_at DATETIME DEFAULT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_reset_token_hash (token_hash),
+      INDEX idx_reset_user (user_id),
+      INDEX idx_reset_expires (expires_at),
+      CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB
+  `);
+
+  // 6. Chat message reactions table (one reaction per user per message, changeable/removable)
   await db.query(`
     CREATE TABLE IF NOT EXISTS chat_message_reactions (
       id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -82,7 +178,7 @@ export const ensureUpgradeSchema = async () => {
     ) ENGINE=InnoDB
   `);
 
-  // 4. Chat message reads table (per-room read receipt watermark per user)
+  // 7. Chat message reads table (per-room read receipt watermark per user)
   await db.query(`
     CREATE TABLE IF NOT EXISTS chat_message_reads (
       id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -97,7 +193,7 @@ export const ensureUpgradeSchema = async () => {
     ) ENGINE=InnoDB
   `);
 
-  // 5. Persistent notifications table
+  // 8. Persistent notifications table
   await db.query(`
     CREATE TABLE IF NOT EXISTS notifications (
       id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

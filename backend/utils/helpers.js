@@ -16,16 +16,46 @@ export const generateRoomCode = (length = 8) => {
 
 export const generateInviteToken = () => crypto.randomBytes(16).toString('hex');
 
+export const generateResetToken = () => crypto.randomBytes(32).toString('hex');
+
+export const hashToken = (token) =>
+  crypto.createHash('sha256').update(String(token || '')).digest('hex');
+
 export const signAuthToken = (user) =>
   jwt.sign(
     {
       id: user.id,
       email: user.email,
       name: user.name,
+      tv: Number(user.token_version || 0),
     },
     env.jwtSecret,
     { expiresIn: env.jwtExpiresIn }
   );
+
+/**
+ * Signs a short-lived, single-video stream token scoped to one user & videoId.
+ * Uses a separate derived signing key so it can never be accepted as an API auth token.
+ */
+export const signStreamToken = (user, videoId) =>
+  jwt.sign(
+    {
+      purpose: 'video_stream',
+      id: Number(user.id),
+      vid: Number(videoId),
+      tv: Number(user.token_version || 0),
+    },
+    env.streamTokenSecret,
+    { expiresIn: env.streamTokenExpiresIn }
+  );
+
+export const verifyStreamToken = (token) => {
+  const decoded = jwt.verify(token, env.streamTokenSecret);
+  if (decoded?.purpose !== 'video_stream' || !decoded.id || !decoded.vid) {
+    throw new Error('Invalid stream token scope');
+  }
+  return decoded;
+};
 
 export const safeDeleteFile = async (filePath) => {
   if (!filePath) return false;

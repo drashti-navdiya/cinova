@@ -24,8 +24,8 @@ function getPasswordStrength(value) {
   if (/[A-Z]/.test(value) && /[a-z]/.test(value)) score += 1;
   if (/\d/.test(value) || /[^A-Za-z0-9]/.test(value)) score += 1;
 
-  if (value.length < 6) {
-    return { score: 1, label: 'Too short (min 6 characters)', barClass: 'bg-red-500', textClass: 'text-red-300' };
+  if (value.length < 8) {
+    return { score: 1, label: 'Too short (min 8 characters)', barClass: 'bg-red-500', textClass: 'text-red-300' };
   }
   if (score <= 2) {
     return { score: 2, label: 'Fair', barClass: 'bg-amber-400', textClass: 'text-amber-300' };
@@ -46,7 +46,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [avatar, setAvatar] = useState('/avatars/female-10.png');
+  const [avatar, setAvatar] = useState('');
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -71,7 +71,7 @@ export default function RegisterPage() {
   const trimmedEmail = email.trim();
   const nameInvalid = touched.name && !trimmedName;
   const emailInvalid = touched.email && (!trimmedEmail || !EMAIL_REGEX.test(trimmedEmail));
-  const passwordTooShort = touched.password && password.length > 0 && password.length < 6;
+  const passwordTooShort = touched.password && password.length > 0 && password.length < 8;
   const confirmEntered = confirmPassword.length > 0;
   const passwordsMatch = confirmEntered && password === confirmPassword;
   const passwordsMismatch = confirmEntered && password !== confirmPassword;
@@ -94,8 +94,8 @@ export default function RegisterPage() {
       setError('Please enter a valid email address.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
       return;
     }
     if (password !== confirmPassword) {
@@ -112,9 +112,7 @@ export default function RegisterPage() {
       setError(
         err.response?.data?.message ||
           (!err.response
-            ? err.message === 'Network Error'
-              ? 'Cannot reach the server. Check that the backend is running and CORS/VITE_API_URL are configured.'
-              : err.message
+            ? 'Unable to connect right now. Please check your internet connection and try again.'
             : 'Registration failed. Please try again.')
       );
     } finally {
@@ -283,7 +281,7 @@ export default function RegisterPage() {
                     id="register-password"
                     type={showPassword ? 'text' : 'password'}
                     required
-                    minLength={6}
+                    minLength={8}
                     autoComplete="new-password"
                     value={password}
                     onChange={(e) => {
@@ -291,7 +289,7 @@ export default function RegisterPage() {
                       if (error) setError('');
                     }}
                     onBlur={() => setTouched((t) => ({ ...t, password: true }))}
-                    placeholder="Minimum 6 characters"
+                    placeholder="Minimum 8 characters"
                     className={`h-11 w-full rounded-xl border bg-[#050B18] pl-10 pr-11 text-sm text-[#FFFFFF] placeholder:text-[#718096] transition-colors focus:outline-none ${
                       passwordTooShort
                         ? 'border-red-500/60 focus:border-red-400'
@@ -325,7 +323,7 @@ export default function RegisterPage() {
                     </p>
                   </div>
                 ) : (
-                  <p className="mt-1.5 text-[11px] text-[#718096]">At least 6 characters</p>
+                  <p className="mt-1.5 text-[11px] text-[#8896AB]">At least 8 characters</p>
                 )}
               </div>
 
@@ -447,6 +445,17 @@ export default function RegisterPage() {
                 </>
               )}
             </button>
+            <p className="mt-3 text-center text-[11px] leading-relaxed text-[#8896AB]">
+              By creating an account, you agree to our{' '}
+              <Link to="/terms" className="font-semibold text-[#00B7FF] hover:underline">
+                Terms of Service
+              </Link>{' '}
+              and{' '}
+              <Link to="/privacy" className="font-semibold text-[#00B7FF] hover:underline">
+                Privacy Policy
+              </Link>
+              .
+            </p>
           </form>
 
           <p className="mt-6 text-center text-sm text-[#A1AAB8]">
@@ -474,7 +483,7 @@ export default function RegisterPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="register-avatar-modal-title"
-            className="w-full max-w-2xl rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6"
+            className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6"
           >
             <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#263449] pb-3.5">
               <div>
@@ -499,13 +508,15 @@ export default function RegisterPage() {
               </button>
             </div>
 
-            <AvatarPicker value={avatar} onChange={setAvatar} allowCustomUrl={false} />
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <AvatarPicker value={avatar} onChange={setAvatar} allowCustomUrl={false} />
+            </div>
 
-            <div className="mt-5 flex items-center justify-end gap-2.5 border-t border-[#263449] pt-4">
+            <div className="mt-4 flex shrink-0 items-center justify-end gap-2.5 border-t border-[#263449] pt-4">
               <button
                 type="button"
                 onClick={() => setAvatarModalOpen(false)}
-                className="btn-primary inline-flex min-h-[40px] items-center justify-center rounded-xl px-5 py-2 text-xs font-bold"
+                className="btn-primary inline-flex min-h-[44px] items-center justify-center rounded-xl px-6 py-2 text-xs font-bold"
               >
                 Done
               </button>

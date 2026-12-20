@@ -81,6 +81,51 @@ export const destroyRoomCall = (io, roomId, reason = 'room_closed') => {
   }
 };
 
+export const removeUserFromRoomCall = (io, roomId, userId, reason = 'removed') => {
+  const parsedRoomId = Number(roomId);
+  const uid = Number(userId);
+  const callId = roomActiveCallId.get(parsedRoomId);
+  const call = callId ? activeCallsById.get(callId) : null;
+  if (!call) return;
+
+  const existingP = call.participants.get(uid);
+  const wasParticipant = Boolean(existingP);
+  const wasRinging = call.ringingUserIds.has(uid);
+  if (!wasParticipant && !wasRinging) return;
+
+  call.participants.delete(uid);
+  call.ringingUserIds.delete(uid);
+
+  if (io) {
+    io.to(`user:${uid}`).emit('call:ended', {
+      callId: call.callId,
+      roomId: parsedRoomId,
+      reason,
+      endedBy: null,
+    });
+  }
+
+  const shouldDestroy =
+    call.participants.size === 0 ||
+    (call.participants.size === 1 && call.ringingUserIds.size === 0 && call.hasConnected);
+
+  if (shouldDestroy) {
+    destroyCall(io, call, reason, existingP ? { id: existingP.id, name: existingP.name } : null);
+  } else if (wasParticipant && io) {
+    const remaining = Array.from(call.participants.values()).map(serializeParticipant);
+    for (const peerId of call.participants.keys()) {
+      io.to(`user:${peerId}`).emit('call:participant_left', {
+        callId: call.callId,
+        roomId: parsedRoomId,
+        userId: uid,
+        userName: existingP?.name || 'Member',
+        participants: remaining,
+      });
+    }
+    emitRoomCallStatus(io, parsedRoomId);
+  }
+};
+
 export const findUserActiveCall = (userId) => {
   const uid = Number(userId);
   for (const call of activeCallsById.values()) {

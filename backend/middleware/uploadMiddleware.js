@@ -76,8 +76,8 @@ const avatarStorage = multer.diskStorage({
 const avatarFilter = (_req, file, cb) => {
   const ext = path.extname(file.originalname || '').toLowerCase();
   const mime = (file.mimetype || '').toLowerCase();
-  if (!ALLOWED_IMAGE_EXTENSIONS.has(ext) && !ALLOWED_IMAGE_MIMES.has(mime)) {
-    return cb(new Error('Unsupported image format. Please upload JPG, PNG, WebP, or GIF.'));
+  if (!ALLOWED_IMAGE_EXTENSIONS.has(ext) || !ALLOWED_IMAGE_MIMES.has(mime)) {
+    return cb(new Error('Unsupported image format. Please upload a valid JPG, PNG, WebP, or GIF image.'));
   }
   return cb(null, true);
 };

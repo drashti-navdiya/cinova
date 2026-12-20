@@ -249,6 +249,31 @@ export const searchUsersForBuddy = async (currentUserId, query, io = null, conn 
   });
 };
 
+export const expireUserRoomInvite = async (roomId, receiverId, io = null, conn = db) => {
+  const [pending] = await conn.query(
+    `SELECT id, receiver_id FROM room_invites
+     WHERE room_id = ? AND receiver_id = ? AND status = 'pending'`,
+    [Number(roomId), Number(receiverId)]
+  );
+  if (pending.length === 0) return;
+
+  await conn.query(
+    `UPDATE room_invites
+     SET status = 'expired', responded_at = NOW()
+     WHERE room_id = ? AND receiver_id = ? AND status = 'pending'`,
+    [Number(roomId), Number(receiverId)]
+  );
+
+  if (io) {
+    for (const inv of pending) {
+      io.to(`user:${inv.receiver_id}`).emit('room:buddy_invite_expired', {
+        inviteId: inv.id,
+        roomId: Number(roomId),
+      });
+    }
+  }
+};
+
 export const expireRoomInvites = async (roomId, io = null, conn = db) => {
   const [pending] = await conn.query(
     `SELECT id, receiver_id FROM room_invites WHERE room_id = ? AND status = 'pending'`,

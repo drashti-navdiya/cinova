@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Camera,
   Check,
@@ -66,7 +67,8 @@ function PasswordInput({
 }
 
 export default function ProfilePage() {
-  const { user, updateUser, logout } = useAuth();
+  const { user, updateUser, logout, refreshSessionToken } = useAuth();
+  const location = useLocation();
 
   // Independent Profile Information State
   const [name, setName] = useState(user?.name || '');
@@ -100,6 +102,18 @@ export default function ProfilePage() {
     setBio(user?.bio || '');
     setAvatar(user?.avatar || '');
   }, [user?.name, user?.username, user?.bio, user?.avatar]);
+
+  useEffect(() => {
+    if (location.hash) {
+      const target = document.querySelector(location.hash);
+      if (target) {
+        setTimeout(() => {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          target.focus?.();
+        }, 80);
+      }
+    }
+  }, [location.hash]);
 
   const closeLogoutModal = useCallback(() => {
     setLogoutModalOpen(false);
@@ -200,7 +214,7 @@ export default function ProfilePage() {
   };
 
   // Independent Change Password Handler
-  const newPasswordTooShort = newPassword.length > 0 && newPassword.length < 6;
+  const newPasswordTooShort = newPassword.length > 0 && newPassword.length < 8;
   const passwordsMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
   const canSubmitPassword =
     Boolean(currentPassword && newPassword && confirmPassword) &&
@@ -218,8 +232,8 @@ export default function ProfilePage() {
       setPasswordError('Please enter your current password.');
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordError('New password must be at least 6 characters.');
+    if (newPassword.length < 8) {
+      setPasswordError('New password must be at least 8 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -234,6 +248,9 @@ export default function ProfilePage() {
         newPassword,
         confirmPassword,
       });
+      if (data?.token) {
+        refreshSessionToken?.(data.token);
+      }
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -241,7 +258,7 @@ export default function ProfilePage() {
       setShowNewPassword(false);
       setShowConfirmPassword(false);
       setPasswordStatus(
-        data?.message || 'Password updated successfully! Your session remains active.'
+        data?.message || 'Password updated successfully! Other devices have been signed out.'
       );
     } catch (err) {
       setPasswordError(err.response?.data?.message || 'Failed to change password.');
@@ -619,10 +636,10 @@ export default function ProfilePage() {
                       }}
                       visible={showNewPassword}
                       onToggleVisible={() => setShowNewPassword((v) => !v)}
-                      placeholder="Minimum 6 characters"
+                      placeholder="Minimum 8 characters"
                       autoComplete="new-password"
                       errorText={
-                        newPasswordTooShort ? 'Password must be at least 6 characters.' : ''
+                        newPasswordTooShort ? 'Password must be at least 8 characters.' : ''
                       }
                     />
 

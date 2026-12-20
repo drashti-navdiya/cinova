@@ -1,5 +1,32 @@
 import axios from 'axios';
 
+export const TOKEN_KEY = 'cinova_token';
+const LEGACY_TOKEN_KEY = 'cinecrew_token';
+
+export const getAuthToken = () => {
+  const current = localStorage.getItem(TOKEN_KEY);
+  if (current) return current;
+  const legacy = localStorage.getItem(LEGACY_TOKEN_KEY);
+  if (legacy) {
+    localStorage.setItem(TOKEN_KEY, legacy);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    return legacy;
+  }
+  return null;
+};
+
+export const setAuthToken = (token) => {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+  }
+};
+
+export const clearAuthToken = () => {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
+};
+
 export const API_BASE = (import.meta.env.VITE_API_URL || '')
   .trim()
   .replace(/\/+$/, '');
@@ -12,7 +39,7 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('cinecrew_token');
+  const token = getAuthToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -23,19 +50,30 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      const isAuthRoute = error.config?.url?.includes('/auth/login') ||
-        error.config?.url?.includes('/auth/register');
+      const url = error.config?.url || '';
+      const isAuthRoute =
+        url.includes('/auth/login') ||
+        url.includes('/auth/register') ||
+        url.includes('/auth/forgot-password') ||
+        url.includes('/auth/reset-password');
       if (!isAuthRoute) {
-        localStorage.removeItem('cinecrew_token');
+        clearAuthToken();
       }
     }
     return Promise.reject(error);
   }
 );
 
-export const getVideoStreamUrl = (videoId) => {
-  const token = localStorage.getItem('cinecrew_token') || '';
-  return `${API_BASE}/api/videos/${videoId}/stream?token=${encodeURIComponent(token)}`;
+/**
+ * Fetches a short-lived, single-video signed streaming URL from the backend
+ * so the user's long-lived session JWT is never placed in query strings.
+ */
+export const fetchSignedVideoStreamUrl = async (videoId) => {
+  const { data } = await api.get(`/videos/${videoId}/stream-url`);
+  if (!data?.streamPath) {
+    throw new Error('Unable to prepare video stream.');
+  }
+  return `${API_BASE}${data.streamPath}`;
 };
 
 export default api;

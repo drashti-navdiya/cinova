@@ -1,15 +1,5 @@
-CREATE DATABASE IF NOT EXISTS cinova_db
-CHARACTER SET utf8mb4
-COLLATE utf8mb4_unicode_ci;
-
-USE cinova_db;
-
-
-
-
 -- =====================================================
--- CINECREW DATABASE
--- PRD VERSION 4.0
+-- CINOVA DATABASE
 -- DATABASE NAME: cinova_db
 -- =====================================================
 
@@ -34,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
     avatar VARCHAR(500) DEFAULT NULL,
     bio VARCHAR(280) DEFAULT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    token_version INT UNSIGNED NOT NULL DEFAULT 0,
     last_seen_at DATETIME DEFAULT NULL,
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -57,12 +48,17 @@ CREATE TABLE IF NOT EXISTS rooms (
     invite_token VARCHAR(100) NOT NULL,
 
     title VARCHAR(150) NOT NULL,
+    category VARCHAR(50) DEFAULT NULL,
+    description VARCHAR(400) DEFAULT NULL,
     creator_id INT UNSIGNED NOT NULL,
 
     max_members TINYINT UNSIGNED NOT NULL DEFAULT 5,
 
     status ENUM('active', 'closed', 'expired')
         NOT NULL DEFAULT 'active',
+
+    visibility ENUM('private', 'public')
+        NOT NULL DEFAULT 'private',
 
     empty_since DATETIME DEFAULT NULL,
     empty_expires_at DATETIME DEFAULT NULL,
@@ -81,6 +77,7 @@ CREATE TABLE IF NOT EXISTS rooms (
 
     INDEX idx_rooms_creator (creator_id),
     INDEX idx_rooms_status (status),
+    INDEX idx_rooms_visibility_status (visibility, status),
     INDEX idx_rooms_empty_expiry (empty_expires_at),
     INDEX idx_rooms_retention (retention_expires_at),
 
@@ -413,9 +410,11 @@ CREATE TABLE IF NOT EXISTS watch_history (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
 
     user_id INT UNSIGNED NOT NULL,
-    video_id INT UNSIGNED NOT NULL,
+    video_id INT UNSIGNED DEFAULT NULL,
 
     last_room_id INT UNSIGNED DEFAULT NULL,
+    video_title_snapshot VARCHAR(255) DEFAULT NULL,
+    room_title_snapshot VARCHAR(150) DEFAULT NULL,
 
     first_watched_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_watched_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -443,7 +442,7 @@ CREATE TABLE IF NOT EXISTS watch_history (
     CONSTRAINT fk_history_video
         FOREIGN KEY (video_id)
         REFERENCES videos(id)
-        ON DELETE RESTRICT,
+        ON DELETE SET NULL,
 
     CONSTRAINT fk_history_room
         FOREIGN KEY (last_room_id)
@@ -670,6 +669,30 @@ CREATE TABLE IF NOT EXISTS notifications (
         FOREIGN KEY (actor_id)
         REFERENCES users(id)
         ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+
+-- =====================================================
+-- 17. PASSWORD RESET TOKENS
+-- Stores hashed, single-use password reset tokens
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    token_hash VARCHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uq_reset_token_hash (token_hash),
+    INDEX idx_reset_user (user_id),
+    INDEX idx_reset_expires (expires_at),
+
+    CONSTRAINT fk_reset_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 

@@ -2,6 +2,7 @@ import express from 'express';
 import http from 'http';
 import path from 'path';
 import cors from 'cors';
+import helmet from 'helmet';
 import { Server } from 'socket.io';
 import db, { connectDB } from './config/db.js';
 import { env } from './config/env.js';
@@ -20,6 +21,7 @@ import { ensureUpgradeSchema } from './services/schemaService.js';
 import { startPresenceSweep } from './services/presenceService.js';
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 const normalizeOrigin = (url) => url.trim().replace(/\/+$/, '');
@@ -29,9 +31,9 @@ const configuredOrigins = String(env.clientUrl || '')
   .map(normalizeOrigin)
   .filter(Boolean);
 
-const allowAllOrigins = configuredOrigins.includes('*');
+const allowAllOrigins = !env.isProduction && configuredOrigins.includes('*');
 const allowedOrigins = new Set([
-  ...configuredOrigins,
+  ...configuredOrigins.filter((o) => o !== '*'),
   'https://cinova-eight.vercel.app',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
@@ -39,6 +41,7 @@ const allowedOrigins = new Set([
 const vercelPreviewPattern = /^https:\/\/cinova(-[a-z0-9-]+)?\.vercel\.app$/i;
 
 const isLocalOrLanOrigin = (origin) => {
+  if (env.isProduction) return false;
   try {
     const { hostname } = new URL(origin);
     return (
@@ -56,6 +59,7 @@ const isLocalOrLanOrigin = (origin) => {
 
 const isAllowedOrigin = (origin) => {
   if (!origin) return true;
+  if (allowAllOrigins) return true;
   const normalized = normalizeOrigin(origin);
   return (
     allowedOrigins.has(normalized) ||
@@ -64,23 +68,40 @@ const isAllowedOrigin = (origin) => {
   );
 };
 
+// Security headers (cross-origin resource policy allows Vercel frontend to load avatars & media)
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: false, // API server returns JSON and media streams
+  })
+);
+
 // Middleware
 app.use(
   cors({
-    origin: allowAllOrigins
-      ? true
-      : (origin, callback) => callback(null, isAllowedOrigin(origin)),
+    origin: (origin, callback) => {
+      if (isAllowedOrigin(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
   })
 );
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-// Socket.IO configuration
+// Socket.IO configuration with restricted trusted origins
 const io = new Server(server, {
   cors: {
-    origin: '*',
+    origin: (origin, callback) => {
+      if (isAllowedOrigin(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origin not allowed'), false);
+    },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    credentials: true,
   },
 });
 
@@ -91,7 +112,7 @@ registerSocketHandlers(io);
 app.get('/', (_req, res) => {
   res.json({
     success: true,
-    message: 'Welcome to CineCrew API',
+    message: 'Welcome to CINOVA API',
   });
 });
 
@@ -99,14 +120,22 @@ app.get('/', (_req, res) => {
 app.get('/api/health', (_req, res) => {
   res.json({
     success: true,
-    message: 'CineCrew backend is running',
+    message: 'CINOVA backend is running',
     timestamp: new Date().toISOString(),
   });
 });
 
-// Static uploads (avatars)
+// Static uploads (avatars) with nosniff header
 const avatarsDir = path.resolve(path.dirname(env.uploadDir), 'avatars');
-app.use('/uploads/avatars', express.static(avatarsDir));
+app.use(
+  '/uploads/avatars',
+  (_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    next();
+  },
+  express.static(avatarsDir)
+);
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -117,12 +146,16 @@ app.use('/api/buddies', buddyRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/calls', callRoutes);
 
-// Global error handler
+// Global error handler (never expose internal stack traces to clients)
 app.use((err, _req, res, _next) => {
   console.error('[Server] Unhandled error:', err);
-  res.status(err.status || 500).json({
+  const status = Number(err.status) || 500;
+  res.status(status).json({
     success: false,
-    message: err.message || 'Internal server error',
+    message:
+      status >= 500
+        ? 'Something went wrong on our end. Please try again.'
+        : err.message || 'Request could not be completed.',
   });
 });
 
@@ -144,10 +177,10 @@ const startServer = async () => {
     startPresenceSweep(io);
 
     server.listen(env.port, () => {
-      console.log(`CineCrew server running on port ${env.port}`);
+      console.log(`CINOVA server running on port ${env.port}`);
     });
   } catch (error) {
-    console.error('Failed to start CineCrew server:', error.message);
+    console.error('Failed to start CINOVA server:', error.message);
     process.exit(1);
   }
 };

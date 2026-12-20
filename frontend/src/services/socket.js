@@ -1,5 +1,5 @@
 import { io } from 'socket.io-client';
-import { API_BASE } from './api';
+import { API_BASE, getAuthToken } from './api';
 
 const SOCKET_URL = (
   import.meta.env.VITE_SOCKET_URL ||
@@ -12,7 +12,7 @@ const SOCKET_URL = (
 let socketInstance = null;
 
 export const getSocket = () => {
-  const token = localStorage.getItem('cinecrew_token');
+  const token = getAuthToken();
   if (!token) return null;
 
   if (!socketInstance) {
