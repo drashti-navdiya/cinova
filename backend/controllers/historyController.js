@@ -1,8 +1,10 @@
 import db from '../config/db.js';
 import { fileExists } from '../utils/helpers.js';
-import { getRoomMember } from '../services/roomService.js';
+import { getRoomById, getRoomMember } from '../services/roomService.js';
 
-const computeAvailability = async (row) => {
+const YOUTUBE_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
+
+const computeUploadedAvailability = async (row) => {
   if (!row.video_id || row.video_status !== 'available' || !row.file_path) {
     return false;
   }
@@ -29,6 +31,10 @@ export const getWatchHistory = async (req, res) => {
          wh.id,
          wh.user_id,
          wh.video_id,
+         COALESCE(wh.source_type, IF(wh.external_video_id IS NOT NULL, 'youtube', 'uploaded')) AS source_type,
+         wh.external_video_id,
+         wh.external_url,
+         wh.thumbnail_url,
          wh.last_room_id,
          wh.first_watched_at,
          wh.last_watched_at,
@@ -36,24 +42,25 @@ export const getWatchHistory = async (req, res) => {
          wh.last_position_seconds,
          wh.total_watch_seconds,
          wh.is_completed,
-         COALESCE(v.title, wh.video_title_snapshot, 'Removed Video') AS video_title,
+         COALESCE(v.title, wh.video_title_snapshot, IF(wh.external_video_id IS NOT NULL, 'YouTube Video', 'Removed Video')) AS video_title,
          v.original_filename,
          v.file_path,
          v.file_size,
          v.extension,
-         COALESCE(v.status, 'deleted') AS video_status,
+         COALESCE(v.status, IF(wh.external_video_id IS NOT NULL, 'available', 'deleted')) AS video_status,
          v.uploaded_at,
          v.deleted_at,
          COALESCE(r.title, wh.room_title_snapshot, 'Deleted Room') AS room_title,
          r.room_code,
-         COALESCE(r.status, 'deleted') AS room_status,
+         COALESCE(r.visibility, wh.room_visibility_snapshot) AS room_visibility,
+         COALESCE(r.status, IF(wh.last_room_id IS NULL, 'deleted', 'closed')) AS room_status,
          r.closed_at,
          r.retention_expires_at,
          rm.status AS membership_status
        FROM watch_history wh
        LEFT JOIN videos v ON v.id = wh.video_id
        LEFT JOIN rooms r ON r.id = COALESCE(wh.last_room_id, v.room_id)
-       LEFT JOIN room_members rm ON rm.room_id = v.room_id AND rm.user_id = wh.user_id
+       LEFT JOIN room_members rm ON rm.room_id = COALESCE(v.room_id, wh.last_room_id) AND rm.user_id = wh.user_id
        WHERE wh.user_id = ?
        ORDER BY wh.last_watched_at DESC`,
       [req.user.id]
@@ -61,10 +68,18 @@ export const getWatchHistory = async (req, res) => {
 
     const history = await Promise.all(
       rows.map(async (row) => {
-        const isAvailable = await computeAvailability(row);
+        const isYouTube = row.source_type === 'youtube' && Boolean(row.external_video_id);
+        const isAvailable = isYouTube ? true : await computeUploadedAvailability(row);
         const { file_path, ...rest } = row;
         return {
           ...rest,
+          source_type: isYouTube ? 'youtube' : 'uploaded',
+          thumbnail_url: isYouTube
+            ? row.thumbnail_url || `https://img.youtube.com/vi/${row.external_video_id}/hqdefault.jpg`
+            : row.thumbnail_url || null,
+          external_url: isYouTube
+            ? row.external_url || `https://www.youtube.com/watch?v=${row.external_video_id}`
+            : null,
           duration_seconds: row.duration_seconds ? Number(row.duration_seconds) : null,
           last_position_seconds: Number(row.last_position_seconds || 0),
           total_watch_seconds: Number(row.total_watch_seconds || 0),
@@ -82,23 +97,91 @@ export const getWatchHistory = async (req, res) => {
   }
 };
 
+export const getYouTubeHistoryItem = async (req, res) => {
+  try {
+    const externalVideoId = String(req.params.externalVideoId || '').trim();
+    if (!YOUTUBE_ID_RE.test(externalVideoId)) {
+      return res.status(400).json({ success: false, message: 'Invalid YouTube video ID.' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT
+         wh.id,
+         wh.external_video_id,
+         wh.external_url,
+         wh.thumbnail_url,
+         wh.video_title_snapshot AS title,
+         wh.room_title_snapshot AS room_title,
+         wh.room_visibility_snapshot AS room_visibility,
+         wh.last_room_id,
+         wh.duration_seconds,
+         wh.last_position_seconds,
+         wh.total_watch_seconds,
+         wh.is_completed,
+         wh.last_watched_at
+       FROM watch_history wh
+       WHERE wh.user_id = ? AND wh.external_video_id = ?
+       LIMIT 1`,
+      [req.user.id, externalVideoId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'This YouTube video is not in your watch history.',
+      });
+    }
+
+    const item = rows[0];
+    return res.json({
+      success: true,
+      video: {
+        source_type: 'youtube',
+        external_video_id: item.external_video_id,
+        external_url:
+          item.external_url || `https://www.youtube.com/watch?v=${item.external_video_id}`,
+        thumbnail_url:
+          item.thumbnail_url || `https://img.youtube.com/vi/${item.external_video_id}/hqdefault.jpg`,
+        title: item.title || 'YouTube Video',
+        room_title: item.room_title || 'Watch Room',
+        room_visibility: item.room_visibility || null,
+        last_room_id: item.last_room_id || null,
+        duration_seconds: item.duration_seconds ? Number(item.duration_seconds) : null,
+      },
+      progress: {
+        last_position_seconds: Number(item.last_position_seconds || 0),
+        duration_seconds: item.duration_seconds ? Number(item.duration_seconds) : null,
+        is_completed: Boolean(item.is_completed),
+      },
+    });
+  } catch (error) {
+    console.error('[History] Get YouTube history item error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to load video progress.' });
+  }
+};
+
 export const getContinueWatching = async (req, res) => {
   try {
-    const [rows] = await db.query(
+    // 1. Unfinished uploaded videos (strictly authorized via room_members)
+    const [uploadedRows] = await db.query(
       `SELECT
          wp.id,
          wp.user_id,
          wp.video_id,
+         'uploaded' AS source_type,
+         NULL AS external_video_id,
+         NULL AS thumbnail_url,
          wp.last_position_seconds,
          COALESCE(wp.duration_seconds, v.duration_seconds) AS duration_seconds,
          wp.is_completed,
-         wp.updated_at,
+         wp.updated_at AS last_watched_at,
          v.title AS video_title,
          v.room_id,
          v.file_path,
          v.extension,
          v.status AS video_status,
          r.title AS room_title,
+         r.visibility AS room_visibility,
          r.status AS room_status,
          r.retention_expires_at,
          rm.status AS membership_status
@@ -116,22 +199,69 @@ export const getContinueWatching = async (req, res) => {
     );
 
     const items = [];
-    for (const row of rows) {
-      const isAvailable = await computeAvailability(row);
-      if (!isAvailable) {
-        continue;
-      }
+    for (const row of uploadedRows) {
+      const isAvailable = await computeUploadedAvailability(row);
+      if (!isAvailable) continue;
       const { file_path, ...rest } = row;
       items.push({
         ...rest,
+        source_type: 'uploaded',
         last_position_seconds: Number(row.last_position_seconds || 0),
         duration_seconds: row.duration_seconds ? Number(row.duration_seconds) : null,
-        is_completed: Boolean(row.is_completed),
+        is_completed: false,
         is_available: true,
       });
     }
 
-    return res.json({ success: true, items });
+    // 2. Unfinished YouTube videos from personal watch_history
+    const [ytRows] = await db.query(
+      `SELECT
+         wh.id,
+         wh.user_id,
+         NULL AS video_id,
+         'youtube' AS source_type,
+         wh.external_video_id,
+         wh.thumbnail_url,
+         wh.last_position_seconds,
+         wh.duration_seconds,
+         wh.is_completed,
+         wh.last_watched_at,
+         COALESCE(wh.video_title_snapshot, 'YouTube Video') AS video_title,
+         wh.last_room_id AS room_id,
+         COALESCE(r.title, wh.room_title_snapshot, 'Watch Room') AS room_title,
+         COALESCE(r.visibility, wh.room_visibility_snapshot) AS room_visibility,
+         COALESCE(r.status, 'closed') AS room_status
+       FROM watch_history wh
+       LEFT JOIN rooms r ON r.id = wh.last_room_id
+       WHERE wh.user_id = ?
+         AND wh.source_type = 'youtube'
+         AND wh.external_video_id IS NOT NULL
+         AND wh.is_completed = FALSE
+         AND wh.last_position_seconds > 0
+       ORDER BY wh.last_watched_at DESC
+       LIMIT 20`,
+      [req.user.id]
+    );
+
+    for (const row of ytRows) {
+      items.push({
+        ...row,
+        id: `yt-${row.id}`,
+        source_type: 'youtube',
+        thumbnail_url:
+          row.thumbnail_url || `https://img.youtube.com/vi/${row.external_video_id}/hqdefault.jpg`,
+        last_position_seconds: Number(row.last_position_seconds || 0),
+        duration_seconds: row.duration_seconds ? Number(row.duration_seconds) : null,
+        is_completed: false,
+        is_available: true,
+      });
+    }
+
+    items.sort(
+      (a, b) => new Date(b.last_watched_at || 0).getTime() - new Date(a.last_watched_at || 0).getTime()
+    );
+
+    return res.json({ success: true, items: items.slice(0, 24) });
   } catch (error) {
     console.error('[History] Continue watching error:', error);
     return res
@@ -143,28 +273,147 @@ export const getContinueWatching = async (req, res) => {
 export const saveWatchProgress = async (req, res) => {
   try {
     const {
+      sourceType,
       videoId,
+      externalVideoId,
+      videoTitle,
+      roomId,
       positionSeconds,
       durationSeconds,
       watchedDeltaSeconds = 0,
       isCompleted,
     } = req.body || {};
 
-    const parsedVideoId = Number(videoId);
-    const pos = Math.max(0, Number(positionSeconds) || 0);
+    const pos = Math.max(0, Math.min(86400, Number(positionSeconds) || 0));
     const dur =
       durationSeconds && Number(durationSeconds) > 0 && Number(durationSeconds) <= 86400
         ? Number(durationSeconds)
         : null;
     const delta = Math.max(0, Math.min(120, Math.round(Number(watchedDeltaSeconds) || 0)));
 
+    const isYouTube =
+      sourceType === 'youtube' || (Boolean(externalVideoId) && !videoId);
+
+    // -----------------------------------------
+    // BRANCH A: YouTube Video Watch History
+    // -----------------------------------------
+    if (isYouTube) {
+      const cleanYtId = String(externalVideoId || '').trim();
+      if (!YOUTUBE_ID_RE.test(cleanYtId)) {
+        return res.status(400).json({
+          success: false,
+          message: 'A valid YouTube video identifier is required.',
+        });
+      }
+
+      let effectiveRoomId = null;
+      let roomTitleSnapshot = null;
+      let roomVisibilitySnapshot = null;
+
+      if (roomId) {
+        const parsedRoomId = Number(roomId);
+        const room = await getRoomById(parsedRoomId);
+        if (!room) {
+          return res.status(404).json({ success: false, message: 'Room not found.' });
+        }
+        const member = await getRoomMember(parsedRoomId, req.user.id);
+        if (!member || member.status === 'removed') {
+          return res.status(403).json({ success: false, message: 'Access denied.' });
+        }
+        if (room.status === 'active' && member.status !== 'active') {
+          return res.status(403).json({ success: false, message: 'Access denied.' });
+        }
+        effectiveRoomId = parsedRoomId;
+        roomTitleSnapshot = String(room.title || '').slice(0, 150) || null;
+        roomVisibilitySnapshot = room.visibility === 'public' ? 'public' : 'private';
+      } else {
+        // Solo Watch resume: verify this YouTube video is already in the caller's own watch history
+        const [existing] = await db.query(
+          `SELECT id, last_room_id, room_title_snapshot, room_visibility_snapshot
+           FROM watch_history
+           WHERE user_id = ? AND external_video_id = ?
+           LIMIT 1`,
+          [req.user.id, cleanYtId]
+        );
+        if (existing.length === 0) {
+          return res.status(403).json({
+            success: false,
+            message: 'You can only update progress for videos watched in your rooms.',
+          });
+        }
+        effectiveRoomId = existing[0].last_room_id || null;
+        roomTitleSnapshot = existing[0].room_title_snapshot || null;
+        roomVisibilitySnapshot = existing[0].room_visibility_snapshot || null;
+      }
+
+      const canonicalUrl = `https://www.youtube.com/watch?v=${cleanYtId}`;
+      const thumbnailUrl = `https://img.youtube.com/vi/${cleanYtId}/hqdefault.jpg`;
+      const cleanTitle = String(videoTitle || '').trim().slice(0, 255) || null;
+
+      const completedFlag =
+        typeof isCompleted === 'boolean'
+          ? isCompleted
+          : Boolean(dur && dur > 5 && pos / dur >= 0.95);
+
+      await db.query(
+        `INSERT INTO watch_history (
+           user_id, video_id, source_type, external_video_id, external_url, thumbnail_url,
+           last_room_id, video_title_snapshot, room_title_snapshot, room_visibility_snapshot,
+           first_watched_at, last_watched_at, duration_seconds, last_position_seconds,
+           total_watch_seconds, is_completed
+         ) VALUES (?, NULL, 'youtube', ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           external_url = VALUES(external_url),
+           thumbnail_url = VALUES(thumbnail_url),
+           last_room_id = COALESCE(VALUES(last_room_id), last_room_id),
+           video_title_snapshot = COALESCE(VALUES(video_title_snapshot), video_title_snapshot),
+           room_title_snapshot = COALESCE(VALUES(room_title_snapshot), room_title_snapshot),
+           room_visibility_snapshot = COALESCE(VALUES(room_visibility_snapshot), room_visibility_snapshot),
+           last_watched_at = NOW(),
+           duration_seconds = COALESCE(VALUES(duration_seconds), duration_seconds),
+           last_position_seconds = VALUES(last_position_seconds),
+           total_watch_seconds = total_watch_seconds + VALUES(total_watch_seconds),
+           is_completed = IF(VALUES(is_completed) = TRUE, TRUE, IF(VALUES(last_position_seconds) < 5 AND is_completed = TRUE, FALSE, is_completed))`,
+        [
+          req.user.id,
+          cleanYtId,
+          canonicalUrl,
+          thumbnailUrl,
+          effectiveRoomId,
+          cleanTitle,
+          roomTitleSnapshot,
+          roomVisibilitySnapshot,
+          dur ? dur.toFixed(2) : null,
+          pos.toFixed(2),
+          delta,
+          completedFlag,
+        ]
+      );
+
+      return res.json({
+        success: true,
+        progress: {
+          source_type: 'youtube',
+          external_video_id: cleanYtId,
+          last_position_seconds: pos,
+          duration_seconds: dur,
+          is_completed: completedFlag,
+        },
+      });
+    }
+
+    // -----------------------------------------
+    // BRANCH B: Uploaded Video Watch History
+    // -----------------------------------------
+    const parsedVideoId = Number(videoId);
     if (!parsedVideoId) {
       return res.status(400).json({ success: false, message: 'A valid video ID is required.' });
     }
 
     const [videoRows] = await db.query(
       `SELECT v.id, v.room_id, v.title, v.duration_seconds, v.status,
-              r.title AS room_title, r.status AS room_status, r.retention_expires_at
+              r.title AS room_title, r.visibility AS room_visibility,
+              r.status AS room_status, r.retention_expires_at
        FROM videos v
        JOIN rooms r ON r.id = v.room_id
        WHERE v.id = ? LIMIT 1`,
@@ -175,8 +424,7 @@ export const saveWatchProgress = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Video not found.' });
     }
 
-    // Strict authorization: caller must be an actual room member (active for active rooms,
-    // active/left for closed or expired rooms within retention). Never allow non-members or removed users!
+    // Strict authorization: caller must be an actual room member
     const member = await getRoomMember(video.room_id, req.user.id);
     if (!member || member.status === 'removed') {
       return res.status(403).json({ success: false, message: 'Access denied.' });
@@ -187,7 +435,6 @@ export const saveWatchProgress = async (req, res) => {
 
     const effectiveDuration = dur || (video.duration_seconds ? Number(video.duration_seconds) : null);
 
-    // Update video duration if we learned it from the player and it is not yet recorded
     if (dur && !video.duration_seconds) {
       await db.query('UPDATE videos SET duration_seconds = ? WHERE id = ?', [
         dur.toFixed(2),
@@ -200,20 +447,20 @@ export const saveWatchProgress = async (req, res) => {
         ? isCompleted
         : Boolean(effectiveDuration && effectiveDuration > 5 && pos / effectiveDuration >= 0.95);
 
-    // Always bind to the authoritative video.room_id — never trust client-supplied roomId
     const effectiveRoomId = video.room_id;
 
-    // Upsert personal watch_history with title snapshots so history survives room deletion
     await db.query(
       `INSERT INTO watch_history (
-         user_id, video_id, last_room_id, video_title_snapshot, room_title_snapshot,
+         user_id, video_id, source_type, last_room_id, video_title_snapshot,
+         room_title_snapshot, room_visibility_snapshot,
          first_watched_at, last_watched_at, duration_seconds, last_position_seconds,
          total_watch_seconds, is_completed
-       ) VALUES (?, ?, ?, ?, ?, NOW(), NOW(), ?, ?, ?, ?)
+       ) VALUES (?, ?, 'uploaded', ?, ?, ?, ?, NOW(), NOW(), ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          last_room_id = VALUES(last_room_id),
          video_title_snapshot = COALESCE(VALUES(video_title_snapshot), video_title_snapshot),
          room_title_snapshot = COALESCE(VALUES(room_title_snapshot), room_title_snapshot),
+         room_visibility_snapshot = COALESCE(VALUES(room_visibility_snapshot), room_visibility_snapshot),
          last_watched_at = NOW(),
          duration_seconds = COALESCE(VALUES(duration_seconds), duration_seconds),
          last_position_seconds = VALUES(last_position_seconds),
@@ -225,6 +472,7 @@ export const saveWatchProgress = async (req, res) => {
         effectiveRoomId,
         String(video.title || '').slice(0, 255) || null,
         String(video.room_title || '').slice(0, 150) || null,
+        video.room_visibility === 'public' ? 'public' : 'private',
         effectiveDuration ? effectiveDuration.toFixed(2) : null,
         pos.toFixed(2),
         delta,
@@ -232,7 +480,6 @@ export const saveWatchProgress = async (req, res) => {
       ]
     );
 
-    // Upsert personal watch_progress (for Continue Watching)
     if (video.status === 'available') {
       await db.query(
         `INSERT INTO watch_progress (
@@ -255,6 +502,7 @@ export const saveWatchProgress = async (req, res) => {
     return res.json({
       success: true,
       progress: {
+        source_type: 'uploaded',
         video_id: parsedVideoId,
         last_position_seconds: pos,
         duration_seconds: effectiveDuration,

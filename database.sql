@@ -411,10 +411,15 @@ CREATE TABLE IF NOT EXISTS watch_history (
 
     user_id INT UNSIGNED NOT NULL,
     video_id INT UNSIGNED DEFAULT NULL,
+    source_type ENUM('uploaded', 'youtube') NOT NULL DEFAULT 'uploaded',
+    external_video_id VARCHAR(64) DEFAULT NULL,
+    external_url VARCHAR(1000) DEFAULT NULL,
+    thumbnail_url VARCHAR(1000) DEFAULT NULL,
 
     last_room_id INT UNSIGNED DEFAULT NULL,
     video_title_snapshot VARCHAR(255) DEFAULT NULL,
     room_title_snapshot VARCHAR(150) DEFAULT NULL,
+    room_visibility_snapshot ENUM('private', 'public') DEFAULT NULL,
 
     first_watched_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_watched_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -431,6 +436,7 @@ CREATE TABLE IF NOT EXISTS watch_history (
         ON UPDATE CURRENT_TIMESTAMP,
 
     UNIQUE KEY uq_history_user_video (user_id, video_id),
+    UNIQUE KEY uq_history_user_youtube (user_id, external_video_id),
 
     INDEX idx_history_user_date (user_id, last_watched_at),
 

@@ -64,13 +64,59 @@ export default function YouTubeSyncPlayer({
   fullscreenChatOpen = false,
   onToggleFullscreenChat,
   unreadChat = 0,
+  onProgress,
 }) {
   const hostRef = useRef(null);
   const playerRef = useRef(null);
   const playbackStateRef = useRef(playbackState);
+  const onProgressRef = useRef(onProgress);
+  const titleRef = useRef(title);
+  const lastProgressSaveRef = useRef(0);
+  const lastWatchTickRef = useRef(Date.now());
+  const hasPlayedRef = useRef(false);
   const suppressLocalEventRef = useRef(false);
   const autoplayCheckTimerRef = useRef(null);
   const syncPendingTimerRef = useRef(null);
+
+  useEffect(() => {
+    onProgressRef.current = onProgress;
+  }, [onProgress]);
+
+  useEffect(() => {
+    titleRef.current = title;
+  }, [title]);
+
+  const emitProgress = (player, { force = false, isCompleted = false } = {}) => {
+    if (!onProgressRef.current || !player || typeof player.getCurrentTime !== 'function') return;
+    if (!hasPlayedRef.current && !isCompleted && !force) return;
+    const now = Date.now();
+    if (!force && now - lastProgressSaveRef.current < 10000) return;
+
+    const pos = Number(player.getCurrentTime() || 0);
+    const dur = Number(player.getDuration?.() || 0);
+    if (!Number.isFinite(pos) || (pos <= 0 && !isCompleted)) return;
+
+    const ytState = typeof player.getPlayerState === 'function' ? player.getPlayerState() : -1;
+    const delta =
+      ytState === 1 || isCompleted
+        ? Math.max(0, Math.min(120, Math.round((now - lastWatchTickRef.current) / 1000)))
+        : 0;
+    lastProgressSaveRef.current = now;
+    lastWatchTickRef.current = now;
+
+    const detectedTitle = String(player.getVideoData?.()?.title || '').trim();
+    const resolvedTitle = titleRef.current || detectedTitle || '';
+    const completedFlag =
+      isCompleted || Boolean(dur > 5 && pos / dur >= 0.95);
+
+    onProgressRef.current({
+      positionSeconds: pos,
+      durationSeconds: dur > 0 ? dur : null,
+      watchedDeltaSeconds: delta,
+      isCompleted: completedFlag,
+      videoTitle: resolvedTitle,
+    });
+  };
 
   const [playerReady, setPlayerReady] = useState(false);
   const [embedError, setEmbedError] = useState('');
@@ -152,6 +198,9 @@ export default function YouTubeSyncPlayer({
     setAutoplayBlocked(false);
     setCurrentTime(0);
     setDuration(0);
+    hasPlayedRef.current = false;
+    lastProgressSaveRef.current = 0;
+    lastWatchTickRef.current = Date.now();
 
     loadYouTubeIframeApi()
       .then((YT) => {
@@ -203,9 +252,20 @@ export default function YouTubeSyncPlayer({
                 setIsBuffering(false);
               }
 
+              const currentPos = Number(event.target.getCurrentTime?.() || 0);
+              if (event.data === YTState.PLAYING) {
+                hasPlayedRef.current = true;
+                lastWatchTickRef.current = Date.now();
+                emitProgress(event.target, { force: true });
+              } else if (event.data === YTState.PAUSED && hasPlayedRef.current) {
+                emitProgress(event.target, { force: true });
+              } else if (event.data === YTState.ENDED) {
+                hasPlayedRef.current = true;
+                emitProgress(event.target, { force: true, isCompleted: true });
+              }
+
               if (suppressLocalEventRef.current) return;
 
-              const currentPos = Number(event.target.getCurrentTime?.() || 0);
               if (event.data === YTState.PLAYING) {
                 setAutoplayBlocked(false);
                 if (!playbackStateRef.current?.is_playing) {
@@ -251,8 +311,13 @@ export default function YouTubeSyncPlayer({
       cancelled = true;
       if (autoplayCheckTimerRef.current) clearTimeout(autoplayCheckTimerRef.current);
       if (syncPendingTimerRef.current) clearTimeout(syncPendingTimerRef.current);
-      if (playerRef.current && typeof playerRef.current.destroy === 'function') {
-        playerRef.current.destroy();
+      if (playerRef.current) {
+        if (hasPlayedRef.current) {
+          emitProgress(playerRef.current, { force: true });
+        }
+        if (typeof playerRef.current.destroy === 'function') {
+          playerRef.current.destroy();
+        }
         playerRef.current = null;
       }
     };
@@ -275,6 +340,12 @@ export default function YouTubeSyncPlayer({
       const d = Number(player.getDuration?.() || 0);
       setCurrentTime(t);
       if (d > 0) setDuration(d);
+
+      const ytStateNow = typeof player.getPlayerState === 'function' ? player.getPlayerState() : -1;
+      if (ytStateNow === 1) {
+        hasPlayedRef.current = true;
+        emitProgress(player, { force: false });
+      }
 
       const st = playbackStateRef.current;
       if (st?.is_playing) {

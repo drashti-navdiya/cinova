@@ -900,8 +900,12 @@ export default function DashboardPage() {
                           : getRetentionLabel(item.retention_expires_at)}
                       </span>
                       <Link
-                        to={`/watch/${item.video_id}?resume=1`}
-                        className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
+                        to={
+                          item.source_type === 'youtube' && item.external_video_id
+                            ? `/watch/yt/${item.external_video_id}?resume=1`
+                            : `/watch/${item.video_id}?resume=1`
+                        }
+                        className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
                       >
                         <AssetSvgIcon name="play" className="h-3.5 w-3.5 text-[#FFFFFF]" />
                         Resume

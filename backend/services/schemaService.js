@@ -94,8 +94,9 @@ export const ensureUpgradeSchema = async () => {
     }
   }
 
-  // 3. Watch history preservation snapshots (allows preserving watch_history after room/video deletion)
+  // 3. Watch history preservation snapshots & unified YouTube + uploaded video support
   const historyCols = await getExistingColumns('watch_history');
+  const historyIndexes = await getExistingIndexes('watch_history');
   if (!historyCols.has('video_title_snapshot')) {
     await db.query(
       `ALTER TABLE watch_history ADD COLUMN video_title_snapshot VARCHAR(255) DEFAULT NULL AFTER last_room_id`
@@ -105,6 +106,40 @@ export const ensureUpgradeSchema = async () => {
     await db.query(
       `ALTER TABLE watch_history ADD COLUMN room_title_snapshot VARCHAR(150) DEFAULT NULL AFTER video_title_snapshot`
     );
+  }
+  if (!historyCols.has('source_type')) {
+    await db.query(
+      `ALTER TABLE watch_history ADD COLUMN source_type ENUM('uploaded', 'youtube') NOT NULL DEFAULT 'uploaded' AFTER video_id`
+    );
+  }
+  if (!historyCols.has('external_video_id')) {
+    await db.query(
+      `ALTER TABLE watch_history ADD COLUMN external_video_id VARCHAR(64) DEFAULT NULL AFTER source_type`
+    );
+  }
+  if (!historyCols.has('external_url')) {
+    await db.query(
+      `ALTER TABLE watch_history ADD COLUMN external_url VARCHAR(1000) DEFAULT NULL AFTER external_video_id`
+    );
+  }
+  if (!historyCols.has('thumbnail_url')) {
+    await db.query(
+      `ALTER TABLE watch_history ADD COLUMN thumbnail_url VARCHAR(1000) DEFAULT NULL AFTER external_url`
+    );
+  }
+  if (!historyCols.has('room_visibility_snapshot')) {
+    await db.query(
+      `ALTER TABLE watch_history ADD COLUMN room_visibility_snapshot ENUM('private', 'public') DEFAULT NULL AFTER room_title_snapshot`
+    );
+  }
+  if (!historyIndexes.has('uq_history_user_youtube')) {
+    try {
+      await db.query(
+        `ALTER TABLE watch_history ADD UNIQUE KEY uq_history_user_youtube (user_id, external_video_id)`
+      );
+    } catch {
+      // Ignore if index already exists
+    }
   }
   if (historyCols.get('video_id')?.IS_NULLABLE === 'NO') {
     try {

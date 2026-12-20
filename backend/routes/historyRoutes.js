@@ -4,6 +4,7 @@ import {
   deleteHistoryItem,
   getContinueWatching,
   getWatchHistory,
+  getYouTubeHistoryItem,
   saveWatchProgress,
 } from '../controllers/historyController.js';
 import { protect } from '../middleware/authMiddleware.js';
@@ -14,6 +15,7 @@ router.use(protect);
 
 router.get('/', getWatchHistory);
 router.get('/continue-watching', getContinueWatching);
+router.get('/youtube/:externalVideoId', getYouTubeHistoryItem);
 router.post('/progress', saveWatchProgress);
 router.delete('/:historyId', deleteHistoryItem);
 router.delete('/', clearWatchHistory);

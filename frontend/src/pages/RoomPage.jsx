@@ -368,6 +368,28 @@ export default function RoomPage({ getFallbackBackRoute }) {
     [roomId]
   );
 
+  const saveYouTubeProgress = useCallback(
+    async ({ positionSeconds, durationSeconds, watchedDeltaSeconds, isCompleted, videoTitle }) => {
+      const state = playbackStateRef.current;
+      if (!state?.external_video_id || state?.platform_id !== 'youtube') return;
+      try {
+        await api.post('/history/progress', {
+          sourceType: 'youtube',
+          externalVideoId: state.external_video_id,
+          videoTitle: videoTitle || state.external_title || '',
+          roomId: Number(roomId),
+          positionSeconds,
+          durationSeconds,
+          watchedDeltaSeconds,
+          isCompleted,
+        });
+      } catch {
+        // Non-blocking
+      }
+    },
+    [roomId]
+  );
+
   const applySyncedState = useCallback(
     (incoming) => {
       if (!incoming) return;
@@ -1897,6 +1919,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                   fullscreenChatOpen={fullscreenChatOpen}
                   onToggleFullscreenChat={() => setFullscreenChatOpen((v) => !v)}
                   unreadChat={unreadChat}
+                  onProgress={saveYouTubeProgress}
                 />
               ) : playbackState?.source_type === 'external' && playbackState?.external_url ? (
                 (() => {

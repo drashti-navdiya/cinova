@@ -14,28 +14,22 @@ import AssetSvgIcon from '../components/AssetSvgIcon';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useBuddies } from '../context/BuddyContext';
-import { formatDateTime, formatLastSeen, getInitials } from '../utils/format';
+import { formatDateTime, formatLastSeen } from '../utils/format';
 import { copyToClipboard } from '../utils/clipboard';
+import UserAvatar from '../components/UserAvatar';
 
 function SquadAvatar({ avatar, name, isOnline, showStatus = false, sizeClass = 'h-10 w-10' }) {
   return (
-    <div
-      className={`relative flex ${sizeClass} shrink-0 items-center justify-center rounded-full border border-[#263449] bg-[#131D2D] text-xs font-bold text-[#FFFFFF]`}
-    >
-      {avatar ? (
-        <img src={avatar} alt={name} className="h-full w-full rounded-full object-cover" />
-      ) : (
-        getInitials(name)
-      )}
+    <UserAvatar src={avatar} name={name} sizeClass={sizeClass} textClass="text-xs">
       {showStatus && (
         <span
           aria-label={isOnline ? 'Online' : 'Offline'}
           className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#101827] ${
-            isOnline ? 'bg-emerald-400' : 'bg-[#718096]'
+            isOnline ? 'bg-emerald-400' : 'bg-[#8896AB]'
           }`}
         />
       )}
-    </div>
+    </UserAvatar>
   );
 }
 
@@ -93,7 +87,7 @@ function RemoveFriendModal({ buddy, removing, onCancel, onConfirm }) {
             type="button"
             disabled={removing}
             onClick={onCancel}
-            className="w-full rounded-xl border border-[#263449] bg-transparent px-4 py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#131D2D] disabled:opacity-50 sm:w-auto sm:min-w-[110px]"
+            className="min-h-[44px] w-full rounded-xl border border-[#263449] bg-transparent px-4 py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#131D2D] disabled:opacity-50 sm:w-auto sm:min-w-[110px]"
           >
             Cancel
           </button>
@@ -101,7 +95,7 @@ function RemoveFriendModal({ buddy, removing, onCancel, onConfirm }) {
             type="button"
             disabled={removing}
             onClick={onConfirm}
-            className="w-full rounded-xl border border-red-500/50 bg-red-700 px-4 py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-red-600 disabled:opacity-50 sm:w-auto sm:min-w-[128px]"
+            className="min-h-[44px] w-full rounded-xl border border-red-500/50 bg-red-700 px-4 py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-red-600 disabled:opacity-50 sm:w-auto sm:min-w-[128px]"
           >
             {removing ? 'Removing...' : 'Remove Friend'}
           </button>
@@ -358,9 +352,9 @@ export default function BuddiesPage() {
 
   return (
     <div className="min-h-full overflow-x-clip bg-[#070B14] text-[#FFFFFF]">
-      <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
-        {/* PHASE 3 — Friends Page Header */}
-        <header className="mb-7 rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-7">
+      <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-7">
+        {/* Friends Page Header */}
+        <header className="mb-5 rounded-2xl border border-[#263449] bg-[#101827] p-4 sm:mb-7 sm:p-7">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#131D2D] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#00B7FF]">
@@ -394,9 +388,9 @@ export default function BuddiesPage() {
             </div>
 
             {/* Prominent Buddy ID Card */}
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#263449] bg-[#131D2D] px-4 py-3.5 sm:px-5 lg:shrink-0">
+            <div className="flex flex-col gap-3 rounded-2xl border border-[#263449] bg-[#131D2D] p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 lg:shrink-0">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A1AAB8]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B0BAC9]">
                   Your Buddy ID
                 </p>
                 <p className="font-mono mt-0.5 text-lg font-bold tracking-tight text-[#FFFFFF]">
@@ -406,10 +400,10 @@ export default function BuddiesPage() {
               <button
                 type="button"
                 onClick={handleCopyBuddyId}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00B7FF] ${
+                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00B7FF] sm:w-auto ${
                   copiedId
                     ? 'border-emerald-500/40 bg-[#071f17] text-emerald-300'
-                    : 'border-[#008CFF] bg-gradient-to-r from-[#0066FF] via-[#008CFF] to-[#00D4FF] text-[#FFFFFF] hover:brightness-110'
+                    : 'btn-primary'
                 }`}
               >
                 {copiedId ? (
@@ -496,12 +490,12 @@ export default function BuddiesPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center">
                       <button
                         type="button"
                         onClick={() => handleRespondInvite(inv.id, 'accept')}
                         disabled={isBusy}
-                        className="btn-primary inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold disabled:opacity-50"
+                        className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold disabled:opacity-50 sm:flex-1"
                       >
                         <Check className="h-4 w-4" />
                         {isBusy ? 'Joining...' : 'Join Room'}
@@ -510,7 +504,7 @@ export default function BuddiesPage() {
                         type="button"
                         onClick={() => handleRespondInvite(inv.id, 'decline')}
                         disabled={isBusy}
-                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#263449] bg-[#131D2D] px-4 py-2.5 text-xs font-medium text-[#A1AAB8] transition-colors hover:text-[#FFFFFF] disabled:opacity-50"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-[#263449] bg-[#131D2D] px-4 py-2.5 text-xs font-medium text-[#B0BAC9] transition-colors hover:text-[#FFFFFF] disabled:opacity-50"
                       >
                         <X className="h-4 w-4" />
                         Decline
@@ -527,8 +521,8 @@ export default function BuddiesPage() {
         <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
           {/* Left Column: Find & Add Friends + Friend Requests */}
           <div className="space-y-6 lg:col-span-5">
-            {/* PHASE 4 — Find & Add Friends */}
-            <section className="rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6">
+            {/* Find & Add Friends */}
+            <section className="rounded-2xl border border-[#263449] bg-[#101827] p-4 sm:p-6">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
                   <AssetSvgIcon name="addfriend" className="h-4 w-4 text-[#00B7FF]" />
@@ -550,19 +544,19 @@ export default function BuddiesPage() {
                 />
                 <input
                   ref={searchInputRef}
-                  type="text"
+                  type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search username, email or Buddy ID..."
+                  placeholder="Search name, email or Buddy ID..."
                   aria-label="Search username, email or Buddy ID"
-                  className="w-full rounded-xl border border-[#263449] bg-[#050B18] py-2.5 pl-10 pr-9 text-sm text-[#FFFFFF] placeholder:text-[#718096] transition-colors focus:border-[#00B7FF] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#263449] bg-[#050B18] py-2.5 pl-10 pr-11 text-base text-[#FFFFFF] placeholder:text-[#8896AB] transition-colors focus:border-[#00B7FF] focus:outline-none sm:text-sm"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Clear search"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[#A1AAB8] transition-colors hover:text-[#FFFFFF]"
+                    className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#B0BAC9] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF]"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -601,88 +595,91 @@ export default function BuddiesPage() {
                     return (
                       <div
                         key={result.id}
-                        className="flex flex-col gap-3 rounded-xl border border-[#1B263B] bg-[#050B18] p-3 transition-colors hover:border-[#263449] sm:flex-row sm:items-center sm:justify-between"
+                        className="flex flex-col gap-3 rounded-xl border border-[#1B263B] bg-[#050B18] p-3.5 transition-colors hover:border-[#263449]"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex min-w-0 items-start gap-3">
                           <SquadAvatar
                             avatar={result.avatar}
                             name={result.name}
                             isOnline={Boolean(result.is_online)}
                             showStatus
-                            sizeClass="h-9 w-9"
+                            sizeClass="h-10 w-10"
                           />
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="truncate text-xs font-semibold text-[#FFFFFF]">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <p className="break-words text-sm font-semibold text-[#FFFFFF]">
                                 {result.name}
                               </p>
                               {result.username && (
-                                <span className="text-[11px] text-[#00D4FF]">
+                                <span className="break-all text-xs text-[#00D4FF]">
                                   @{result.username}
                                 </span>
                               )}
-                              <span className="font-mono text-[11px] text-[#718096]">
+                              <span className="font-mono text-[11px] text-[#8896AB]">
                                 #{result.id}
                               </span>
                             </div>
-                            <p className="truncate text-[11px] text-[#A1AAB8]">
-                              <span className={result.is_online ? 'text-emerald-400' : 'text-[#718096]'}>
-                                {formatLastSeen(result.last_seen_at, Boolean(result.is_online))}
-                              </span>
-                              <span className="mx-1.5 text-[#263449]">•</span>
-                              <span>{result.email}</span>
+                            <p
+                              className={`mt-0.5 text-[11px] ${
+                                result.is_online ? 'font-medium text-emerald-400' : 'text-[#8896AB]'
+                              }`}
+                            >
+                              {formatLastSeen(result.last_seen_at, Boolean(result.is_online))}
+                            </p>
+                            <p className="mt-0.5 break-all text-[11px] text-[#B0BAC9]">
+                              {result.email}
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
                           {status === 'accepted' ? (
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-[#263449] bg-[#131D2D] px-2.5 py-1.5 text-[11px] font-semibold text-[#FFFFFF]">
-                              <UserCheck className="h-3.5 w-3.5 text-[#00B7FF]" />
+                            <span className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-2 text-xs font-semibold text-[#FFFFFF] sm:w-auto">
+                              <UserCheck className="h-4 w-4 text-[#00B7FF]" />
                               Friends
                             </span>
                           ) : status === 'pending_outgoing' ? (
-                            <>
-                              <span className="inline-flex items-center rounded-lg border border-[#263449] bg-[#131D2D] px-2.5 py-1.5 text-[11px] font-medium text-[#A1AAB8]">
+                            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+                              <span className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-2 text-xs font-medium text-[#B0BAC9]">
                                 Request Sent
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleCancelRequest(friendshipId)}
                                 disabled={busyKey === `cancel-${friendshipId}`}
-                                className="rounded-lg border border-[#263449] bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-[#A1AAB8] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF] disabled:opacity-50"
+                                className="min-h-[44px] rounded-xl border border-[#263449] bg-transparent px-3 py-2 text-xs font-medium text-[#B0BAC9] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF] disabled:opacity-50"
                               >
                                 Cancel
                               </button>
-                            </>
+                            </div>
                           ) : status === 'pending_incoming' ? (
-                            <>
+                            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
                               <button
                                 type="button"
                                 onClick={() => handleRespondRequest(friendshipId, 'accept')}
                                 disabled={busyKey === `resp-${friendshipId}`}
-                                className="rounded-lg bg-[#008CFF] px-2.5 py-1.5 text-[11px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#00B7FF] disabled:opacity-50"
+                                className="min-h-[44px] rounded-xl bg-[#0073E6] px-3 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#008CFF] disabled:opacity-50"
                               >
-                                Accept Request
+                                Accept
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleRespondRequest(friendshipId, 'decline')}
                                 disabled={busyKey === `resp-${friendshipId}`}
-                                className="rounded-lg border border-[#263449] bg-transparent px-2.5 py-1.5 text-[11px] text-[#A1AAB8] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF] disabled:opacity-50"
+                                className="min-h-[44px] rounded-xl border border-[#263449] bg-transparent px-3 py-2 text-xs text-[#B0BAC9] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF] disabled:opacity-50"
                               >
                                 Reject
                               </button>
-                            </>
+                            </div>
                           ) : (
                             <button
                               type="button"
                               onClick={() => handleSendRequest(result)}
                               disabled={busyKey === `req-${result.id}`}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#008CFF] px-3 py-1.5 text-[11px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#00B7FF] disabled:opacity-50"
+                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0073E6] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#008CFF] disabled:opacity-50 sm:w-auto"
                             >
-                              <AssetSvgIcon name="addfriend" className="h-3.5 w-3.5 text-[#FFFFFF]" />
-                              {busyKey === `req-${result.id}` ? 'Sending...' : 'Add Buddy'}
+                              <AssetSvgIcon name="addfriend" className="h-4 w-4 text-[#FFFFFF]" />
+                              {busyKey === `req-${result.id}` ? 'Sending...' : 'Add Friend'}
                             </button>
                           )}
                         </div>
@@ -693,8 +690,8 @@ export default function BuddiesPage() {
               </div>
             </section>
 
-            {/* PHASE 5 — Friend Requests */}
-            <section className="rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6">
+            {/* Friend Requests */}
+            <section className="rounded-2xl border border-[#263449] bg-[#101827] p-4 sm:p-6">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
@@ -742,35 +739,35 @@ export default function BuddiesPage() {
                       {incomingRequests.map((req) => (
                         <div
                           key={req.friendship_id}
-                          className="flex flex-col gap-3 rounded-xl border border-[#1B263B] bg-[#050B18] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                          className="flex flex-col gap-3 rounded-xl border border-[#1B263B] bg-[#050B18] p-3.5"
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <SquadAvatar
                               avatar={req.avatar}
                               name={req.name}
-                              sizeClass="h-9 w-9"
+                              sizeClass="h-10 w-10"
                             />
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="truncate text-xs font-semibold text-[#FFFFFF]">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <p className="break-words text-sm font-semibold text-[#FFFFFF]">
                                   {req.name}
                                 </p>
-                                <span className="font-mono text-[11px] text-[#718096]">
+                                <span className="font-mono text-[11px] text-[#8896AB]">
                                   #{req.user_id}
                                 </span>
                               </div>
-                              <p className="truncate text-[11px] text-[#A1AAB8]">
+                              <p className="mt-0.5 break-all text-[11px] text-[#B0BAC9]">
                                 {req.created_at ? formatDateTime(req.created_at) : req.email}
                               </p>
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-2">
+                          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                             <button
                               type="button"
                               onClick={() => handleRespondRequest(req.friendship_id, 'accept')}
                               disabled={busyKey === `resp-${req.friendship_id}`}
-                              className="flex-1 rounded-lg bg-[#008CFF] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#00B7FF] disabled:opacity-50 sm:flex-initial"
+                              className="min-h-[44px] flex-1 rounded-xl bg-[#0073E6] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#008CFF] disabled:opacity-50"
                             >
                               Accept
                             </button>
@@ -778,9 +775,9 @@ export default function BuddiesPage() {
                               type="button"
                               onClick={() => handleRespondRequest(req.friendship_id, 'decline')}
                               disabled={busyKey === `resp-${req.friendship_id}`}
-                              className="flex-1 rounded-lg border border-[#263449] bg-[#131D2D] px-3 py-1.5 text-xs font-medium text-[#A1AAB8] transition-colors hover:text-[#FFFFFF] disabled:opacity-50 sm:flex-initial"
+                              className="min-h-[44px] flex-1 rounded-xl border border-[#263449] bg-[#131D2D] px-4 py-2 text-xs font-medium text-[#B0BAC9] transition-colors hover:text-[#FFFFFF] disabled:opacity-50"
                             >
-                              Decline
+                              Reject
                             </button>
                           </div>
                         </div>
@@ -796,27 +793,27 @@ export default function BuddiesPage() {
                       {outgoingRequests.map((req) => (
                         <div
                           key={req.friendship_id}
-                          className="flex flex-col gap-3 rounded-xl border border-[#1B263B] bg-[#050B18] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                          className="flex flex-col gap-3 rounded-xl border border-[#1B263B] bg-[#050B18] p-3.5"
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <SquadAvatar
                               avatar={req.avatar}
                               name={req.name}
-                              sizeClass="h-9 w-9"
+                              sizeClass="h-10 w-10"
                             />
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="truncate text-xs font-semibold text-[#FFFFFF]">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <p className="break-words text-sm font-semibold text-[#FFFFFF]">
                                   {req.name}
                                 </p>
-                                <span className="font-mono text-[11px] text-[#718096]">
+                                <span className="font-mono text-[11px] text-[#8896AB]">
                                   #{req.user_id}
                                 </span>
-                                <span className="rounded-full border border-[#263449] bg-[#131D2D] px-2 py-0.5 text-[10px] font-medium text-[#A1AAB8]">
+                                <span className="rounded-full border border-[#263449] bg-[#131D2D] px-2 py-0.5 text-[10px] font-medium text-[#B0BAC9]">
                                   Pending
                                 </span>
                               </div>
-                              <p className="truncate text-[11px] text-[#718096]">
+                              <p className="mt-0.5 text-[11px] text-[#8896AB]">
                                 {req.created_at
                                   ? `Sent ${formatDateTime(req.created_at)}`
                                   : 'Awaiting acceptance'}
@@ -828,7 +825,7 @@ export default function BuddiesPage() {
                             type="button"
                             onClick={() => handleCancelRequest(req.friendship_id)}
                             disabled={busyKey === `cancel-${req.friendship_id}`}
-                            className="shrink-0 rounded-lg border border-[#263449] bg-[#131D2D] px-3 py-1.5 text-xs font-medium text-[#A1AAB8] transition-colors hover:text-[#FFFFFF] disabled:opacity-50"
+                            className="min-h-[44px] w-full rounded-xl border border-[#263449] bg-[#131D2D] px-4 py-2 text-xs font-medium text-[#B0BAC9] transition-colors hover:text-[#FFFFFF] disabled:opacity-50 sm:w-auto sm:self-end"
                           >
                             {busyKey === `cancel-${req.friendship_id}`
                               ? 'Cancelling...'
@@ -843,10 +840,10 @@ export default function BuddiesPage() {
             </section>
           </div>
 
-          {/* PHASE 6 — Right Column: My Squad */}
+          {/* Right Column: My Squad */}
           <section
             ref={squadSectionRef}
-            className="rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6 lg:col-span-7"
+            className="rounded-2xl border border-[#263449] bg-[#101827] p-4 sm:p-6 lg:col-span-7"
           >
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#1B263B] pb-4">
               <h2 className="font-display flex items-center gap-2.5 text-lg font-bold text-[#FFFFFF]">
@@ -901,7 +898,7 @@ export default function BuddiesPage() {
                       className="rounded-2xl border border-[#1B263B] bg-[#050B18] p-4 transition-colors hover:border-[#263449]"
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex min-w-0 items-center gap-3.5">
+                        <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-3.5">
                           <SquadAvatar
                             avatar={buddy.avatar}
                             name={buddy.name}
@@ -909,28 +906,29 @@ export default function BuddiesPage() {
                             showStatus
                             sizeClass="h-11 w-11"
                           />
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="truncate text-sm font-semibold text-[#FFFFFF]">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <p className="break-words text-sm font-semibold text-[#FFFFFF]">
                                 {buddy.name}
                               </p>
                               {buddy.username && (
-                                <span className="text-xs text-[#00D4FF]">@{buddy.username}</span>
+                                <span className="break-all text-xs text-[#00D4FF]">
+                                  @{buddy.username}
+                                </span>
                               )}
-                              <span className="font-mono rounded-md border border-[#1B263B] bg-[#131D2D] px-1.5 py-0.5 text-[11px] text-[#A1AAB8]">
+                              <span className="font-mono rounded-md border border-[#1B263B] bg-[#131D2D] px-1.5 py-0.5 text-[11px] text-[#B0BAC9]">
                                 #{buddy.user_id}
                               </span>
                             </div>
-                            <p className="mt-0.5 truncate text-xs text-[#A1AAB8]">
-                              <span
-                                className={
-                                  buddy.is_online ? 'font-medium text-emerald-400' : 'text-[#718096]'
-                                }
-                              >
-                                {formatLastSeen(buddy.last_seen_at, Boolean(buddy.is_online))}
-                              </span>
-                              <span className="mx-1.5 text-[#263449]">•</span>
-                              <span>{buddy.email}</span>
+                            <p
+                              className={`mt-0.5 text-xs ${
+                                buddy.is_online ? 'font-medium text-emerald-400' : 'text-[#8896AB]'
+                              }`}
+                            >
+                              {formatLastSeen(buddy.last_seen_at, Boolean(buddy.is_online))}
+                            </p>
+                            <p className="mt-0.5 break-all text-xs text-[#B0BAC9] sm:truncate">
+                              {buddy.email}
                             </p>
                           </div>
                         </div>
@@ -940,13 +938,13 @@ export default function BuddiesPage() {
                             type="button"
                             onClick={() => handleToggleInvitePanel(buddy.user_id)}
                             aria-expanded={isInviteOpen}
-                            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors sm:flex-initial ${
+                            className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors sm:flex-initial ${
                               isInviteOpen
                                 ? 'border-[#00B7FF] bg-[#0B1A33] text-[#FFFFFF]'
-                                : 'border-[#008CFF] bg-[#008CFF] text-[#FFFFFF] hover:border-[#00B7FF] hover:bg-[#00B7FF]'
+                                : 'border-[#0073E6] bg-[#0073E6] text-[#FFFFFF] hover:border-[#00B7FF] hover:bg-[#008CFF]'
                             }`}
                           >
-                            <AssetSvgIcon name="tv" className="h-3.5 w-3.5 text-[#FFFFFF]" />
+                            <AssetSvgIcon name="tv" className="h-4 w-4 text-[#FFFFFF]" />
                             <span>Invite to Room</span>
                           </button>
 
@@ -961,33 +959,33 @@ export default function BuddiesPage() {
                               aria-haspopup="menu"
                               aria-expanded={isMenuOpen}
                               aria-label={`More options for ${buddy.name}`}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:text-[#FFFFFF]"
+                              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#B0BAC9] transition-colors hover:text-[#FFFFFF]"
                             >
-                              <MoreHorizontal className="h-4 w-4" />
+                              <MoreHorizontal className="h-5 w-5" />
                             </button>
 
                             {isMenuOpen && (
                               <div
                                 role="menu"
                                 aria-label={`Actions for ${buddy.name}`}
-                                className="absolute right-0 top-full z-30 mt-1.5 w-44 rounded-xl border border-[#263449] bg-[#131D2D] py-1"
+                                className="absolute right-0 top-full z-30 mt-1.5 w-52 max-w-[calc(100vw-2.5rem)] rounded-xl border border-[#263449] bg-[#131D2D] py-1 shadow-xl"
                               >
                                 <button
                                   type="button"
                                   role="menuitem"
                                   onClick={() => handleToggleInvitePanel(buddy.user_id)}
-                                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#008CFF]"
+                                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#0073E6]"
                                 >
-                                  <AssetSvgIcon name="tv" className="h-3.5 w-3.5 text-[#00B7FF]" />
+                                  <AssetSvgIcon name="tv" className="h-4 w-4 text-[#00B7FF]" />
                                   <span>Invite to Room</span>
                                 </button>
                                 <button
                                   type="button"
                                   role="menuitem"
                                   onClick={() => handleCopySpecificId(buddy.user_id, buddy.name)}
-                                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#008CFF]"
+                                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#0073E6]"
                                 >
-                                  <AssetSvgIcon name="paste" className="h-3.5 w-3.5 text-[#A1AAB8]" />
+                                  <AssetSvgIcon name="paste" className="h-4 w-4 text-[#B0BAC9]" />
                                   <span>Copy Buddy ID</span>
                                 </button>
                                 <div className="my-1 border-t border-[#1B263B]" />
@@ -998,9 +996,9 @@ export default function BuddiesPage() {
                                     setMenuOpenForId(null);
                                     setBuddyToRemove(buddy);
                                   }}
-                                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-red-300 transition-colors hover:bg-[#1c090c]"
+                                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-red-300 transition-colors hover:bg-[#1c090c]"
                                 >
-                                  <UserMinus className="h-3.5 w-3.5" />
+                                  <UserMinus className="h-4 w-4" />
                                   <span>Remove Friend</span>
                                 </button>
                               </div>
@@ -1039,7 +1037,7 @@ export default function BuddiesPage() {
                                     [buddy.user_id]: e.target.value,
                                   }))
                                 }
-                                className="flex-1 rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-2 text-xs text-[#FFFFFF] focus:border-[#00B7FF] focus:outline-none"
+                                className="min-h-[44px] w-full flex-1 rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-2 text-sm text-[#FFFFFF] focus:border-[#00B7FF] focus:outline-none sm:text-xs"
                               >
                                 {activeRooms.map((room) => (
                                   <option key={room.id} value={String(room.id)}>
@@ -1053,7 +1051,7 @@ export default function BuddiesPage() {
                                   type="button"
                                   disabled={isInviting}
                                   onClick={() => handleSendRoomInvite(buddy)}
-                                  className="btn-primary inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold disabled:opacity-50 sm:flex-initial"
+                                  className="btn-primary inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-50 sm:flex-initial"
                                 >
                                   <Send className="h-3.5 w-3.5" />
                                   <span>{isInviting ? 'Sending...' : 'Send Invite'}</span>
@@ -1062,9 +1060,9 @@ export default function BuddiesPage() {
                                   type="button"
                                   onClick={() => setInviteOpenForId(null)}
                                   aria-label="Cancel invite"
-                                  className="rounded-xl border border-[#263449] bg-[#131D2D] p-2 text-[#A1AAB8] transition-colors hover:text-[#FFFFFF]"
+                                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#B0BAC9] transition-colors hover:text-[#FFFFFF]"
                                 >
-                                  <X className="h-3.5 w-3.5" />
+                                  <X className="h-4 w-4" />
                                 </button>
                               </div>
                             </div>

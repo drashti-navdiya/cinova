@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
+  Globe,
+  Lock,
   MoreHorizontal,
   RotateCcw,
   Trash2,
+  Upload,
   X,
+  Youtube,
 } from 'lucide-react';
 import AssetSvgIcon from '../components/AssetSvgIcon';
 import api from '../services/api';
@@ -20,6 +24,12 @@ function stripVideoExtension(name) {
 }
 
 function getReadableVideoTitle(item) {
+  if (item?.source_type === 'youtube') {
+    const ytTitle = String(item?.video_title || '').trim();
+    if (ytTitle) return ytTitle;
+    return item?.room_title ? `${item.room_title} — YouTube Video` : 'YouTube Video';
+  }
+
   const rawTitle = String(item?.video_title || '').trim();
   const rawFilename = String(item?.original_filename || '').trim();
 
@@ -45,6 +55,15 @@ function getReadableVideoTitle(item) {
 }
 
 function getFileAvailabilityMeta(item) {
+  if (item?.source_type === 'youtube') {
+    return {
+      key: 'available',
+      label: 'Available',
+      detail: 'YouTube stream',
+      expiringSoon: false,
+    };
+  }
+
   if (item?.is_available && item?.can_watch_again) {
     const detail =
       item.room_status === 'active'
@@ -330,6 +349,8 @@ export default function HistoryPage() {
       all: searchMatched.length,
       in_progress: searchMatched.filter((i) => !i.is_completed).length,
       completed: searchMatched.filter((i) => Boolean(i.is_completed)).length,
+      youtube: searchMatched.filter((i) => i.source_type === 'youtube').length,
+      uploaded: searchMatched.filter((i) => i.source_type !== 'youtube').length,
       replayable: searchMatched.filter((i) => Boolean(i.can_watch_again)).length,
       expired: searchMatched.filter((i) => !i.is_available).length,
     }),
@@ -340,12 +361,19 @@ export default function HistoryPage() {
     const filtered = searchMatched.filter((item) => {
       if (activeTab === 'in_progress') return !item.is_completed;
       if (activeTab === 'completed') return Boolean(item.is_completed);
+      if (activeTab === 'youtube') return item.source_type === 'youtube';
+      if (activeTab === 'uploaded') return item.source_type !== 'youtube';
       if (activeTab === 'replayable') return Boolean(item.can_watch_again);
       if (activeTab === 'expired') return !item.is_available;
       return true;
     });
 
     return [...filtered].sort((a, b) => {
+      if (sortOrder === 'progress') {
+        const pA = a.is_completed ? 1 : Number(a.duration_seconds) > 0 ? Number(a.last_position_seconds || 0) / Number(a.duration_seconds) : 0;
+        const pB = b.is_completed ? 1 : Number(b.duration_seconds) > 0 ? Number(b.last_position_seconds || 0) / Number(b.duration_seconds) : 0;
+        return pB - pA;
+      }
       const tA = new Date(a.last_watched_at || 0).getTime();
       const tB = new Date(b.last_watched_at || 0).getTime();
       return sortOrder === 'oldest' ? tA - tB : tB - tA;
@@ -353,9 +381,11 @@ export default function HistoryPage() {
   }, [searchMatched, activeTab, sortOrder]);
 
   const filterTabs = [
-    { id: 'all', label: 'All', count: tabCounts.all },
-    { id: 'in_progress', label: 'In Progress', count: tabCounts.in_progress },
+    { id: 'all', label: 'Recently Watched', count: tabCounts.all },
+    { id: 'in_progress', label: 'Continue Watching', count: tabCounts.in_progress },
     { id: 'completed', label: 'Completed', count: tabCounts.completed },
+    { id: 'youtube', label: 'YouTube', count: tabCounts.youtube },
+    { id: 'uploaded', label: 'Uploaded', count: tabCounts.uploaded },
     { id: 'replayable', label: 'Replayable', count: tabCounts.replayable },
     { id: 'expired', label: 'Expired', count: tabCounts.expired },
   ];
@@ -540,6 +570,7 @@ export default function HistoryPage() {
                   >
                     <option value="newest">Recently Watched</option>
                     <option value="oldest">Oldest First</option>
+                    <option value="progress">Highest Progress</option>
                   </select>
                 </div>
               </div>
@@ -664,10 +695,16 @@ export default function HistoryPage() {
                 const rawTooltipTitle = String(
                   item.video_title || item.original_filename || displayTitle
                 );
+                const isYouTube = item.source_type === 'youtube' && Boolean(item.external_video_id);
                 const availability = getFileAvailabilityMeta(item);
                 const canPlay = Boolean(item.can_watch_again);
                 const isResume = !item.is_completed;
-                const watchHref = `/watch/${item.video_id}${isResume && pos > 0 ? '?resume=1' : ''}`;
+                const watchHref = isYouTube
+                  ? `/watch/yt/${item.external_video_id}${isResume && pos > 0 ? '?resume=1' : ''}`
+                  : `/watch/${item.video_id}${isResume && pos > 0 ? '?resume=1' : ''}`;
+                const restartHref = isYouTube
+                  ? `/watch/yt/${item.external_video_id}`
+                  : `/watch/${item.video_id}`;
                 const canViewRoom = Boolean(
                   item.last_room_id &&
                     item.room_status === 'active' &&
@@ -680,20 +717,37 @@ export default function HistoryPage() {
                     key={item.id}
                     className="flex flex-col gap-4 rounded-2xl border border-[#263449] bg-[#101827] p-4 transition-colors hover:border-[#008CFF] sm:p-5 lg:flex-row lg:items-center lg:justify-between"
                   >
-                    {/* LEFT: 16:9 Fallback Video Thumbnail */}
+                    {/* LEFT: 16:9 Video Thumbnail (Real YouTube Thumbnail or Fallback) */}
                     <div className="relative flex aspect-video w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#263449] bg-[#131D2D] sm:w-48 lg:w-44">
-                      <div className="flex flex-col items-center gap-1.5 text-center">
-                        {canPlay ? (
-                          <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#263449] bg-[#050B18] text-[#00B7FF]">
-                            <AssetSvgIcon name="play" className="ml-0.5 h-4 w-4 text-[#00B7FF]" />
-                          </div>
-                        ) : (
-                          <AssetSvgIcon name="movie" className="h-6 w-6 text-[#718096]" />
-                        )}
-                      </div>
+                      {isYouTube && item.thumbnail_url ? (
+                        <img
+                          src={item.thumbnail_url}
+                          alt={displayTitle}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover opacity-90"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center gap-1.5 text-center">
+                          {canPlay ? (
+                            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#263449] bg-[#050B18] text-[#00B7FF]">
+                              <AssetSvgIcon name="play" className="ml-0.5 h-4 w-4 text-[#00B7FF]" />
+                            </div>
+                          ) : (
+                            <AssetSvgIcon name="movie" className="h-6 w-6 text-[#8896AB]" />
+                          )}
+                        </div>
+                      )}
+
+                      {isYouTube && (
+                        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md border border-red-500/45 bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-red-300">
+                          <Youtube className="h-3 w-3" />
+                          YT
+                        </span>
+                      )}
 
                       {dur > 0 && (
-                        <span className="font-mono absolute bottom-2 right-2 rounded-md border border-[#263449] bg-[#050B18] px-1.5 py-0.5 text-[10px] font-semibold text-[#FFFFFF]">
+                        <span className="font-mono absolute bottom-2 right-2 rounded-md border border-[#263449] bg-[#050B18]/90 px-1.5 py-0.5 text-[10px] font-semibold text-[#FFFFFF]">
                           {formatDuration(dur)}
                         </span>
                       )}
@@ -718,8 +772,37 @@ export default function HistoryPage() {
                         </h3>
                       </div>
 
-                      {/* Two Independent Status Badges: Playback Status + File Availability */}
+                      {/* Source + Playback Status + Availability Badges */}
                       <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {isYouTube ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-[#1c090c] px-2.5 py-0.5 text-[11px] font-semibold text-red-200">
+                            <Youtube className="h-3 w-3 text-red-400" />
+                            YouTube
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#263449] bg-[#131D2D] px-2.5 py-0.5 text-[11px] font-semibold text-[#B0BAC9]">
+                            <Upload className="h-3 w-3 text-[#00B7FF]" />
+                            Uploaded
+                          </span>
+                        )}
+
+                        {item.room_visibility && (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                              item.room_visibility === 'public'
+                                ? 'border-emerald-500/40 bg-[#071f17] text-emerald-300'
+                                : 'border-[#263449] bg-[#050B18] text-[#B0BAC9]'
+                            }`}
+                          >
+                            {item.room_visibility === 'public' ? (
+                              <Globe className="h-2.5 w-2.5" />
+                            ) : (
+                              <Lock className="h-2.5 w-2.5" />
+                            )}
+                            {item.room_visibility === 'public' ? 'Public Room' : 'Private Room'}
+                          </span>
+                        )}
+
                         {item.is_completed ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-[#22C55E]/40 bg-[#071f17] px-2.5 py-0.5 text-[11px] font-semibold text-[#22C55E]">
                             <CheckCircle2 className="h-3 w-3" />
@@ -802,23 +885,23 @@ export default function HistoryPage() {
                     <div className="flex shrink-0 items-center justify-between gap-2.5 border-t border-[#263449] pt-3 lg:justify-end lg:border-t-0 lg:pt-0">
                       {canPlay ? (
                         <Link
-                          to={watchHref}
-                          className="btn-primary inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold lg:flex-initial"
+                          to={isResume ? watchHref : restartHref}
+                          className="btn-primary inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold lg:flex-initial"
                         >
                           {isResume ? (
                             <>
                               <AssetSvgIcon name="play" className="h-3.5 w-3.5 text-[#FFFFFF]" />
-                              Resume
+                              Resume Watching
                             </>
                           ) : (
                             <>
                               <RotateCcw className="h-3.5 w-3.5" />
-                              Replay
+                              Restart
                             </>
                           )}
                         </Link>
                       ) : (
-                        <span className="inline-flex flex-1 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] px-3.5 py-2 text-xs font-medium text-[#718096] lg:flex-initial">
+                        <span className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] px-3.5 py-2 text-xs font-medium text-[#8896AB] lg:flex-initial">
                           {availability.label}
                         </span>
                       )}
@@ -832,7 +915,7 @@ export default function HistoryPage() {
                           aria-haspopup="menu"
                           aria-expanded={isMenuOpen}
                           aria-label={`Actions for ${displayTitle}`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:text-[#FFFFFF]"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#B0BAC9] transition-colors hover:text-[#FFFFFF]"
                         >
                           <MoreHorizontal className="h-4 w-4" />
                         </button>
