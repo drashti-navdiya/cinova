@@ -115,30 +115,97 @@ export const uploadRoomVideo = async (req, res) => {
         ? Number(req.body.durationSeconds)
         : null;
 
-    const [insertRes] = await db.query(
-      `INSERT INTO videos (
-         room_id, uploaded_by, title, original_filename, stored_filename,
-         file_path, mime_type, extension, file_size, duration_seconds, status
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available')`,
-      [
-        roomId,
-        req.user.id,
-        title,
-        uploadedFile.originalname.slice(0, 255),
-        uploadedFile.filename,
-        uploadedFile.path,
-        mimeType,
-        ext,
-        uploadedFile.size,
-        durationSeconds,
-      ]
-    );
+    // Optional thumbnail data URL captured client-side during upload
+    let savedThumbnailUrl = null;
+    let savedThumbnailPath = null;
+    const rawThumb = typeof req.body?.thumbnailDataUrl === 'string' ? req.body.thumbnailDataUrl.trim() : '';
+    if (rawThumb && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(rawThumb) && rawThumb.length <= 450000) {
+      try {
+        const thumbDir = path.resolve(path.dirname(env.uploadDir), 'thumbnails');
+        await fsp.mkdir(thumbDir, { recursive: true });
+        const extMatch = rawThumb.match(/^data:image\/(jpeg|jpg|png|webp);base64,/i);
+        const thumbExt = extMatch?.[1]?.toLowerCase() === 'png' ? '.png' : extMatch?.[1]?.toLowerCase() === 'webp' ? '.webp' : '.jpg';
+        const base64Data = rawThumb.replace(/^data:image\/(jpeg|jpg|png|webp);base64,/i, '');
+        const thumbFilename = `thumb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${thumbExt}`;
+        const thumbFullPath = path.join(thumbDir, thumbFilename);
+        await fsp.writeFile(thumbFullPath, Buffer.from(base64Data, 'base64'));
+        savedThumbnailPath = thumbFullPath;
+        savedThumbnailUrl = `/uploads/thumbnails/${thumbFilename}`;
+      } catch (thumbErr) {
+        console.warn('[Videos] Could not save thumbnail:', thumbErr.message);
+      }
+    }
 
-    const videoId = insertRes.insertId;
+    // Strict group-wide cap: maximum 5 available videos per group (locked inside transaction)
+    const conn = await db.getConnection();
+    let videoId = null;
+    try {
+      await conn.beginTransaction();
+      await conn.query(`SELECT id FROM rooms WHERE id = ? LIMIT 1 FOR UPDATE`, [roomId]);
+      const [countRows] = await conn.query(
+        `SELECT COUNT(*) AS cnt FROM videos WHERE room_id = ? AND status = 'available'`,
+        [roomId]
+      );
+      const currentCount = Number(countRows[0]?.cnt || 0);
+      const maxPerGroup = env.maxVideosPerGroup || 5;
+      if (currentCount >= maxPerGroup) {
+        await conn.rollback();
+        if (uploadedFile) await safeDeleteFile(uploadedFile.path).catch(() => {});
+        if (savedThumbnailPath) await safeDeleteFile(savedThumbnailPath).catch(() => {});
+        return res.status(409).json({
+          success: false,
+          code: 'VIDEO_LIMIT_REACHED',
+          maxVideos: maxPerGroup,
+          currentCount,
+          message: `This group has reached the maximum limit of ${maxPerGroup} uploaded videos. Please remove an existing video before uploading a replacement.`,
+        });
+      }
+
+      const [maxOrderRows] = await conn.query(
+        `SELECT COALESCE(MAX(playlist_order), 0) AS max_order FROM videos WHERE room_id = ? AND status = 'available'`,
+        [roomId]
+      );
+      const nextOrder = Number(maxOrderRows[0]?.max_order || 0) + 1;
+
+      const [insertRes] = await conn.query(
+        `INSERT INTO videos (
+           room_id, uploaded_by, title, original_filename, stored_filename,
+           file_path, mime_type, extension, file_size, duration_seconds,
+           playlist_order, thumbnail_url, thumbnail_path, status
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available')`,
+        [
+          roomId,
+          req.user.id,
+          title,
+          uploadedFile.originalname.slice(0, 255),
+          uploadedFile.filename,
+          uploadedFile.path,
+          mimeType,
+          ext,
+          uploadedFile.size,
+          durationSeconds,
+          nextOrder,
+          savedThumbnailUrl,
+          savedThumbnailPath,
+        ]
+      );
+      videoId = insertRes.insertId;
+      // Uploading a new video clears playlist_completed so continuous playback can proceed
+      await conn.query(`UPDATE rooms SET playlist_completed = FALSE WHERE id = ?`, [roomId]).catch(() => {});
+      await conn.commit();
+    } catch (txErr) {
+      await conn.rollback().catch(() => {});
+      if (savedThumbnailPath) await safeDeleteFile(savedThumbnailPath).catch(() => {});
+      throw txErr;
+    } finally {
+      conn.release();
+    }
+
     const [videoRows] = await db.query(
       `SELECT v.id, v.room_id, v.uploaded_by, v.title, v.original_filename,
               v.mime_type, v.extension, v.file_size, v.duration_seconds,
-              v.status, v.uploaded_at, u.name AS uploader_name
+              COALESCE(v.playlist_order, 1) AS playlist_order, v.thumbnail_url,
+              v.status, v.uploaded_at, u.name AS uploader_name, u.avatar AS uploader_avatar
        FROM videos v
        JOIN users u ON u.id = v.uploaded_by
        WHERE v.id = ?`,
@@ -478,5 +545,270 @@ export const streamVideo = async (req, res) => {
   } catch (error) {
     console.error('[Videos] Stream error:', error);
     return res.status(500).json({ success: false, message: 'Failed to stream video.' });
+  }
+};
+
+/**
+ * Early guard middleware before multer writes a 6th video file to disk.
+ */
+export const checkGroupVideoLimit = async (req, res, next) => {
+  try {
+    const roomId = Number(req.params.roomId);
+    if (!roomId) return next();
+
+    const room = await getRoomById(roomId);
+    if (!room || room.status !== 'active') return next();
+
+    const member = await getRoomMember(roomId, req.user.id);
+    if (!member || member.status !== 'active') return next();
+
+    if (room.visibility === 'public') {
+      return res.status(403).json({
+        success: false,
+        message: 'File uploads are available in Private Rooms only. Public Rooms support synchronized YouTube links.',
+      });
+    }
+
+    const [countRows] = await db.query(
+      `SELECT COUNT(*) AS cnt FROM videos WHERE room_id = ? AND status = 'available'`,
+      [roomId]
+    );
+    const currentCount = Number(countRows[0]?.cnt || 0);
+    const maxPerGroup = env.maxVideosPerGroup || 5;
+    if (currentCount >= maxPerGroup) {
+      return res.status(409).json({
+        success: false,
+        code: 'VIDEO_LIMIT_REACHED',
+        maxVideos: maxPerGroup,
+        currentCount,
+        message: `This group has reached the maximum limit of ${maxPerGroup} uploaded videos. Please remove an existing video before uploading a replacement.`,
+      });
+    }
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * Deletes an uploaded video (allowed for room creator/host or uploader),
+ * frees up a slot toward the 5-video group limit, and re-packs playlist order.
+ */
+export const deleteRoomVideo = async (req, res) => {
+  try {
+    const roomId = Number(req.params.roomId);
+    const videoId = Number(req.params.videoId);
+
+    const room = await getRoomById(roomId);
+    if (!room) {
+      return res.status(404).json({ success: false, message: 'Room not found.' });
+    }
+    const member = await getRoomMember(roomId, req.user.id);
+    if (!member || member.status !== 'active') {
+      return res.status(403).json({ success: false, message: 'Only active room members can manage videos.' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT * FROM videos WHERE id = ? AND room_id = ? AND status = 'available' LIMIT 1`,
+      [videoId, roomId]
+    );
+    const video = rows[0];
+    if (!video) {
+      return res.status(404).json({ success: false, message: 'Video not found in this room.' });
+    }
+
+    const isAuthorized =
+      Number(room.creator_id) === Number(req.user.id) ||
+      member.role === 'host' ||
+      Number(video.uploaded_by) === Number(req.user.id);
+    if (!isAuthorized) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the room owner, host, or the user who uploaded this video can remove it.',
+      });
+    }
+
+    await db.query(
+      `UPDATE videos SET status = 'deleted', deleted_at = NOW() WHERE id = ?`,
+      [videoId]
+    );
+
+    if (video.file_path) {
+      await safeDeleteFile(video.file_path).catch(() => {});
+    }
+    if (video.thumbnail_path) {
+      await safeDeleteFile(video.thumbnail_path).catch(() => {});
+    }
+
+    // Re-pack remaining videos sequentially 1..N
+    const [remaining] = await db.query(
+      `SELECT id FROM videos WHERE room_id = ? AND status = 'available' ORDER BY COALESCE(playlist_order, 999) ASC, uploaded_at ASC, id ASC`,
+      [roomId]
+    );
+    for (let i = 0; i < remaining.length; i += 1) {
+      await db.query(`UPDATE videos SET playlist_order = ? WHERE id = ?`, [i + 1, remaining[i].id]);
+    }
+
+    // If the deleted video was currently selected in playback_states, advance to next video or clear
+    const currentPlayback = await getPlaybackState(roomId);
+    let updatedPlayback = currentPlayback;
+    if (currentPlayback && Number(currentPlayback.video_id) === videoId) {
+      const nextVideoId = remaining[0]?.id || null;
+      await db.query(
+        `UPDATE playback_states
+         SET video_id = ?, is_playing = FALSE, position_seconds = 0, updated_by = ?, version = version + 1
+         WHERE room_id = ?`,
+        [nextVideoId, req.user.id, roomId]
+      );
+      updatedPlayback = await getPlaybackState(roomId);
+    }
+
+    const videos = await getRoomVideos(roomId);
+    const systemMsg = await addSystemMessage(
+      roomId,
+      `${req.user.name} removed "${video.title}" from the group playlist.`
+    );
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`room:${roomId}`).emit('room:videos_updated', { roomId, videos, removedVideoId: videoId });
+      io.to(`room:${roomId}`).emit('chat:message', systemMsg);
+      if (currentPlayback && Number(currentPlayback.video_id) === videoId && updatedPlayback) {
+        io.to(`room:${roomId}`).emit('playback:sync', { ...updatedPlayback, action: 'video_removed' });
+      }
+    }
+
+    return res.json({
+      success: true,
+      message: `"${video.title}" removed. You can now upload a replacement.`,
+      videos,
+      playbackState: updatedPlayback,
+    });
+  } catch (error) {
+    console.error('[Videos] Delete error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to remove video.' });
+  }
+};
+
+/**
+ * Reorders the group playlist (assigns numbers 1..N) and syncs across all participants.
+ */
+export const reorderRoomVideos = async (req, res) => {
+  try {
+    const roomId = Number(req.params.roomId);
+    const { orderedVideoIds } = req.body || {};
+
+    if (!Array.isArray(orderedVideoIds) || orderedVideoIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'orderedVideoIds array is required.' });
+    }
+
+    const room = await getRoomById(roomId);
+    if (!room || room.status !== 'active') {
+      return res.status(404).json({ success: false, message: 'Active room not found.' });
+    }
+    const member = await getRoomMember(roomId, req.user.id);
+    if (!member || member.status !== 'active') {
+      return res.status(403).json({ success: false, message: 'Only active room members can arrange the playlist.' });
+    }
+    const isHost = Number(room.creator_id) === Number(req.user.id) || member.role === 'host';
+    if (room.visibility === 'public' && !isHost) {
+      return res.status(403).json({ success: false, message: 'Only the host can reorder the playlist in a Public Room.' });
+    }
+
+    const existing = await getRoomVideos(roomId);
+    const existingIds = new Set(existing.map((v) => Number(v.id)));
+    const cleaned = orderedVideoIds
+      .map((id) => Number(id))
+      .filter((id, idx, arr) => existingIds.has(id) && arr.indexOf(id) === idx);
+
+    // Append any missing videos at the end preserving their current order
+    for (const v of existing) {
+      if (!cleaned.includes(Number(v.id))) {
+        cleaned.push(Number(v.id));
+      }
+    }
+
+    for (let i = 0; i < cleaned.length; i += 1) {
+      await db.query(`UPDATE videos SET playlist_order = ? WHERE id = ? AND room_id = ?`, [
+        i + 1,
+        cleaned[i],
+        roomId,
+      ]);
+    }
+    await db.query(`UPDATE rooms SET playlist_completed = FALSE WHERE id = ?`, [roomId]).catch(() => {});
+
+    const videos = await getRoomVideos(roomId);
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`room:${roomId}`).emit('room:videos_updated', { roomId, videos, reordered: true });
+      io.to(`room:${roomId}`).emit('room:playlist_state', {
+        roomId,
+        playlistCompleted: false,
+        autoPlayNext: room.auto_play_next !== undefined ? Boolean(room.auto_play_next) : true,
+      });
+    }
+
+    return res.json({ success: true, message: 'Playlist order updated.', videos });
+  } catch (error) {
+    console.error('[Videos] Reorder error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to reorder playlist.' });
+  }
+};
+
+/**
+ * Updates video thumbnail after upload (e.g. generated client-side from video frame).
+ */
+export const uploadVideoThumbnail = async (req, res) => {
+  try {
+    const videoId = Number(req.params.videoId);
+    const rawThumb = typeof req.body?.thumbnailDataUrl === 'string' ? req.body.thumbnailDataUrl.trim() : '';
+    if (!rawThumb || !/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(rawThumb) || rawThumb.length > 450000) {
+      return res.status(400).json({ success: false, message: 'Valid image thumbnail data URL is required.' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT id, room_id, thumbnail_path FROM videos WHERE id = ? AND status = 'available' LIMIT 1`,
+      [videoId]
+    );
+    const video = rows[0];
+    if (!video) {
+      return res.status(404).json({ success: false, message: 'Video not found.' });
+    }
+
+    const member = await getRoomMember(video.room_id, req.user.id);
+    if (!member || member.status !== 'active') {
+      return res.status(403).json({ success: false, message: 'Access denied.' });
+    }
+
+    const thumbDir = path.resolve(path.dirname(env.uploadDir), 'thumbnails');
+    await fsp.mkdir(thumbDir, { recursive: true });
+    const extMatch = rawThumb.match(/^data:image\/(jpeg|jpg|png|webp);base64,/i);
+    const thumbExt = extMatch?.[1]?.toLowerCase() === 'png' ? '.png' : extMatch?.[1]?.toLowerCase() === 'webp' ? '.webp' : '.jpg';
+    const base64Data = rawThumb.replace(/^data:image\/(jpeg|jpg|png|webp);base64,/i, '');
+    const thumbFilename = `thumb-${videoId}-${Date.now()}${thumbExt}`;
+    const thumbFullPath = path.join(thumbDir, thumbFilename);
+    await fsp.writeFile(thumbFullPath, Buffer.from(base64Data, 'base64'));
+    const thumbnailUrl = `/uploads/thumbnails/${thumbFilename}`;
+
+    if (video.thumbnail_path) {
+      await safeDeleteFile(video.thumbnail_path).catch(() => {});
+    }
+
+    await db.query(`UPDATE videos SET thumbnail_url = ?, thumbnail_path = ? WHERE id = ?`, [
+      thumbnailUrl,
+      thumbFullPath,
+      videoId,
+    ]);
+
+    const io = req.app.get('io');
+    if (io) {
+      const videos = await getRoomVideos(video.room_id);
+      io.to(`room:${video.room_id}`).emit('room:videos_updated', { roomId: video.room_id, videos });
+    }
+
+    return res.json({ success: true, thumbnail_url: thumbnailUrl });
+  } catch (error) {
+    console.error('[Videos] Thumbnail error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to save thumbnail.' });
   }
 };

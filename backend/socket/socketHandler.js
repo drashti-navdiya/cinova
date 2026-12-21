@@ -12,6 +12,7 @@ import {
   getRoomById,
   getRoomMember,
   getRoomMembersWithStatus,
+  getRoomVideos,
   groupReactionsList,
 } from '../services/roomService.js';
 import { setRoomPlatformStream } from '../services/platformService.js';
@@ -19,8 +20,16 @@ import { parseAndValidatePlatformUrl } from '../utils/platformValidator.js';
 import {
   recordUserHeartbeat,
   registerUserSocket,
+  setUserManualStatus,
+  setUserWatchingActivity,
   unregisterUserSocket,
 } from '../services/presenceService.js';
+import {
+  castPollVote,
+  createRoomPoll,
+  finalizePoll,
+  getRoomPolls,
+} from '../services/pollService.js';
 import { createNotification } from '../services/notificationService.js';
 import {
   cleanupUserCalls,
@@ -28,6 +37,7 @@ import {
   registerCallSignalingHandlers,
 } from './callSignaling.js';
 
+const endedAdvanceCooldown = new Map();
 const chatNotifyThrottle = new Map(); // key: `${roomId}:${recipientId}` -> timestamp
 const CHAT_THROTTLE_TTL_MS = 5 * 60 * 1000;
 const CHAT_THROTTLE_MAX_ENTRIES = 5000;
@@ -90,6 +100,25 @@ export const registerSocketHandlers = (io) => {
       if (typeof ack === 'function') ack({ ok: true, serverTime: Date.now() });
     });
 
+    // Manual Online / Busy status toggle
+    socket.on('presence:set_status', async ({ status }, ack) => {
+      try {
+        const snap = await setUserManualStatus(io, user.id, status === 'busy' ? 'busy' : 'online');
+        if (typeof ack === 'function') ack({ success: true, ...snap });
+      } catch {
+        if (typeof ack === 'function') ack({ success: false });
+      }
+    });
+
+    // Automatic "Watching" (purple) activity updates
+    socket.on('presence:watching', async ({ roomId, isWatching, title = '' }) => {
+      try {
+        await setUserWatchingActivity(io, user.id, Number(roomId) || null, Boolean(isWatching), title);
+      } catch {
+        // non-blocking
+      }
+    });
+
     socket.on('room:join', async ({ roomId }, ack) => {
       try {
         const parsedRoomId = Number(roomId);
@@ -120,18 +149,21 @@ export const registerSocketHandlers = (io) => {
           [parsedRoomId]
         );
 
-        const [members, playbackState, chatReadWatermarks] = await Promise.all([
+        const [members, playbackState, chatReadWatermarks, polls] = await Promise.all([
           getRoomMembersWithStatus(parsedRoomId),
           getPlaybackState(parsedRoomId),
           getChatReadWatermarks(parsedRoomId),
+          getRoomPolls(parsedRoomId, user.id, 15),
         ]);
         const readiness = playbackState?.video_id
           ? await getPlaybackReadiness(parsedRoomId, playbackState.video_id)
           : [];
+        const connectedCount = members.filter((m) => m.is_connected).length;
 
         io.to(`room:${parsedRoomId}`).emit('room:members_updated', {
           roomId: parsedRoomId,
           members,
+          connectedCount,
         });
 
         socket.emit('playback:sync', playbackState);
@@ -144,6 +176,10 @@ export const registerSocketHandlers = (io) => {
           roomId: parsedRoomId,
           watermarks: chatReadWatermarks,
         });
+        socket.emit('poll:list', {
+          roomId: parsedRoomId,
+          polls,
+        });
 
         const activeCall = getRoomActiveCallSummary(parsedRoomId);
         socket.emit('call:room_status', {
@@ -152,7 +188,16 @@ export const registerSocketHandlers = (io) => {
         });
 
         if (typeof ack === 'function') {
-          ack({ success: true, members, playbackState, readiness, activeCall, chatReadWatermarks });
+          ack({
+            success: true,
+            members,
+            connectedCount,
+            playbackState,
+            readiness,
+            polls,
+            activeCall,
+            chatReadWatermarks,
+          });
         }
       } catch (error) {
         console.error('[Socket] room:join error:', error);
@@ -247,6 +292,11 @@ export const registerSocketHandlers = (io) => {
            WHERE rm.room_id = ? AND pr.video_id = ?`,
           [parsedRoomId, parsedVideoId]
         );
+
+        await db.query(
+          `UPDATE rooms SET playlist_completed = FALSE WHERE id = ?`,
+          [parsedRoomId]
+        ).catch(() => {});
 
         const [playbackState, readiness, systemMsg] = await Promise.all([
           getPlaybackState(parsedRoomId),
@@ -549,9 +599,10 @@ export const registerSocketHandlers = (io) => {
 
         io.to(`room:${parsedRoomId}`).emit('chat:message', chatMessage);
 
-        // Notify room members who are NOT currently inside this room socket channel (throttled)
+        // Notify room members who are NOT currently inside this room socket channel (throttled & capped for large rooms)
         getRoomMembersWithStatus(parsedRoomId)
           .then(async (members) => {
+            if (members.length > 50) return; // Optimize fan-out for very large watch rooms
             const socketsInRoom = await io.in(`room:${parsedRoomId}`).fetchSockets();
             const activeUserIdsInRoom = new Set(socketsInRoom.map((s) => Number(s.user?.id)));
             const now = Date.now();
@@ -702,6 +753,229 @@ export const registerSocketHandlers = (io) => {
 
     registerCallSignalingHandlers(io, socket, user, verifyActiveRoomAccess);
 
+    // =====================================================
+    // SMART CONTINUOUS PLAYLIST AUTO-ADVANCE
+    // =====================================================
+    socket.on('playback:ended', async ({ roomId, videoId }, ack) => {
+      try {
+        const parsedRoomId = Number(roomId);
+        const parsedVideoId = Number(videoId);
+        if (!parsedRoomId || !parsedVideoId) {
+          if (typeof ack === 'function') ack({ success: false });
+          return;
+        }
+
+        // Prevent thundering herd when 50+ viewers finish the video at the exact same second
+        const cooldownKey = `${parsedRoomId}:${parsedVideoId}`;
+        const lastAdv = endedAdvanceCooldown.get(cooldownKey) || 0;
+        if (Date.now() - lastAdv < 3500) {
+          if (typeof ack === 'function') ack({ success: true, deduped: true });
+          return;
+        }
+        endedAdvanceCooldown.set(cooldownKey, Date.now());
+
+        const access = await verifyActiveRoomAccess(parsedRoomId, user.id);
+        if (access.error) {
+          if (typeof ack === 'function') ack({ success: false, message: access.error });
+          return;
+        }
+
+        const currentPlayback = await getPlaybackState(parsedRoomId);
+        if (!currentPlayback || Number(currentPlayback.video_id) !== parsedVideoId) {
+          if (typeof ack === 'function') ack({ success: true, stale: true });
+          return;
+        }
+
+        const autoPlayNext =
+          access.room.auto_play_next !== undefined ? Boolean(access.room.auto_play_next) : true;
+        const videos = await getRoomVideos(parsedRoomId);
+        const curIdx = videos.findIndex((v) => Number(v.id) === parsedVideoId);
+
+        if (!autoPlayNext) {
+          await db.query(
+            `UPDATE playback_states SET is_playing = FALSE, position_seconds = 0, version = version + 1 WHERE room_id = ?`,
+            [parsedRoomId]
+          );
+          const pausedState = await getPlaybackState(parsedRoomId);
+          io.to(`room:${parsedRoomId}`).emit('playback:sync', { ...pausedState, action: 'ended_pause' });
+          if (typeof ack === 'function') ack({ success: true, advanced: false });
+          return;
+        }
+
+        const nextVideo = curIdx >= 0 && curIdx + 1 < videos.length ? videos[curIdx + 1] : null;
+        if (nextVideo) {
+          await db.query(
+            `UPDATE playback_states
+             SET video_id = ?,
+                 source_type = 'uploaded',
+                 platform_id = NULL,
+                 platform_name = NULL,
+                 external_url = NULL,
+                 external_video_id = NULL,
+                 external_title = NULL,
+                 embed_supported = FALSE,
+                 is_playing = TRUE,
+                 position_seconds = 0,
+                 updated_by = ?,
+                 version = version + 1
+             WHERE room_id = ?`,
+            [nextVideo.id, user.id, parsedRoomId]
+          );
+          await db.query(`UPDATE rooms SET playlist_completed = FALSE WHERE id = ?`, [parsedRoomId]).catch(() => {});
+
+          const [nextState, sysMsg] = await Promise.all([
+            getPlaybackState(parsedRoomId),
+            addSystemMessage(
+              parsedRoomId,
+              `Auto-playing next video (#${nextVideo.playlist_order}): "${nextVideo.title}".`
+            ),
+          ]);
+
+          io.to(`room:${parsedRoomId}`).emit('playback:sync', {
+            ...nextState,
+            action: 'auto_next',
+            actorName: 'Playlist',
+          });
+          io.to(`room:${parsedRoomId}`).emit('room:playlist_state', {
+            roomId: parsedRoomId,
+            playlistCompleted: false,
+            autoPlayNext: true,
+          });
+          io.to(`room:${parsedRoomId}`).emit('chat:message', sysMsg);
+          if (typeof ack === 'function') ack({ success: true, advanced: true, nextVideo });
+        } else {
+          // Last video finished: DO NOT restart automatically — show completed-playlist message
+          await db.query(
+            `UPDATE playback_states SET is_playing = FALSE, version = version + 1 WHERE room_id = ?`,
+            [parsedRoomId]
+          );
+          await db.query(`UPDATE rooms SET playlist_completed = TRUE WHERE id = ?`, [parsedRoomId]).catch(() => {});
+          const [endedState, sysMsg] = await Promise.all([
+            getPlaybackState(parsedRoomId),
+            addSystemMessage(
+              parsedRoomId,
+              '🎉 Playlist completed! All scheduled videos have finished playing.'
+            ),
+          ]);
+          io.to(`room:${parsedRoomId}`).emit('playback:sync', {
+            ...endedState,
+            action: 'playlist_completed',
+          });
+          io.to(`room:${parsedRoomId}`).emit('room:playlist_state', {
+            roomId: parsedRoomId,
+            playlistCompleted: true,
+            autoPlayNext: true,
+          });
+          io.to(`room:${parsedRoomId}`).emit('room:playlist_completed', {
+            roomId: parsedRoomId,
+            totalVideos: videos.length,
+          });
+          io.to(`room:${parsedRoomId}`).emit('chat:message', sysMsg);
+          if (typeof ack === 'function') ack({ success: true, advanced: false, playlistCompleted: true });
+        }
+      } catch (err) {
+        console.error('[Socket] playback:ended error:', err);
+        if (typeof ack === 'function') ack({ success: false });
+      }
+    });
+
+    socket.on('room:set_autoplay', async ({ roomId, autoPlayNext }, ack) => {
+      try {
+        const parsedRoomId = Number(roomId);
+        const access = await verifyActiveRoomAccess(parsedRoomId, user.id);
+        if (access.error) {
+          if (typeof ack === 'function') ack({ success: false, message: access.error });
+          return;
+        }
+        const nextVal = Boolean(autoPlayNext);
+        await db.query(`UPDATE rooms SET auto_play_next = ? WHERE id = ?`, [nextVal, parsedRoomId]);
+        io.to(`room:${parsedRoomId}`).emit('room:playlist_state', {
+          roomId: parsedRoomId,
+          autoPlayNext: nextVal,
+          playlistCompleted: Boolean(access.room.playlist_completed),
+        });
+        if (typeof ack === 'function') ack({ success: true, autoPlayNext: nextVal });
+      } catch (err) {
+        console.error('[Socket] room:set_autoplay error:', err);
+        if (typeof ack === 'function') ack({ success: false });
+      }
+    });
+
+    // Clear playlist_completed when user manually selects a video
+    socket.on('room:reset_playlist_completed', async ({ roomId }) => {
+      const parsedRoomId = Number(roomId);
+      await db.query(`UPDATE rooms SET playlist_completed = FALSE WHERE id = ?`, [parsedRoomId]).catch(() => {});
+      io.to(`room:${parsedRoomId}`).emit('room:playlist_state', {
+        roomId: parsedRoomId,
+        playlistCompleted: false,
+      });
+    });
+
+    // =====================================================
+    // LIVE POLL SOCKET EVENTS
+    // =====================================================
+    socket.on('poll:create', async (payload, ack) => {
+      try {
+        const parsedRoomId = Number(payload?.roomId);
+        const access = await verifyActiveRoomAccess(parsedRoomId, user.id);
+        if (access.error) {
+          if (typeof ack === 'function') ack({ success: false, message: access.error });
+          return;
+        }
+        const poll = await createRoomPoll(io, {
+          roomId: parsedRoomId,
+          userId: user.id,
+          userName: user.name,
+          question: payload?.question,
+          options: payload?.options,
+          durationSeconds: payload?.durationSeconds || 60,
+          pollType: payload?.pollType || 'general',
+          autoPlayWinner: payload?.autoPlayWinner !== false,
+        });
+        if (typeof ack === 'function') ack({ success: true, poll });
+      } catch (err) {
+        if (typeof ack === 'function') ack({ success: false, message: err.message });
+      }
+    });
+
+    socket.on('poll:vote', async ({ roomId, pollId, optionId }, ack) => {
+      try {
+        const parsedRoomId = Number(roomId);
+        const access = await verifyActiveRoomAccess(parsedRoomId, user.id);
+        if (access.error) {
+          if (typeof ack === 'function') ack({ success: false, message: access.error });
+          return;
+        }
+        const poll = await castPollVote(io, {
+          roomId: parsedRoomId,
+          pollId,
+          optionId,
+          userId: user.id,
+        });
+        if (typeof ack === 'function') ack({ success: true, poll });
+      } catch (err) {
+        if (typeof ack === 'function') ack({ success: false, message: err.message });
+      }
+    });
+
+    socket.on('poll:close', async ({ roomId, pollId }, ack) => {
+      try {
+        const parsedRoomId = Number(roomId);
+        const access = await verifyActiveRoomAccess(parsedRoomId, user.id);
+        if (access.error) {
+          if (typeof ack === 'function') ack({ success: false, message: access.error });
+          return;
+        }
+        const result = await finalizePoll(io, pollId, {
+          reason: 'closed_early',
+          actorName: user.name,
+        });
+        if (typeof ack === 'function') ack({ success: true, ...result });
+      } catch (err) {
+        if (typeof ack === 'function') ack({ success: false, message: err.message });
+      }
+    });
+
     socket.on('disconnect', async () => {
       try {
         cleanupUserCalls(io, user.id, socket.id);
@@ -714,7 +988,8 @@ export const registerSocketHandlers = (io) => {
 
         for (const roomId of socket.data.joinedRooms) {
           const members = await getRoomMembersWithStatus(roomId);
-          io.to(`room:${roomId}`).emit('room:members_updated', { roomId, members });
+          const connectedCount = members.filter((m) => m.is_connected).length;
+          io.to(`room:${roomId}`).emit('room:members_updated', { roomId, members, connectedCount });
 
           // If no connected sockets remain in this room, start empty countdown
           const anyConnected = members.some((m) => m.is_connected);

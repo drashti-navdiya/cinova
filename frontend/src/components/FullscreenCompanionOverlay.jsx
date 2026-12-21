@@ -51,7 +51,7 @@ function AvatarCircle({ src, name, sizeClass = 'h-9 w-9 text-xs' }) {
       className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#263449] bg-[#131D2D] font-bold text-[#FFFFFF] ${sizeClass}`}
     >
       {src ? (
-        <img src={src} alt={name} className="h-full w-full object-cover" />
+        <img src={src} alt={name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
       ) : (
         getInitials(name)
       )}

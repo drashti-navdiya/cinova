@@ -52,7 +52,10 @@ export const createRoom = async (req, res) => {
     const normalizedVisibility = String(visibility).toLowerCase() === 'public' ? 'public' : 'private';
     const cleanCategory = String(category || '').trim().slice(0, 50) || null;
     const cleanDescription = String(description || '').trim().slice(0, 400) || null;
-    const parsedMax = Math.min(5, Math.max(1, Number(maxMembers) || 5));
+    const parsedMax =
+      maxMembers !== undefined && maxMembers !== null && maxMembers !== '' && Number(maxMembers) > 0
+        ? Number(maxMembers)
+        : null; // NULL = Unlimited participants
 
     let platformInit = null;
     if (platformUrl && String(platformUrl).trim()) {
@@ -257,7 +260,7 @@ export const listPublicRooms = async (req, res) => {
         r.playback_source_type === 'external' &&
         Boolean(r.playback_embed_supported) &&
         Boolean(r.playback_external_video_id);
-      const isFull = Number(r.active_member_count || 0) >= Number(r.max_members || 5);
+      const isFull = false; // Unlimited participants supported
       return {
         id: r.id,
         title: r.title,
@@ -265,7 +268,7 @@ export const listPublicRooms = async (req, res) => {
         description: r.description || null,
         visibility: r.visibility,
         status: r.status,
-        max_members: Number(r.max_members || 5),
+        max_members: r.max_members ? Number(r.max_members) : null,
         active_member_count: Number(r.active_member_count || 0),
         is_full: isFull,
         creator_id: r.creator_id,
@@ -354,17 +357,7 @@ export const joinPublicRoom = async (req, res) => {
 
     let joinedFreshly = false;
     if (!existingMember || existingMember.status !== 'active') {
-      const currentCount = await getActiveMemberCount(room.id, conn);
-      const effectiveMax = Math.min(5, Number(room.max_members || 5));
-      if (currentCount >= effectiveMax) {
-        await conn.rollback();
-        return res.status(409).json({
-          success: false,
-          code: 'ROOM_FULL',
-          message: `This room is full (${effectiveMax}/${effectiveMax} seats).`,
-        });
-      }
-
+      // Unlimited participants supported (subject to server capacity)
       if (!existingMember) {
         const role = Number(room.creator_id) === Number(req.user.id) ? 'host' : 'member';
         await conn.query(
@@ -495,7 +488,7 @@ export const joinRoom = async (req, res) => {
 
     await conn.beginTransaction();
 
-    // Lock room row so concurrent joins strictly enforce the 5-member capacity
+    // Lock room row so concurrent joins stay consistent (unlimited participants supported)
     const [roomRows] = await conn.query(
       `SELECT * FROM rooms
        WHERE UPPER(room_code) = UPPER(?) OR invite_token = ?
@@ -554,18 +547,6 @@ export const joinRoom = async (req, res) => {
     let joinedFreshly = false;
 
     if (!existingMember || existingMember.status !== 'active') {
-      const currentCount = await getActiveMemberCount(room.id, conn);
-      const effectiveMax = Math.min(5, Number(room.max_members || 5));
-
-      if (currentCount >= effectiveMax) {
-        await conn.rollback();
-        return res.status(409).json({
-          success: false,
-          code: 'ROOM_FULL',
-          message: `Room is full (maximum ${effectiveMax} members allowed).`,
-        });
-      }
-
       if (!existingMember) {
         const role = Number(room.creator_id) === Number(req.user.id) ? 'host' : 'member';
         await conn.query(
@@ -1043,15 +1024,7 @@ export const reviewRejoinRequest = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Pending request not found.' });
     }
 
-    if (decision === 'approved') {
-      const currentCount = await getActiveMemberCount(roomId);
-      if (currentCount >= Math.min(5, Number(room.max_members || 5))) {
-        return res.status(409).json({
-          success: false,
-          message: 'Room is currently full (5 members max). Cannot approve rejoin.',
-        });
-      }
-    }
+    // Unlimited participants supported — rejoin approval proceeds without a fixed cap
 
     await db.query(
       `UPDATE room_member_rejoin_requests
@@ -1159,14 +1132,6 @@ export const inviteBuddyToRoom = async (req, res) => {
     }
 
     const activeCount = await getActiveMemberCount(roomId);
-    const effectiveMax = Math.min(5, Number(room.max_members || 5));
-    if (activeCount >= effectiveMax) {
-      return res.status(409).json({
-        success: false,
-        code: 'ROOM_FULL',
-        message: `Room is full (${effectiveMax}/${effectiveMax} members).`,
-      });
-    }
 
     const existingMember = await getRoomMember(roomId, buddyId);
     if (existingMember?.status === 'active') {

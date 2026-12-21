@@ -26,6 +26,7 @@ const HistoryPage = lazy(() => import('./pages/HistoryPage'));
 const SoloWatchPage = lazy(() => import('./pages/SoloWatchPage'));
 const YouTubeSoloWatchPage = lazy(() => import('./pages/YouTubeSoloWatchPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const TermsOfServicePage = lazy(() => import('./pages/TermsOfServicePage'));
 const DmcaPolicyPage = lazy(() => import('./pages/DmcaPolicyPage'));
@@ -152,6 +153,14 @@ function AppShell() {
               element={
                 <ProtectedRoute>
                   <SoloWatchPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/analytics"
+              element={
+                <ProtectedRoute>
+                  <AnalyticsPage />
                 </ProtectedRoute>
               }
             />

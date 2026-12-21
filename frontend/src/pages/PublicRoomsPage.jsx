@@ -309,7 +309,7 @@ export default function PublicRoomsPage() {
                       </span>
                       <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#263449] bg-[#050B18]/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#00D4FF]">
                         <Users className="h-3 w-3" />
-                        {room.active_member_count}/{room.max_members}
+                        {room.active_member_count} in room
                       </span>
                     </div>
                   </div>

@@ -19,11 +19,11 @@ const fetchActiveUserById = async (userId, tokenVersion = null) => {
   let rows;
   try {
     [rows] = await db.query(
-      'SELECT id, name, username, email, avatar, bio, is_active, token_version, last_seen_at, created_at FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, name, username, email, avatar, bio, is_active, token_version, presence_status, last_seen_at, created_at FROM users WHERE id = ? LIMIT 1',
       [userId]
     );
   } catch {
-    // Graceful fallback before token_version column migration completes
+    // Graceful fallback before column migrations complete
     [rows] = await db.query(
       'SELECT id, name, username, email, avatar, bio, is_active, last_seen_at, created_at FROM users WHERE id = ? LIMIT 1',
       [userId]

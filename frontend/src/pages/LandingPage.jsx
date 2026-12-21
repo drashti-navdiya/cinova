@@ -33,7 +33,7 @@ const FEATURES = [
   {
     icon: Users,
     title: '5-Seat Squad Rooms',
-    desc: 'Host private invite-only watch rooms for up to 5 members using unique room codes or direct invite links.',
+    desc: 'Host private invite-only watch rooms for unlimited participants using unique room codes or direct invite links.',
   },
   {
     icon: MessageSquare,
@@ -61,7 +61,7 @@ const STEPS = [
   {
     step: '01',
     title: 'Create a Room',
-    desc: 'Pick Private (invite/code only, up to 5 seats) or Public (open in the community lobby for YouTube watch parties).',
+    desc: 'Pick Private (invite/code only, unlimited viewers) or Public (open in the community lobby for YouTube watch parties).',
   },
   {
     step: '02',
@@ -191,7 +191,7 @@ export default function LandingPage() {
               <div className="flex flex-wrap items-center gap-2 text-[11px]">
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#263449] bg-[#131D2D] px-2.5 py-1 font-medium text-[#FFFFFF]">
                   <Users className="h-3 w-3 text-[#00B7FF]" />
-                  4/5 seats · 4 online
+                  18 joined · 14 online
                 </span>
                 <span className="rounded-lg border border-[#263449] bg-[#131D2D] px-2.5 py-1 font-mono font-bold text-[#00D4FF]">
                   ROOM: CNVA-8F2K
@@ -322,7 +322,7 @@ export default function LandingPage() {
                       </span>
                     </div>
                     <span className="rounded-md border border-[#263449] bg-[#131D2D] px-2 py-0.5 text-[10px] font-semibold text-[#00D4FF]">
-                      Chatboard · 4/5
+                      Chatboard · 14 online
                     </span>
                   </div>
 
@@ -434,9 +434,9 @@ export default function LandingPage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl border border-[#263449] bg-[#101827] p-5 transition-colors hover:border-[#008CFF]">
-                <p className="font-display text-2xl font-extrabold text-[#00D4FF]">5 Seats</p>
+                <p className="font-display text-2xl font-extrabold text-[#00D4FF]">Unlimited</p>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#A1AAB8]">
-                  Strictly private invite-only watch rooms capped at 5 seats with host controls.
+                  Unlimited viewers in watch rooms with up to 5 uploaded videos per group playlist.
                 </p>
               </div>
               <div className="rounded-2xl border border-[#263449] bg-[#101827] p-5 transition-colors hover:border-[#008CFF]">

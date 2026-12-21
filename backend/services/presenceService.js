@@ -7,12 +7,73 @@ import { getAcceptedBuddyIds } from './buddyService.js';
  */
 const activeUserSockets = new Map();
 const lastDbTouchByUser = new Map();
+// Tracks manual preference ('online' | 'busy') and current watching activity
+const userManualStatus = new Map(); // userId -> 'online' | 'busy'
+const userWatchingMap = new Map(); // userId -> { roomId, title, updatedAt }
 
 const HEARTBEAT_TTL_MS = 75 * 1000; // Consider socket stale if no heartbeat for 75s
 const SWEEP_INTERVAL_MS = 20 * 1000;
 const DB_TOUCH_THROTTLE_MS = 45 * 1000;
 
 let sweepTimer = null;
+
+export const resolveEffectiveStatus = (userId, isOnline, dbManualStatus = null) => {
+  if (!isOnline) return 'offline';
+  const uid = Number(userId);
+  const manual = userManualStatus.get(uid) || (dbManualStatus === 'busy' ? 'busy' : 'online');
+  if (manual === 'busy') return 'busy';
+  const watching = userWatchingMap.get(uid);
+  if (watching && Date.now() - watching.updatedAt < 2 * 60 * 1000) return 'watching';
+  return 'online';
+};
+
+export const getUserPresenceSnapshot = (userId, dbManualStatus = null) => {
+  const uid = Number(userId);
+  const isOnline = pruneStaleForUser(uid) > 0;
+  const watching = userWatchingMap.get(uid);
+  const isWatchingFresh = Boolean(watching && Date.now() - watching.updatedAt < 2 * 60 * 1000);
+  const manualStatus = userManualStatus.get(uid) || (dbManualStatus === 'busy' ? 'busy' : 'online');
+  return {
+    isOnline,
+    manualStatus,
+    effectiveStatus: resolveEffectiveStatus(uid, isOnline, manualStatus),
+    activity: isOnline && isWatchingFresh ? `Watching ${watching.title || 'a video'}` : isOnline ? (manualStatus === 'busy' ? 'Busy' : 'Online') : 'Offline',
+    watchingRoomId: isWatchingFresh ? watching.roomId : null,
+  };
+};
+
+export const setUserManualStatus = async (io, userId, status) => {
+  const uid = Number(userId);
+  const normalized = status === 'busy' ? 'busy' : 'online';
+  userManualStatus.set(uid, normalized);
+  try {
+    await db.query(`UPDATE users SET presence_status = ?, last_seen_at = NOW() WHERE id = ?`, [normalized, uid]);
+  } catch (err) {
+    console.error('[Presence] Failed to persist presence_status:', err.message);
+  }
+  const snap = getUserPresenceSnapshot(uid, normalized);
+  await emitPresenceToBuddies(io, uid, snap.isOnline, new Date().toISOString(), snap);
+  return snap;
+};
+
+export const setUserWatchingActivity = async (io, userId, roomId, isWatching, title = '') => {
+  const uid = Number(userId);
+  if (isWatching) {
+    userWatchingMap.set(uid, {
+      roomId: Number(roomId) || null,
+      title: String(title || '').slice(0, 120),
+      updatedAt: Date.now(),
+    });
+  } else {
+    const existing = userWatchingMap.get(uid);
+    if (!existing || !roomId || existing.roomId === Number(roomId)) {
+      userWatchingMap.delete(uid);
+    }
+  }
+  const snap = getUserPresenceSnapshot(uid);
+  await emitPresenceToBuddies(io, uid, snap.isOnline, new Date().toISOString(), snap);
+  return snap;
+};
 
 const persistLastSeen = async (userId, { force = false } = {}) => {
   const uid = Number(userId);
@@ -27,20 +88,40 @@ const persistLastSeen = async (userId, { force = false } = {}) => {
   }
 };
 
-const emitPresenceToBuddies = async (io, userId, isOnline, lastSeenAt = null) => {
+const emitPresenceToBuddies = async (io, userId, isOnline, lastSeenAt = null, snapshot = null) => {
   if (!io) return;
   try {
-    const buddyIds = await getAcceptedBuddyIds(userId);
+    const uid = Number(userId);
+    const snap = snapshot || getUserPresenceSnapshot(uid);
+    const buddyIds = await getAcceptedBuddyIds(uid);
     const payload = {
-      userId: Number(userId),
+      userId: uid,
       isOnline: Boolean(isOnline),
+      presenceStatus: isOnline ? snap.effectiveStatus : 'offline',
+      manualStatus: snap.manualStatus,
+      activity: isOnline ? snap.activity : 'Offline',
+      watchingRoomId: isOnline ? snap.watchingRoomId : null,
       lastSeenAt: lastSeenAt || new Date().toISOString(),
     };
     for (const buddyId of buddyIds) {
       io.to(`user:${buddyId}`).emit('buddy:presence_updated', payload);
     }
     // Also notify the user's own other tabs/devices
-    io.to(`user:${Number(userId)}`).emit('presence:self', payload);
+    io.to(`user:${uid}`).emit('presence:self', payload);
+    // Notify any rooms the user is currently in so participant lists update live
+    if (snap.watchingRoomId) {
+      io.to(`room:${snap.watchingRoomId}`).emit('room:presence_changed', payload);
+    }
+    const userSockets = await io.in(`user:${uid}`).fetchSockets().catch(() => []);
+    const notifiedRooms = new Set(snap.watchingRoomId ? [snap.watchingRoomId] : []);
+    for (const s of userSockets) {
+      for (const rid of s.data?.joinedRooms || []) {
+        if (!notifiedRooms.has(rid)) {
+          notifiedRooms.add(rid);
+          io.to(`room:${rid}`).emit('room:presence_changed', payload);
+        }
+      }
+    }
   } catch {
     // Non-blocking
   }

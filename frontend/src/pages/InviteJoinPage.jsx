@@ -116,7 +116,7 @@ export default function InviteJoinPage() {
             <div className="surface-inset mt-6 inline-flex items-center gap-2.5 rounded-full px-4 py-2 text-xs text-white">
               <Users className="h-3.5 w-3.5 text-[#00B7FF]" />
               <span className="font-medium">
-                {roomPreview.active_member_count} / {roomPreview.max_members} Seats
+                {roomPreview.active_member_count} in room
               </span>
               <span className="text-[#718096]">•</span>
               <span className="font-mono font-bold text-[#00D4FF]">{roomPreview.room_code}</span>

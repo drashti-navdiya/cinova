@@ -13,12 +13,18 @@ import historyRoutes from './routes/historyRoutes.js';
 import buddyRoutes from './routes/buddyRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import callRoutes from './routes/callRoutes.js';
+import pollRoutes from './routes/pollRoutes.js';
+import scheduleRoutes from './routes/scheduleRoutes.js';
+import analyticsRoutes from './routes/analyticsRoutes.js';
 import { registerSocketHandlers } from './socket/socketHandler.js';
 import { startRetentionScheduler } from './services/retentionService.js';
 import { ensureBuddySchema } from './services/buddyService.js';
 import { ensurePlatformSchema } from './services/platformService.js';
 import { ensureUpgradeSchema } from './services/schemaService.js';
 import { startPresenceSweep } from './services/presenceService.js';
+import { startPollSweep } from './services/pollService.js';
+import { startScheduledPartySweep } from './services/scheduleService.js';
+import { createCompressionMiddleware } from './middleware/compressionMiddleware.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -91,6 +97,10 @@ app.use(
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
+// HTTP Response Compression: Brotli (br) > Gzip (gzip) > uncompressed fallback
+// Automatically skips <1KB, media streams, Range/206, /uploads/, and Socket.IO
+app.use(createCompressionMiddleware({ threshold: 1024, brotliQuality: 5, gzipLevel: 6 }));
+
 // Socket.IO configuration with restricted trusted origins
 const io = new Server(server, {
   cors: {
@@ -125,8 +135,9 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-// Static uploads (avatars) with nosniff header
+// Static uploads (avatars & generated video thumbnails) with nosniff header
 const avatarsDir = path.resolve(path.dirname(env.uploadDir), 'avatars');
+const thumbnailsDir = path.resolve(path.dirname(env.uploadDir), 'thumbnails');
 app.use(
   '/uploads/avatars',
   (_req, res, next) => {
@@ -135,6 +146,15 @@ app.use(
     next();
   },
   express.static(avatarsDir)
+);
+app.use(
+  '/uploads/thumbnails',
+  (_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    next();
+  },
+  express.static(thumbnailsDir)
 );
 
 // API Routes
@@ -145,6 +165,9 @@ app.use('/api/history', historyRoutes);
 app.use('/api/buddies', buddyRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/calls', callRoutes);
+app.use('/api', pollRoutes);
+app.use('/api/schedule', scheduleRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 // Global error handler (never expose internal stack traces to clients)
 app.use((err, _req, res, _next) => {
@@ -175,6 +198,8 @@ const startServer = async () => {
       .catch(() => {});
     startRetentionScheduler();
     startPresenceSweep(io);
+    startPollSweep(io);
+    startScheduledPartySweep(io);
 
     server.listen(env.port, () => {
       console.log(`CINOVA server running on port ${env.port}`);

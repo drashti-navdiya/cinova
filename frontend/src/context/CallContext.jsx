@@ -9,7 +9,7 @@ import {
 import api from '../services/api';
 import { getSocket } from '../services/socket';
 import { useAuth } from './AuthContext';
-import { createVideoFilterProcessor } from '../utils/videoFilters';
+import { createVideoFilterProcessor, DEFAULT_FILTER_ADJUSTMENTS } from '../utils/videoFilters';
 
 const CallContext = createContext(null);
 
@@ -139,6 +139,7 @@ export function CallProvider({ children }) {
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [activeFilter, setActiveFilter] = useState('none');
   const [filterIntensity, setFilterIntensityState] = useState(0.8);
+  const [filterAdjustments, setFilterAdjustmentsState] = useState({ ...DEFAULT_FILTER_ADJUSTMENTS });
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
 
   const [facingMode, setFacingMode] = useState('user');
@@ -163,6 +164,7 @@ export function CallProvider({ children }) {
   const filterProcessorRef = useRef(null);
   const activeFilterRef = useRef('none');
   const filterIntensityRef = useRef(0.8);
+  const filterAdjustmentsRef = useRef({ ...DEFAULT_FILTER_ADJUSTMENTS });
   const isMutedRef = useRef(false);
   const isVideoOffRef = useRef(false);
   const isScreenSharingRef = useRef(false);
@@ -180,6 +182,7 @@ export function CallProvider({ children }) {
   useEffect(() => { callTypeRef.current = callType; }, [callType]);
   useEffect(() => { activeFilterRef.current = activeFilter; }, [activeFilter]);
   useEffect(() => { filterIntensityRef.current = filterIntensity; }, [filterIntensity]);
+  useEffect(() => { filterAdjustmentsRef.current = filterAdjustments; }, [filterAdjustments]);
   useEffect(() => { isMutedRef.current = isMuted; }, [isMuted]);
   useEffect(() => { isVideoOffRef.current = isVideoOff; }, [isVideoOff]);
   useEffect(() => { isScreenSharingRef.current = isScreenSharing; }, [isScreenSharing]);
@@ -1057,18 +1060,24 @@ export function CallProvider({ children }) {
 
   // Apply real Canvas 2D video filter to BOTH local preview AND remote peers via replaceTrack
   const setVideoFilter = useCallback(
-    async (filterId, intensity = filterIntensityRef.current) => {
+    async (filterId, intensity = filterIntensityRef.current, nextAdj = null) => {
       const nextFilter = filterId || 'none';
       const nextIntensity = Math.max(0.15, Math.min(1, Number(intensity) || 0.8));
+      const mergedAdj = nextAdj ? { ...filterAdjustmentsRef.current, ...nextAdj, intensity: nextIntensity } : { ...filterAdjustmentsRef.current, intensity: nextIntensity };
       setActiveFilter(nextFilter);
       setFilterIntensityState(nextIntensity);
+      setFilterAdjustmentsState(mergedAdj);
 
       if (callTypeRef.current !== 'video' || isScreenSharingRef.current) return;
       const rawStream = rawCameraStreamRef.current;
       const rawVideoTrack = rawStream?.getVideoTracks?.()[0];
       if (!rawStream || !rawVideoTrack) return;
 
-      if (nextFilter === 'none') {
+      const hasCustomSliders =
+        mergedAdj.enabled &&
+        (mergedAdj.brightness !== 100 || mergedAdj.contrast !== 100 || mergedAdj.saturation !== 100);
+
+      if (!mergedAdj.enabled || (nextFilter === 'none' && !hasCustomSliders)) {
         destroyFilterProcessor();
         rawVideoTrack.enabled = !isVideoOffRef.current;
         const audioTracks = rawStream.getAudioTracks();
@@ -1085,7 +1094,7 @@ export function CallProvider({ children }) {
 
       const proc = filterProcessorRef.current;
       if (proc && proc.outputTrack) {
-        proc.setFilter(nextFilter, nextIntensity);
+        proc.setFilter(nextFilter, nextIntensity, mergedAdj);
         proc.outputTrack.enabled = !isVideoOffRef.current;
         const audioTracks = rawStream.getAudioTracks();
         const combined = new MediaStream([...audioTracks, proc.outputTrack]);
@@ -1100,10 +1109,23 @@ export function CallProvider({ children }) {
   const setFilterIntensity = useCallback((val) => {
     const clamped = Math.max(0.15, Math.min(1, Number(val) || 0.8));
     setFilterIntensityState(clamped);
+    setFilterAdjustmentsState((prev) => ({ ...prev, intensity: clamped }));
     if (filterProcessorRef.current) {
-      filterProcessorRef.current.setFilter(activeFilterRef.current, clamped);
+      filterProcessorRef.current.setFilter(activeFilterRef.current, clamped, {
+        ...filterAdjustmentsRef.current,
+        intensity: clamped,
+      });
     }
   }, []);
+
+  const updateFilterAdjustments = useCallback(
+    async (partial) => {
+      const next = { ...filterAdjustmentsRef.current, ...partial };
+      setFilterAdjustmentsState(next);
+      await setVideoFilter(activeFilterRef.current, next.intensity ?? filterIntensityRef.current, next);
+    },
+    [setVideoFilter]
+  );
 
   const stopScreenShare = useCallback(async () => {
     if (screenStreamRef.current) {
@@ -1266,10 +1288,12 @@ export function CallProvider({ children }) {
         isScreenSharing,
         activeFilter,
         filterIntensity,
+        filterAdjustments,
         filterPanelOpen,
         setFilterPanelOpen,
         setVideoFilter,
         setFilterIntensity,
+        updateFilterAdjustments,
         facingMode,
         canSwitchCamera,
         callDuration,

@@ -58,6 +58,7 @@ export const env = {
   streamTokenExpiresIn: process.env.STREAM_TOKEN_EXPIRES_IN || '15m',
   uploadDir: path.resolve(backendRoot, process.env.UPLOAD_DIR || 'uploads/videos'),
   maxVideoSizeBytes: (Number(process.env.MAX_VIDEO_SIZE_MB) || 2048) * 1024 * 1024,
+  maxVideosPerGroup: Number(process.env.MAX_VIDEOS_PER_GROUP) || 5,
   retentionDays: Number(process.env.RETENTION_DAYS) || 7,
   emptyRoomExpiryHours: Number(process.env.EMPTY_ROOM_EXPIRY_HOURS) || 24,
   // Optional durable object storage (Cloudflare R2 / S3-compatible)

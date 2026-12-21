@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
     avatar VARCHAR(500) DEFAULT NULL,
     bio VARCHAR(280) DEFAULT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    presence_status ENUM('online', 'busy') NOT NULL DEFAULT 'online',
     token_version INT UNSIGNED NOT NULL DEFAULT 0,
     last_seen_at DATETIME DEFAULT NULL,
 
@@ -52,13 +53,16 @@ CREATE TABLE IF NOT EXISTS rooms (
     description VARCHAR(400) DEFAULT NULL,
     creator_id INT UNSIGNED NOT NULL,
 
-    max_members TINYINT UNSIGNED NOT NULL DEFAULT 5,
+    max_members INT UNSIGNED DEFAULT NULL,
 
     status ENUM('active', 'closed', 'expired')
         NOT NULL DEFAULT 'active',
 
     visibility ENUM('private', 'public')
         NOT NULL DEFAULT 'private',
+
+    auto_play_next BOOLEAN NOT NULL DEFAULT TRUE,
+    playlist_completed BOOLEAN NOT NULL DEFAULT FALSE,
 
     empty_since DATETIME DEFAULT NULL,
     empty_expires_at DATETIME DEFAULT NULL,
@@ -89,10 +93,7 @@ CREATE TABLE IF NOT EXISTS rooms (
     CONSTRAINT fk_rooms_closed_by
         FOREIGN KEY (closed_by)
         REFERENCES users(id)
-        ON DELETE SET NULL,
-
-    CONSTRAINT chk_rooms_max_members
-        CHECK (max_members BETWEEN 1 AND 5)
+        ON DELETE SET NULL
 
 ) ENGINE=InnoDB;
 
@@ -249,6 +250,9 @@ CREATE TABLE IF NOT EXISTS videos (
 
     file_size BIGINT UNSIGNED NOT NULL,
     duration_seconds DECIMAL(12,2) DEFAULT NULL,
+    playlist_order INT UNSIGNED NOT NULL DEFAULT 1,
+    thumbnail_url VARCHAR(1000) DEFAULT NULL,
+    thumbnail_path VARCHAR(1000) DEFAULT NULL,
 
     status ENUM('uploading', 'available', 'failed', 'deleted')
         NOT NULL DEFAULT 'uploading',

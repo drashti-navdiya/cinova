@@ -88,6 +88,7 @@ export const formatUserPublic = (user) => ({
   avatar: user.avatar || null,
   bio: user.bio || null,
   is_active: user.is_active !== undefined ? Boolean(user.is_active) : true,
+  presence_status: user.presence_status === 'busy' ? 'busy' : 'online',
   last_seen_at: user.last_seen_at || null,
   created_at: user.created_at,
 });

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Globe, Menu, X, Zap } from 'lucide-react';
+import { BarChart3, Globe, Menu, X, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useBuddies } from '../context/BuddyContext';
@@ -20,6 +20,7 @@ export default function Navbar() {
         { to: '/rooms', label: 'Public Rooms', lucideIcon: Globe },
         { to: '/buddies', label: 'Friends', iconName: 'twopeople', badge: totalNotifications },
         { to: '/history', label: 'Watch History', iconName: 'watchhistory' },
+        { to: '/analytics', label: 'Analytics', lucideIcon: BarChart3 },
       ]
     : [];
 
@@ -112,7 +113,11 @@ export default function Navbar() {
                   textClass="text-xs"
                   bgClass="bg-[#050B18]"
                 >
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#050B18] bg-emerald-400" />
+                  <span
+                    className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#050B18] ${
+                      user.presence_status === 'busy' ? 'bg-red-500' : 'bg-emerald-400'
+                    }`}
+                  />
                 </UserAvatar>
                 <span className="max-w-[120px] truncate font-medium text-[#FFFFFF]">
                   {user.name}

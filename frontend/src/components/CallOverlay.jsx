@@ -28,7 +28,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { ACTIVE_CALL_STATES, useCall } from '../context/CallContext';
 import { formatDuration, getInitials } from '../utils/format';
-import { VIDEO_FILTERS } from '../utils/videoFilters';
+import { BACKGROUND_PRESETS, FILTER_CATEGORIES, VIDEO_FILTERS } from '../utils/videoFilters';
 
 function StreamVideo({ stream, muted = false, mirrored = false, className = '' }) {
   const ref = useRef(null);
@@ -105,7 +105,7 @@ function AvatarBadge({ src, name, sizeClass = 'h-16 w-16 text-lg' }) {
       className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#263449] bg-[#131D2D] font-bold text-[#FFFFFF] ${sizeClass}`}
     >
       {src ? (
-        <img src={src} alt={name} className="h-full w-full object-cover" />
+        <img src={src} alt={name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
       ) : (
         getInitials(name)
       )}
@@ -204,36 +204,55 @@ function AudioControlsPanel({
 function FilterPickerPanel({
   activeFilter,
   filterIntensity,
+  filterAdjustments,
+  localStream,
   onSelectFilter,
   onIntensityChange,
+  onUpdateAdjustments,
   onClose,
 }) {
+  const [category, setCategory] = useState('all');
+  const [showSliders, setShowSliders] = useState(false);
+
+  const filtered =
+    category === 'all'
+      ? VIDEO_FILTERS
+      : VIDEO_FILTERS.filter((f) => f.category === category || f.id === 'none');
+
+  const enabled = filterAdjustments?.enabled !== false;
+
   return (
-    <div className="animate-scale-pop border-t border-[#263449] bg-[#050B18] px-3 py-3 sm:px-5">
+    <div className="animate-scale-pop border-t border-[#263449] bg-[#050B18]/98 px-3 py-3 sm:px-5">
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5 text-[#00B7FF]" />
-          <span className="text-xs font-bold text-white">Filters &amp; Face Effects</span>
-          <span className="rounded-full border border-[#263449] bg-[#131D2D] px-2 py-0.5 text-[10px] text-[#A1AAB8]">
-            Live on your stream
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-[#00D4FF]" />
+          <span className="text-xs font-bold text-white">Studio Filters &amp; AR</span>
+          <button
+            type="button"
+            onClick={() => onUpdateAdjustments?.({ enabled: !enabled })}
+            className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold transition-colors ${
+              enabled
+                ? 'border-emerald-500/50 bg-[#071f17] text-emerald-300'
+                : 'border-[#263449] bg-[#131D2D] text-[#8896AB]'
+            }`}
+          >
+            {enabled ? 'ON' : 'OFF'}
+          </button>
         </div>
 
-        <div className="flex items-center gap-3">
-          {activeFilter !== 'none' && (
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] text-[#A1AAB8]">Intensity</span>
-              <input
-                type="range"
-                min={0.2}
-                max={1}
-                step={0.05}
-                value={filterIntensity}
-                onChange={(e) => onIntensityChange(Number(e.target.value))}
-                className="cinema-slider w-20 cursor-pointer"
-              />
-            </div>
-          )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowSliders((p) => !p)}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition-colors ${
+              showSliders
+                ? 'border-[#00B7FF] bg-[#0B1A33] text-[#00D4FF]'
+                : 'border-[#263449] bg-[#131D2D] text-[#B0BAC9] hover:text-white'
+            }`}
+          >
+            <SlidersHorizontal className="h-3 w-3" />
+            Tune
+          </button>
           <button
             type="button"
             onClick={onClose}
@@ -245,29 +264,162 @@ function FilterPickerPanel({
         </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {VIDEO_FILTERS.map((f) => {
-          const selected = activeFilter === f.id;
+      {/* Category Pills */}
+      <div className="mb-2.5 flex gap-1.5 overflow-x-auto pb-0.5">
+        {FILTER_CATEGORIES.map((cat) => (
+          <button
+            key={cat.id}
+            type="button"
+            onClick={() => setCategory(cat.id)}
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold transition-colors ${
+              category === cat.id
+                ? 'border-[#00B7FF] bg-[#008CFF] text-white'
+                : 'border-[#263449] bg-[#101827] text-[#8896AB] hover:border-[#008CFF] hover:text-white'
+            }`}
+          >
+            {cat.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Live Preview Filter Cards */}
+      <div className="flex gap-2 overflow-x-auto pb-1.5">
+        {filtered.map((f) => {
+          const selected = activeFilter === f.id && enabled;
           return (
             <button
               key={f.id}
               type="button"
-              onClick={() => onSelectFilter(f.id)}
+              onClick={() => {
+                onUpdateAdjustments?.({ enabled: true });
+                onSelectFilter(f.id);
+              }}
               title={f.description}
-              className={`flex shrink-0 flex-col items-center justify-center rounded-xl border px-3 py-2 text-center transition-colors ${
+              className={`group relative flex w-[76px] shrink-0 flex-col items-center overflow-hidden rounded-xl border p-1.5 text-center transition-all ${
                 selected
-                  ? 'border-[#00B7FF] bg-[#008CFF] text-white'
-                  : 'border-[#263449] bg-[#131D2D] text-[#A1AAB8] hover:border-[#008CFF] hover:text-white'
+                  ? 'border-[#00D4FF] bg-[#0B1A33] shadow-[0_0_16px_-4px_rgba(0,183,255,0.6)]'
+                  : 'border-[#263449] bg-[#101827] hover:border-[#008CFF]'
               }`}
             >
-              <span className="text-lg leading-none">{f.emoji}</span>
-              <span className="mt-1 whitespace-nowrap text-[10px] font-semibold">
+              <div
+                className="relative flex h-11 w-full items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-[#0B1A33] via-[#131D2D] to-[#1e293b]"
+                style={{ filter: f.cssPreview || 'none' }}
+              >
+                {localStream && f.category !== 'ar' && f.id !== 'bg_replace' ? (
+                  <StreamVideo
+                    stream={localStream}
+                    muted
+                    mirrored
+                    className="h-full w-full object-cover opacity-90"
+                  />
+                ) : (
+                  <span className="text-xl leading-none">{f.emoji}</span>
+                )}
+                {selected && (
+                  <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#00D4FF] shadow" />
+                )}
+              </div>
+              <span className="mt-1 w-full truncate text-[10px] font-semibold text-white">
                 {f.label}
               </span>
             </button>
           );
         })}
       </div>
+
+      {/* Virtual Background Preset Picker */}
+      {activeFilter === 'bg_replace' && enabled && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#1B263B] pt-2">
+          <span className="text-[10px] font-semibold text-[#8896AB]">Backdrop:</span>
+          {BACKGROUND_PRESETS.map((p) => {
+            const active = (filterAdjustments?.bgPreset || 'cyber') === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onUpdateAdjustments?.({ bgPreset: p.id })}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-semibold transition-colors ${
+                  active
+                    ? 'border-[#00D4FF] bg-[#0B1A33] text-white'
+                    : 'border-[#263449] bg-[#101827] text-[#B0BAC9]'
+                }`}
+              >
+                <span
+                  className="h-3 w-3 rounded-full border border-white/25"
+                  style={{ background: `linear-gradient(135deg, ${p.colors[1]}, ${p.colors[2]})` }}
+                />
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Fine-Tuning Sliders (Intensity / Brightness / Contrast / Saturation) */}
+      {showSliders && (
+        <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[#1B263B] pt-2.5 sm:grid-cols-4">
+          <div>
+            <div className="mb-1 flex justify-between text-[10px] text-[#B0BAC9]">
+              <span>Intensity</span>
+              <span className="font-mono text-[#00D4FF]">{Math.round((filterIntensity ?? 0.8) * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min={0.15}
+              max={1}
+              step={0.05}
+              value={filterIntensity ?? 0.8}
+              onChange={(e) => onIntensityChange(Number(e.target.value))}
+              className="cinema-slider w-full cursor-pointer"
+            />
+          </div>
+          <div>
+            <div className="mb-1 flex justify-between text-[10px] text-[#B0BAC9]">
+              <span>Brightness</span>
+              <span className="font-mono text-[#00D4FF]">{filterAdjustments?.brightness ?? 100}%</span>
+            </div>
+            <input
+              type="range"
+              min={60}
+              max={145}
+              step={1}
+              value={filterAdjustments?.brightness ?? 100}
+              onChange={(e) => onUpdateAdjustments?.({ brightness: Number(e.target.value) })}
+              className="cinema-slider w-full cursor-pointer"
+            />
+          </div>
+          <div>
+            <div className="mb-1 flex justify-between text-[10px] text-[#B0BAC9]">
+              <span>Contrast</span>
+              <span className="font-mono text-[#00D4FF]">{filterAdjustments?.contrast ?? 100}%</span>
+            </div>
+            <input
+              type="range"
+              min={60}
+              max={150}
+              step={1}
+              value={filterAdjustments?.contrast ?? 100}
+              onChange={(e) => onUpdateAdjustments?.({ contrast: Number(e.target.value) })}
+              className="cinema-slider w-full cursor-pointer"
+            />
+          </div>
+          <div>
+            <div className="mb-1 flex justify-between text-[10px] text-[#B0BAC9]">
+              <span>Saturation</span>
+              <span className="font-mono text-[#00D4FF]">{filterAdjustments?.saturation ?? 100}%</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={180}
+              step={1}
+              value={filterAdjustments?.saturation ?? 100}
+              onChange={(e) => onUpdateAdjustments?.({ saturation: Number(e.target.value) })}
+              className="cinema-slider w-full cursor-pointer"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -301,10 +453,12 @@ export default function CallOverlay() {
     isScreenSharing,
     activeFilter,
     filterIntensity,
+    filterAdjustments,
     filterPanelOpen,
     setFilterPanelOpen,
     setVideoFilter,
     setFilterIntensity,
+    updateFilterAdjustments,
     facingMode,
     canSwitchCamera,
     callDuration,
@@ -739,8 +893,11 @@ export default function CallOverlay() {
               <FilterPickerPanel
                 activeFilter={activeFilter}
                 filterIntensity={filterIntensity}
+                filterAdjustments={filterAdjustments}
+                localStream={localStream}
                 onSelectFilter={(fid) => setVideoFilter(fid, filterIntensity)}
                 onIntensityChange={setFilterIntensity}
+                onUpdateAdjustments={updateFilterAdjustments}
                 onClose={() => setFilterPanelOpen(false)}
               />
             )}

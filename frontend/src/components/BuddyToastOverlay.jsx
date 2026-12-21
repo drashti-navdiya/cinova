@@ -86,7 +86,7 @@ export default function BuddyToastOverlay() {
               <p className="truncate text-xs font-semibold text-white">{invite.room_title}</p>
               <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#A1AAB8]">
                 <Users className="h-3 w-3 text-[#00B7FF]" />
-                {invite.active_member_count}/{invite.max_members} seats · Instant entry
+                {invite.active_member_count} in room · Instant entry
               </p>
             </div>
 

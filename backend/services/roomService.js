@@ -1,4 +1,6 @@
 import db from '../config/db.js';
+import { env } from '../config/env.js';
+import { getUserPresenceSnapshot } from './presenceService.js';
 
 export const getRoomById = async (roomId, conn = db) => {
   const [rows] = await conn.query(
@@ -29,40 +31,98 @@ export const getActiveMemberCount = async (roomId, conn = db) => {
 };
 
 export const getRoomMembersWithStatus = async (roomId, conn = db) => {
-  const [rows] = await conn.query(
-    `SELECT
-       rm.id AS room_member_id,
-       rm.room_id,
-       rm.user_id,
-       rm.role,
-       rm.status,
-       rm.joined_at,
-       u.name,
-       u.username,
-       u.email,
-       u.avatar,
-       u.last_seen_at,
-       CASE
-         WHEN EXISTS (
-           SELECT 1
-           FROM room_member_connections rmc
-           WHERE rmc.room_member_id = rm.id
-             AND rmc.connection_status = 'connected'
-         ) THEN 1
-         ELSE 0
-       END AS is_connected
-     FROM room_members rm
-     JOIN users u ON u.id = rm.user_id
-     WHERE rm.room_id = ? AND rm.status = 'active'
-     ORDER BY (rm.role = 'host') DESC, rm.joined_at ASC`,
-    [roomId]
-  );
+  let rows;
+  try {
+    [rows] = await conn.query(
+      `SELECT
+         rm.id AS room_member_id,
+         rm.room_id,
+         rm.user_id,
+         rm.role,
+         rm.status,
+         rm.joined_at,
+         u.name,
+         u.username,
+         u.email,
+         u.avatar,
+         u.presence_status,
+         u.last_seen_at,
+         CASE
+           WHEN EXISTS (
+             SELECT 1
+             FROM room_member_connections rmc
+             WHERE rmc.room_member_id = rm.id
+               AND rmc.connection_status = 'connected'
+           ) THEN 1
+           ELSE 0
+         END AS is_connected
+       FROM room_members rm
+       JOIN users u ON u.id = rm.user_id
+       WHERE rm.room_id = ? AND rm.status = 'active'
+       ORDER BY (rm.role = 'host') DESC, rm.joined_at ASC`,
+      [roomId]
+    );
+  } catch {
+    [rows] = await conn.query(
+      `SELECT
+         rm.id AS room_member_id,
+         rm.room_id,
+         rm.user_id,
+         rm.role,
+         rm.status,
+         rm.joined_at,
+         u.name,
+         u.username,
+         u.email,
+         u.avatar,
+         u.last_seen_at,
+         CASE
+           WHEN EXISTS (
+             SELECT 1
+             FROM room_member_connections rmc
+             WHERE rmc.room_member_id = rm.id
+               AND rmc.connection_status = 'connected'
+           ) THEN 1
+           ELSE 0
+         END AS is_connected
+       FROM room_members rm
+       JOIN users u ON u.id = rm.user_id
+       WHERE rm.room_id = ? AND rm.status = 'active'
+       ORDER BY (rm.role = 'host') DESC, rm.joined_at ASC`,
+      [roomId]
+    );
+  }
 
-  return rows.map((r) => ({
-    ...r,
-    is_connected: Boolean(r.is_connected),
-    last_seen_at: r.last_seen_at || null,
-  }));
+  return rows.map((r) => {
+    const snap = getUserPresenceSnapshot(r.user_id, r.presence_status);
+    const connected = Boolean(r.is_connected);
+    const effective = !connected
+      ? snap.isOnline
+        ? snap.effectiveStatus
+        : 'offline'
+      : snap.manualStatus === 'busy'
+        ? 'busy'
+        : snap.effectiveStatus === 'watching'
+          ? 'watching'
+          : 'online';
+    return {
+      ...r,
+      is_connected: connected,
+      presence_status: effective,
+      manual_status: snap.manualStatus,
+      activity:
+        effective === 'watching'
+          ? snap.activity
+          : effective === 'busy'
+            ? 'Busy'
+            : effective === 'online'
+              ? connected
+                ? 'In room'
+                : 'Online'
+              : 'Offline',
+      last_seen_at: r.last_seen_at || null,
+    };
+  });
 };
 
 export const getPendingRejoinRequests = async (roomId, conn = db) => {
@@ -263,27 +323,58 @@ export const getChatMessages = async (roomId, limit = 150, conn = db) => {
 };
 
 export const getRoomVideos = async (roomId, conn = db) => {
-  const [rows] = await conn.query(
-    `SELECT
-       v.id,
-       v.room_id,
-       v.uploaded_by,
-       v.title,
-       v.original_filename,
-       v.mime_type,
-       v.extension,
-       v.file_size,
-       v.duration_seconds,
-       v.status,
-       v.uploaded_at,
-       u.name AS uploader_name
-     FROM videos v
-     JOIN users u ON u.id = v.uploaded_by
-     WHERE v.room_id = ? AND v.status = 'available'
-     ORDER BY v.uploaded_at DESC`,
-    [roomId]
-  );
-  return rows;
+  let rows;
+  try {
+    [rows] = await conn.query(
+      `SELECT
+         v.id,
+         v.room_id,
+         v.uploaded_by,
+         v.title,
+         v.original_filename,
+         v.mime_type,
+         v.extension,
+         v.file_size,
+         v.duration_seconds,
+         COALESCE(v.playlist_order, 1) AS playlist_order,
+         v.thumbnail_url,
+         v.status,
+         v.uploaded_at,
+         u.name AS uploader_name,
+         u.avatar AS uploader_avatar
+       FROM videos v
+       JOIN users u ON u.id = v.uploaded_by
+       WHERE v.room_id = ? AND v.status = 'available'
+       ORDER BY COALESCE(v.playlist_order, 999) ASC, v.uploaded_at ASC, v.id ASC`,
+      [roomId]
+    );
+  } catch {
+    [rows] = await conn.query(
+      `SELECT
+         v.id,
+         v.room_id,
+         v.uploaded_by,
+         v.title,
+         v.original_filename,
+         v.mime_type,
+         v.extension,
+         v.file_size,
+         v.duration_seconds,
+         v.status,
+         v.uploaded_at,
+         u.name AS uploader_name
+       FROM videos v
+       JOIN users u ON u.id = v.uploaded_by
+       WHERE v.room_id = ? AND v.status = 'available'
+       ORDER BY v.uploaded_at ASC, v.id ASC`,
+      [roomId]
+    );
+  }
+  return rows.map((r, idx) => ({
+    ...r,
+    playlist_order: Number(r.playlist_order || idx + 1),
+    thumbnail_url: r.thumbnail_url || null,
+  }));
 };
 
 export const getPlaybackState = async (roomId, conn = db) => {
@@ -371,8 +462,15 @@ export const getFullRoomPayload = async (roomId, userId, conn = db) => {
   const rejoinRequests = isCreator ? await getPendingRejoinRequests(roomId, conn) : [];
 
   return {
-    room,
+    room: {
+      ...room,
+      max_members: room.max_members ? Number(room.max_members) : null,
+      auto_play_next: room.auto_play_next !== undefined ? Boolean(room.auto_play_next) : true,
+      playlist_completed: Boolean(room.playlist_completed),
+      max_videos_per_group: env.maxVideosPerGroup,
+    },
     members,
+    connectedCount: members.filter((m) => m.is_connected).length,
     videos,
     playbackState,
     readiness,

@@ -7,6 +7,7 @@ import {
   logout,
   register,
   resetPassword,
+  updatePresenceStatus,
   updateProfile,
   uploadAvatar,
 } from '../controllers/authController.js';
@@ -27,6 +28,7 @@ router.post('/reset-password', passwordResetLimiter, resetPassword);
 router.post('/logout', protect, logout);
 router.get('/me', protect, getMe);
 router.put('/profile', protect, updateProfile);
+router.patch('/presence', protect, updatePresenceStatus);
 router.put('/change-password', protect, changePassword);
 router.post('/avatar', protect, uploadLimiter, avatarUpload.single('avatar'), uploadAvatar);
 

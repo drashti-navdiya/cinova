@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowDown,
   ArrowLeft,
+  BarChart3,
   Check,
   CheckCheck,
   CornerUpLeft,
@@ -45,6 +46,10 @@ import StreamingPlatformHub from '../components/StreamingPlatformHub';
 import PlatformLogo from '../components/PlatformLogo';
 import VideoUploadForm from '../components/VideoUploadForm';
 import ShareRoomModal from '../components/ShareRoomModal';
+import LivePollsPanel from '../components/LivePollsPanel';
+import SharedPlaylistPanel from '../components/SharedPlaylistPanel';
+import { PresenceDot, PresenceStatusPill, PresenceToggleControl } from '../components/PresenceBadge';
+import { extractVideoMetadataAndThumbnail } from '../utils/videoThumbnail';
 import { PLATFORM_BY_ID } from '../utils/streamingPlatforms';
 import { useFullscreenPlayer } from '../hooks/useFullscreenPlayer';
 import { copyToClipboard } from '../utils/clipboard';
@@ -198,6 +203,11 @@ export default function RoomPage({ getFallbackBackRoute }) {
   const [chatReadWatermarks, setChatReadWatermarks] = useState({});
   const [rejoinRequests, setRejoinRequests] = useState([]);
   const [isCreator, setIsCreator] = useState(false);
+  const [polls, setPolls] = useState([]);
+  const [winnerBanner, setWinnerBanner] = useState(null);
+  const [playlistCompleted, setPlaylistCompleted] = useState(false);
+  const [autoPlayNext, setAutoPlayNext] = useState(true);
+  const [myManualPresence, setMyManualPresence] = useState(user?.presence_status === 'busy' ? 'busy' : 'online');
 
   const [socketConnected, setSocketConnected] = useState(false);
   const initialTabParam = searchParams.get('tab') === 'members' ? 'members' : 'chat';
@@ -484,6 +494,8 @@ export default function RoomPage({ getFallbackBackRoute }) {
         const { data } = await api.get(`/rooms/${roomId}`);
         if (!active) return;
         setRoom(data.room);
+        setPlaylistCompleted(Boolean(data.room?.playlist_completed));
+        setAutoPlayNext(data.room?.auto_play_next !== false);
         setMembers(data.members || []);
         setVideos(data.videos || []);
         setReadiness(data.readiness || []);
@@ -508,6 +520,21 @@ export default function RoomPage({ getFallbackBackRoute }) {
       active = false;
     };
   }, [roomId]);
+
+  // Emit live "Watching" (purple) presence status whenever playback starts or pauses
+  useEffect(() => {
+    if (!room || !socketConnected) return;
+    const activeVideo = videos.find((v) => Number(v.id) === Number(playbackState?.video_id));
+    const title =
+      playbackState?.source_type === 'external'
+        ? playbackState?.external_title || playbackState?.platform_name || 'Stream'
+        : activeVideo?.title || 'a video';
+    getSocket()?.emit('presence:watching', {
+      roomId: Number(roomId),
+      isWatching: Boolean(playbackState?.is_playing),
+      title,
+    });
+  }, [playbackState?.is_playing, playbackState?.video_id, playbackState?.source_type, playbackState?.external_title, room?.id, socketConnected, roomId]);
 
   // Socket.IO connection & real-time events
   useEffect(() => {
@@ -534,6 +561,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
           setSocketConnected(true);
           if (ack.members) setMembers(ack.members);
           if (ack.readiness) setReadiness(ack.readiness);
+          if (ack.polls) setPolls(ack.polls);
           if (ack.playbackState) applySyncedState(ack.playbackState);
           if (ack.chatReadWatermarks) setChatReadWatermarks(ack.chatReadWatermarks);
           if (ack.activeCall !== undefined) setRoomActiveCall(roomId, ack.activeCall);
@@ -679,6 +707,55 @@ export default function RoomPage({ getFallbackBackRoute }) {
       }
     };
 
+    const handlePollList = ({ roomId: pRid, polls: list }) => {
+      if (Number(pRid) === Number(roomId)) setPolls(list || []);
+    };
+    const handlePollCreated = ({ roomId: pRid, poll }) => {
+      if (Number(pRid) === Number(roomId) && poll) {
+        setPolls((prev) => [poll, ...prev.filter((p) => p.id !== poll.id)]);
+      }
+    };
+    const handlePollUpdated = ({ roomId: pRid, poll }) => {
+      if (Number(pRid) === Number(roomId) && poll) {
+        setPolls((prev) => prev.map((p) => (p.id === poll.id ? { ...poll, my_vote_option_id: p.my_vote_option_id } : p)));
+      }
+    };
+    const handlePollClosed = ({ roomId: pRid, poll }) => {
+      if (Number(pRid) === Number(roomId) && poll) {
+        setPolls((prev) => prev.map((p) => (p.id === poll.id ? { ...poll, my_vote_option_id: p.my_vote_option_id } : p)));
+      }
+    };
+    const handleWinnerAnnouncement = (payload) => {
+      if (Number(payload?.roomId) === Number(roomId)) {
+        setWinnerBanner(payload);
+        setPlaylistCompleted(false);
+        if (payload.autoStartedVideo) {
+          setActiveTab('polls');
+        }
+      }
+    };
+    const handlePlaylistState = (payload) => {
+      if (Number(payload?.roomId) === Number(roomId)) {
+        if (payload.playlistCompleted !== undefined) setPlaylistCompleted(Boolean(payload.playlistCompleted));
+        if (payload.autoPlayNext !== undefined) setAutoPlayNext(Boolean(payload.autoPlayNext));
+      }
+    };
+    const handlePresenceChanged = (payload) => {
+      if (!payload?.userId) return;
+      setMembers((prev) =>
+        prev.map((m) =>
+          Number(m.user_id) === Number(payload.userId)
+            ? {
+                ...m,
+                is_connected: Boolean(payload.isOnline),
+                presence_status: payload.presenceStatus || m.presence_status,
+                activity: payload.activity || m.activity,
+              }
+            : m
+        )
+      );
+    };
+
     socket.on('connect', joinChannel);
     socket.on('disconnect', handleDisconnect);
     socket.on('room:members_updated', handleMembersUpdated);
@@ -693,6 +770,13 @@ export default function RoomPage({ getFallbackBackRoute }) {
     socket.on('room:closed', handleRoomClosed);
     socket.on('room:deleted', handleRoomDeleted);
     socket.on('room:rejoin_requests_updated', handleRejoinRequestsUpdated);
+    socket.on('poll:list', handlePollList);
+    socket.on('poll:created', handlePollCreated);
+    socket.on('poll:updated', handlePollUpdated);
+    socket.on('poll:closed', handlePollClosed);
+    socket.on('poll:winner_announcement', handleWinnerAnnouncement);
+    socket.on('room:playlist_state', handlePlaylistState);
+    socket.on('room:presence_changed', handlePresenceChanged);
 
     if (socket.connected) {
       joinTimer = setTimeout(joinChannel, 0);
@@ -720,6 +804,13 @@ export default function RoomPage({ getFallbackBackRoute }) {
       socket.off('room:closed', handleRoomClosed);
       socket.off('room:deleted', handleRoomDeleted);
       socket.off('room:rejoin_requests_updated', handleRejoinRequestsUpdated);
+      socket.off('poll:list', handlePollList);
+      socket.off('poll:created', handlePollCreated);
+      socket.off('poll:updated', handlePollUpdated);
+      socket.off('poll:closed', handlePollClosed);
+      socket.off('poll:winner_announcement', handleWinnerAnnouncement);
+      socket.off('room:playlist_state', handlePlaylistState);
+      socket.off('room:presence_changed', handlePresenceChanged);
     };
   }, [room?.id, pageError, roomId, user?.id, applySyncedState, savePersonalProgress, setRoomActiveCall]);
 
@@ -1056,6 +1147,12 @@ export default function RoomPage({ getFallbackBackRoute }) {
 
   const handleUploadVideo = async (e) => {
     e.preventDefault();
+    if (videos.length >= (room?.max_videos_per_group || 5)) {
+      setUploadError(
+        `Maximum group limit of ${room?.max_videos_per_group || 5} uploaded videos reached. Please remove an existing video before uploading a replacement.`
+      );
+      return;
+    }
     if (!uploadFile) {
       setUploadError('Please choose a video file first.');
       return;
@@ -1066,10 +1163,18 @@ export default function RoomPage({ getFallbackBackRoute }) {
     setUploading(true);
     setUploadProgress(0);
 
+    const { durationSeconds, thumbnailDataUrl } = await extractVideoMetadataAndThumbnail(uploadFile);
+
     const formData = new FormData();
     formData.append('video', uploadFile);
     if (uploadTitle.trim()) {
       formData.append('title', uploadTitle.trim());
+    }
+    if (durationSeconds) {
+      formData.append('durationSeconds', String(durationSeconds));
+    }
+    if (thumbnailDataUrl) {
+      formData.append('thumbnailDataUrl', thumbnailDataUrl);
     }
 
     try {
@@ -1084,12 +1189,13 @@ export default function RoomPage({ getFallbackBackRoute }) {
       setUploadFile(null);
       setUploadTitle('');
       setUploadProgress(0);
+      setPlaylistCompleted(false);
       setUploadSuccess(
-        `"${data.video?.title || uploadFile.name}" uploaded and ready in room queue (retained for 7 days).`
+        `"${data.video?.title || uploadFile.name}" uploaded to the shared playlist (${videos.length + 1}/${room?.max_videos_per_group || 5}).`
       );
       if (data.video) {
         setVideos((prev) =>
-          prev.some((v) => v.id === data.video.id) ? prev : [data.video, ...prev]
+          prev.some((v) => v.id === data.video.id) ? prev : [...prev, data.video]
         );
       }
       if (data.playbackState) {
@@ -1100,6 +1206,32 @@ export default function RoomPage({ getFallbackBackRoute }) {
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleDeleteRoomVideo = async (video) => {
+    if (!video?.id) return;
+    try {
+      const { data } = await api.delete(`/rooms/${roomId}/videos/${video.id}`);
+      if (data?.videos) setVideos(data.videos);
+      if (data?.playbackState) applySyncedState(data.playbackState);
+    } catch (err) {
+      setUploadError(err.response?.data?.message || 'Failed to remove video.');
+    }
+  };
+
+  const handleReorderVideos = async (orderedVideoIds) => {
+    try {
+      const { data } = await api.put(`/rooms/${roomId}/videos/reorder`, { orderedVideoIds });
+      if (data?.videos) setVideos(data.videos);
+      setPlaylistCompleted(false);
+    } catch (err) {
+      setUploadError(err.response?.data?.message || 'Failed to reorder playlist.');
+    }
+  };
+
+  const handleToggleAutoPlayNext = (nextVal) => {
+    setAutoPlayNext(Boolean(nextVal));
+    getSocket()?.emit('room:set_autoplay', { roomId: Number(roomId), autoPlayNext: Boolean(nextVal) });
   };
 
   const sendChatText = (rawText, { clearInput = false, replyToId = null } = {}) => {
@@ -1673,7 +1805,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                           <button
                             type="button"
                             onClick={() => handleInviteBuddy(buddy)}
-                            disabled={isInviting || members.length >= room.max_members}
+                            disabled={isInviting}
                             className={`min-h-[34px] shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-colors ${
                               alreadyInvited
                                 ? 'border border-emerald-500/40 bg-[#071f17] text-emerald-300 hover:bg-[#0b2e22]'
@@ -1762,11 +1894,15 @@ export default function RoomPage({ getFallbackBackRoute }) {
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#263449] bg-[#050B18] px-2.5 py-1 text-[#FFFFFF]">
                   <AssetSvgIcon name="twopeople" className="h-3.5 w-3.5 text-[#00B7FF]" />
                   <span>
-                    {members.length}/{room.max_members} seats
+                    {members.length} joined
                   </span>
                   <span className="text-[#263449]">•</span>
-                  <span className="text-[#A1AAB8]">
+                  <span className="font-semibold text-emerald-300">
                     {connectedMemberCount} online
+                  </span>
+                  <span className="hidden text-[#263449] sm:inline">•</span>
+                  <span className="hidden text-[#8896AB] sm:inline">
+                    ∞ Unlimited
                   </span>
                 </span>
               </div>
@@ -2111,6 +2247,12 @@ export default function RoomPage({ getFallbackBackRoute }) {
                       onEnded={() => {
                         setVideoBuffering(false);
                         savePersonalProgress(true);
+                        if (playbackState?.video_id) {
+                          getSocket()?.emit('playback:ended', {
+                            roomId: Number(roomId),
+                            videoId: Number(playbackState.video_id),
+                          });
+                        }
                       }}
                       onClick={(e) => {
                         if (videoError || videoLoading) return;
@@ -2651,199 +2793,53 @@ export default function RoomPage({ getFallbackBackRoute }) {
               {activeMediaTab === 'queue' && room.visibility !== 'public' ? (
                 <div className="grid gap-5 md:grid-cols-2">
                   {/* Upload Video Card */}
-                  <VideoUploadForm
-                    onSubmit={handleUploadVideo}
-                    title={uploadTitle}
-                    onTitleChange={setUploadTitle}
-                    file={uploadFile}
-                    onFileSelect={(selectedFile) => {
-                      setUploadError('');
-                      setUploadSuccess('');
-                      setUploadFile(selectedFile);
-                    }}
-                    uploading={uploading}
-                    uploadProgress={uploadProgress}
-                    error={uploadError}
-                    success={uploadSuccess}
-                    onDismissSuccess={() => setUploadSuccess('')}
-                    heading="Upload Video to Room"
-                    className="rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6"
-                  />
-
-                  {/* Room Videos Queue Card */}
-                  <div className="flex flex-col rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6">
-                    <div className="mb-4 flex flex-wrap items-start justify-between gap-2.5 border-b border-[#1B263B] pb-3.5">
-                      <div>
-                        <h3 className="font-display flex items-center gap-2 text-sm font-bold text-[#FFFFFF]">
-                          <AssetSvgIcon name="queue" className="h-4 w-4 text-[#00B7FF]" />
-                          Room Queue
-                        </h3>
-                        <p className="mt-0.5 text-xs text-[#A1AAB8]">
-                          Click any uploaded video to load and sync it for everyone.
-                        </p>
-                      </div>
-
-                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#263449] bg-[#050B18] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#FFFFFF]">
-                        <AssetSvgIcon name="movie" className="h-3 w-3 text-[#00B7FF]" />
-                        {videos.length} {videos.length === 1 ? 'Item' : 'Items'}
-                      </span>
-                    </div>
-
-                    {videos.length === 0 ? (
-                      <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-[#263449] bg-[#050B18] px-5 py-12 text-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
-                          <AssetSvgIcon name="queue" className="h-5 w-5 text-[#00B7FF]" />
-                        </div>
-                        <p className="font-display mt-3.5 text-sm font-bold text-[#FFFFFF]">
-                          Your Room Queue is Empty
-                        </p>
-                        <p className="mt-1 max-w-xs text-xs leading-relaxed text-[#A1AAB8]">
-                          Upload a video file using the uploader alongside to queue it for
-                          synchronized playback.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
-                        {videos.map((v, idx) => {
-                          const isSelected =
-                            playbackState?.source_type !== 'external' &&
-                            Number(playbackState?.video_id) === Number(v.id);
-                          const isActivelyPlaying = isSelected && Boolean(playbackState?.is_playing);
-                          const extLabel = v.extension
-                            ? v.extension.replace('.', '').toUpperCase()
-                            : '';
-
-                          return (
-                            <div
-                              key={v.id}
-                              className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl border p-3 transition-colors ${
-                                isSelected
-                                  ? 'border-[#008CFF] bg-[#0B1A33]'
-                                  : 'border-[#263449] bg-[#050B18] hover:border-[#008CFF]'
-                              }`}
-                            >
-                              <div className="flex min-w-0 flex-1 basis-[210px] items-center gap-2.5 sm:gap-3">
-                                {/* Queue Position */}
-                                <span
-                                  className={`inline-flex h-6 w-7 shrink-0 items-center justify-center rounded-lg border font-mono text-[11px] font-bold ${
-                                    isSelected
-                                      ? 'border-[#00B7FF]/60 bg-[#008CFF] text-[#FFFFFF]'
-                                      : 'border-[#263449] bg-[#131D2D] text-[#A1AAB8]'
-                                  }`}
-                                >
-                                  #{idx + 1}
-                                </span>
-
-                                {/* 16:9 Fallback Video Thumbnail */}
-                                <div
-                                  className={`relative flex aspect-video w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border sm:w-24 ${
-                                    isSelected
-                                      ? 'border-[#00B7FF]/60 bg-[#101827]'
-                                      : 'border-[#263449] bg-[#131D2D]'
-                                  }`}
-                                >
-                                  {extLabel && (
-                                    <span className="absolute left-1.5 top-1 rounded border border-[#263449] bg-[#050B18] px-1 py-0.5 font-mono text-[9px] font-bold text-[#A1AAB8]">
-                                      {extLabel}
-                                    </span>
-                                  )}
-
-                                  <div
-                                    className={`flex h-7 w-7 items-center justify-center rounded-full border ${
-                                      isSelected
-                                        ? 'border-[#00B7FF]/60 bg-[#008CFF] text-[#FFFFFF]'
-                                        : 'border-[#263449] bg-[#050B18] text-[#00B7FF]'
-                                    }`}
-                                  >
-                                    {isActivelyPlaying ? (
-                                      <Pause className="h-3.5 w-3.5 fill-current" />
-                                    ) : (
-                                      <AssetSvgIcon name="playbold" className="ml-0.5 h-3.5 w-3.5" />
-                                    )}
-                                  </div>
-
-                                  {v.duration_seconds > 0 && (
-                                    <span className="absolute bottom-1 right-1 rounded border border-[#263449] bg-[#050B18] px-1 py-0.5 font-mono text-[9px] font-semibold text-[#FFFFFF]">
-                                      {formatDuration(v.duration_seconds)}
-                                    </span>
-                                  )}
-                                </div>
-
-                                {/* Metadata */}
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <p
-                                      title={v.title}
-                                      className="truncate text-xs font-bold text-[#FFFFFF]"
-                                    >
-                                      {v.title}
-                                    </p>
-                                    {isSelected && (
-                                      <span
-                                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                                          isActivelyPlaying
-                                            ? 'border-emerald-500/45 bg-[#071f17] text-emerald-300'
-                                            : 'border-[#008CFF] bg-[#101827] text-[#00D4FF]'
-                                        }`}
-                                      >
-                                        <span
-                                          className={`h-1.5 w-1.5 rounded-full ${
-                                            isActivelyPlaying ? 'bg-emerald-400' : 'bg-[#00B7FF]'
-                                          }`}
-                                        />
-                                        {isActivelyPlaying ? 'Playing Now' : 'Loaded'}
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#A1AAB8]">
-                                    <span className="inline-flex items-center gap-1">
-                                      <AssetSvgIcon name="personsingle" className="h-3 w-3 text-[#718096]" />
-                                      {v.uploader_name}
-                                    </span>
-                                    <span className="text-[#263449]">•</span>
-                                    <span>{formatFileSize(v.file_size)}</span>
-                                    <span className="text-[#263449]">•</span>
-                                    <span className="inline-flex items-center gap-1">
-                                      <AssetSvgIcon name="time" className="h-3 w-3 text-[#718096]" />
-                                      {v.duration_seconds
-                                        ? formatDuration(v.duration_seconds)
-                                        : 'Duration pending'}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Queue Selection Action */}
-                              <div className="ml-auto flex shrink-0 justify-end">
-                                <button
-                                  type="button"
-                                  onClick={() => handleSelectVideo(v.id)}
-                                  disabled={isSelected}
-                                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-[11px] font-bold transition-colors ${
-                                    isSelected
-                                      ? 'cursor-default border border-[#008CFF] bg-[#101827] text-[#00D4FF]'
-                                      : 'bg-[#008CFF] text-[#FFFFFF] hover:bg-[#00B7FF]'
-                                  }`}
-                                >
-                                  {isSelected ? (
-                                    <>
-                                      <AssetSvgIcon name="done" className="h-3.5 w-3.5" />
-                                      <span>{isActivelyPlaying ? 'Playing' : 'Selected'}</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <AssetSvgIcon name="playbold" className="h-3.5 w-3.5 text-[#FFFFFF]" />
-                                      <span>Play</span>
-                                    </>
-                                  )}
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
+                  <div className="space-y-2.5">
+                    {videos.length >= (room?.max_videos_per_group || 5) && (
+                      <div className="rounded-2xl border border-amber-500/45 bg-[#1f1606] px-4 py-3 text-xs text-amber-200">
+                        <strong className="text-white">Upload Limit Reached ({videos.length}/{room?.max_videos_per_group || 5}):</strong>{' '}
+                        This group has reached the maximum of {room?.max_videos_per_group || 5} uploaded videos. Remove a video from the playlist to upload a replacement.
                       </div>
                     )}
+                    <VideoUploadForm
+                      onSubmit={handleUploadVideo}
+                      title={uploadTitle}
+                      onTitleChange={setUploadTitle}
+                      file={uploadFile}
+                      onFileSelect={(selectedFile) => {
+                        setUploadError('');
+                        setUploadSuccess('');
+                        setUploadFile(selectedFile);
+                      }}
+                      uploading={uploading}
+                      uploadProgress={uploadProgress}
+                      error={uploadError}
+                      success={uploadSuccess}
+                      onDismissSuccess={() => setUploadSuccess('')}
+                      heading={`Upload Video to Room (${videos.length}/${room?.max_videos_per_group || 5})`}
+                      className={`rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6 ${videos.length >= (room?.max_videos_per_group || 5) ? 'opacity-65' : ''}`}
+                    />
+                  </div>
+
+                  {/* Room Videos Queue Card (Smart Continuous Playlist, Max 5 Videos) */}
+                  <div className="flex flex-col rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6">
+                    <SharedPlaylistPanel
+                      videos={videos}
+                      maxVideos={room?.max_videos_per_group || 5}
+                      currentVideoId={playbackState?.source_type !== 'external' ? playbackState?.video_id : null}
+                      autoPlayNext={autoPlayNext}
+                      playlistCompleted={playlistCompleted}
+                      canManage={room.visibility !== 'public' || isCreator}
+                      canDeleteVideo={(v) =>
+                        isCreator || Number(v.uploaded_by) === Number(user?.id)
+                      }
+                      onSelectVideo={(vid) => {
+                        setPlaylistCompleted(false);
+                        handleSelectVideo(vid);
+                      }}
+                      onReorder={handleReorderVideos}
+                      onToggleAutoPlay={handleToggleAutoPlayNext}
+                      onDeleteVideo={handleDeleteRoomVideo}
+                    />
                   </div>
                 </div>
               ) : (
@@ -2963,15 +2959,15 @@ export default function RoomPage({ getFallbackBackRoute }) {
                     </div>
                   )}
 
-                {/* Chatboard & Members Tabs */}
-                <div className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-[#263449] bg-[#050B18] p-2">
+                {/* Chatboard, Polls & Members Tabs */}
+                <div className="grid shrink-0 grid-cols-3 gap-1 border-b border-[#263449] bg-[#050B18] p-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       setActiveTab('chat');
                       setUnreadChat(0);
                     }}
-                    className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-colors ${
+                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[11px] font-bold transition-colors ${
                       activeTab === 'chat'
                         ? 'bg-[#008CFF] text-[#FFFFFF]'
                         : 'border border-transparent text-[#A1AAB8] hover:bg-[#131D2D] hover:text-[#FFFFFF]'
@@ -2983,7 +2979,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                         activeTab === 'chat' ? 'text-[#FFFFFF]' : 'text-[#00B7FF]'
                       }`}
                     />
-                    <span>Chatboard</span>
+                    <span>Chat</span>
                     {unreadChat > 0 && (
                       <span className="rounded-full border border-[#00B7FF]/40 bg-[#0B1A33] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FFFFFF]">
                         {unreadChat}
@@ -2993,8 +2989,30 @@ export default function RoomPage({ getFallbackBackRoute }) {
 
                   <button
                     type="button"
+                    onClick={() => setActiveTab('polls')}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[11px] font-bold transition-colors ${
+                      activeTab === 'polls'
+                        ? 'bg-[#008CFF] text-[#FFFFFF]'
+                        : 'border border-transparent text-[#A1AAB8] hover:bg-[#131D2D] hover:text-[#FFFFFF]'
+                    }`}
+                  >
+                    <BarChart3
+                      className={`h-3.5 w-3.5 ${
+                        activeTab === 'polls' ? 'text-[#FFFFFF]' : 'text-[#00B7FF]'
+                      }`}
+                    />
+                    <span>Polls</span>
+                    {polls.filter((p) => p.status === 'active').length > 0 && (
+                      <span className="rounded-full bg-emerald-500 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#050B18]">
+                        {polls.filter((p) => p.status === 'active').length}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setActiveTab('members')}
-                    className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-colors ${
+                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[11px] font-bold transition-colors ${
                       activeTab === 'members'
                         ? 'bg-[#008CFF] text-[#FFFFFF]'
                         : 'border border-transparent text-[#A1AAB8] hover:bg-[#131D2D] hover:text-[#FFFFFF]'
@@ -3006,7 +3024,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                         activeTab === 'members' ? 'text-[#FFFFFF]' : 'text-[#00B7FF]'
                       }`}
                     />
-                    <span>Members</span>
+                    <span>People</span>
                     <span
                       className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                         activeTab === 'members'
@@ -3014,7 +3032,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                           : 'border border-[#263449] bg-[#131D2D] text-[#A1AAB8]'
                       }`}
                     >
-                      {members.length}/{room.max_members}
+                      {members.length}
                     </span>
                     {isCreator && rejoinRequests.length > 0 && (
                       <span className="rounded-full border border-amber-500/45 bg-[#291b06] px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
@@ -3024,7 +3042,20 @@ export default function RoomPage({ getFallbackBackRoute }) {
                   </button>
                 </div>
 
-                {activeTab === 'chat' ? (
+                {activeTab === 'polls' ? (
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#101827] p-4">
+                    <LivePollsPanel
+                      roomId={roomId}
+                      videos={videos}
+                      polls={polls}
+                      onPollsChange={setPolls}
+                      canCreate={room.visibility !== 'public' || isCreator}
+                      isHost={isCreator}
+                      winnerBanner={winnerBanner}
+                      onDismissWinner={() => setWinnerBanner(null)}
+                    />
+                  </div>
+                ) : activeTab === 'chat' ? (
                   <>
                     {/* Chat Messages (independent scrolling — never moves the video player!) */}
                     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#101827]">
@@ -3433,21 +3464,26 @@ export default function RoomPage({ getFallbackBackRoute }) {
                   </>
                 ) : (
                   <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-[#101827] p-4">
-                    {/* Live Presence Summary */}
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#1B263B] bg-[#050B18] px-3.5 py-2 text-[11px]">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#FFFFFF]">
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            socketConnected ? 'bg-emerald-400' : 'bg-amber-400'
-                          }`}
+                    {/* Live Presence Summary + Manual Status Toggle */}
+                    <div className="space-y-2 rounded-xl border border-[#1B263B] bg-[#050B18] p-3 text-[11px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#FFFFFF]">
+                          <PresenceDot status={socketConnected ? 'online' : 'offline'} size="h-2 w-2" />
+                          {socketConnected
+                            ? `${connectedMemberCount} online · ${members.length} total`
+                            : 'Waiting for connection...'}
+                        </span>
+                        <span className="font-mono text-[10px] text-[#00D4FF]">
+                          ∞ Unlimited
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 border-t border-[#1B263B] pt-2">
+                        <span className="text-[10px] font-semibold text-[#8896AB]">My Status:</span>
+                        <PresenceToggleControl
+                          currentStatus={myManualPresence}
+                          onChange={(next) => setMyManualPresence(next)}
                         />
-                        {socketConnected
-                          ? `${connectedMemberCount} online now`
-                          : 'Waiting for connection...'}
-                      </span>
-                      <span className="font-mono text-[#A1AAB8]">
-                        {members.length}/{room.max_members} seats
-                      </span>
+                      </div>
                     </div>
 
                     {/* Active Members */}
@@ -3476,11 +3512,23 @@ export default function RoomPage({ getFallbackBackRoute }) {
                                   getInitials(m.name)
                                 )}
                                 <span
-                                  title={isMemberOnline ? 'Online' : 'Offline'}
-                                  className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-[#050B18] ${
-                                    isMemberOnline ? 'bg-emerald-400' : 'bg-[#718096]'
-                                  }`}
-                                />
+                                  className="absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full bg-[#050B18] p-0.5"
+                                >
+                                  <PresenceDot
+                                    status={
+                                      !isMemberOnline
+                                        ? 'offline'
+                                        : isMe
+                                          ? myManualPresence === 'busy'
+                                            ? 'busy'
+                                            : playbackState?.is_playing
+                                              ? 'watching'
+                                              : 'online'
+                                          : m.presence_status || 'online'
+                                    }
+                                    size="h-2.5 w-2.5"
+                                  />
+                                </span>
                               </div>
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
@@ -3493,6 +3541,30 @@ export default function RoomPage({ getFallbackBackRoute }) {
                                       Host
                                     </span>
                                   )}
+                                  <PresenceStatusPill
+                                    status={
+                                      !isMemberOnline
+                                        ? 'offline'
+                                        : isMe
+                                          ? myManualPresence === 'busy'
+                                            ? 'busy'
+                                            : playbackState?.is_playing
+                                              ? 'watching'
+                                              : 'online'
+                                          : m.presence_status || 'online'
+                                    }
+                                    activity={
+                                      !isMemberOnline
+                                        ? 'Offline'
+                                        : isMe
+                                          ? myManualPresence === 'busy'
+                                            ? 'Busy'
+                                            : playbackState?.is_playing
+                                              ? 'Watching'
+                                              : 'Online'
+                                          : m.activity || ''
+                                    }
+                                  />
                                   {rel?.status === 'accepted' && (
                                     <span
                                       title="Friends"
@@ -3609,7 +3681,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                     <div className="rounded-xl border border-[#263449] bg-[#050B18] p-4 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-bold text-[#FFFFFF]">
-                          Invite Squad (Max {room.max_members})
+                          Invite Squad (Unlimited)
                         </p>
                         <button
                           type="button"

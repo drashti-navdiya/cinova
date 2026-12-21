@@ -418,18 +418,6 @@ export const respondRoomInvite = async (req, res) => {
     let joinedFreshly = false;
 
     if (!existingMember || existingMember.status !== 'active') {
-      const currentCount = await getActiveMemberCount(room.id, conn);
-      const effectiveMax = Math.min(5, Number(room.max_members || 5));
-
-      if (currentCount >= effectiveMax) {
-        await conn.rollback();
-        return res.status(409).json({
-          success: false,
-          code: 'ROOM_FULL',
-          message: `Room is full (maximum ${effectiveMax} members allowed).`,
-        });
-      }
-
       if (!existingMember) {
         const role = Number(room.creator_id) === Number(req.user.id) ? 'host' : 'member';
         await conn.query(

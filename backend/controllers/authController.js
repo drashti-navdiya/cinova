@@ -9,7 +9,7 @@ import {
   signAuthToken,
 } from '../utils/helpers.js';
 import { isSafeAvatarUrl, verifyImageMagicBytes } from '../utils/fileValidation.js';
-import { forceDisconnectUserPresence } from '../services/presenceService.js';
+import { forceDisconnectUserPresence, setUserManualStatus } from '../services/presenceService.js';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,32}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -551,5 +551,31 @@ export const resetPassword = async (req, res) => {
     });
   } finally {
     conn.release();
+  }
+};
+
+export const updatePresenceStatus = async (req, res) => {
+  try {
+    const raw = String(req.body?.status || '').trim().toLowerCase();
+    if (!['online', 'busy'].includes(raw)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Status must be either "online" or "busy".',
+      });
+    }
+    const io = req.app.get('io');
+    const snapshot = await setUserManualStatus(io, req.user.id, raw);
+    return res.json({
+      success: true,
+      presence_status: snapshot.manualStatus,
+      effective_status: snapshot.effectiveStatus,
+      activity: snapshot.activity,
+    });
+  } catch (error) {
+    console.error('[Auth] Update presence error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to update presence status.',
+    });
   }
 };

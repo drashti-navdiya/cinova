@@ -1,11 +1,15 @@
 import express from 'express';
 import {
+  checkGroupVideoLimit,
+  deleteRoomVideo,
   getSignedStreamUrl,
   getVideoDetails,
   listRoomVideos,
+  reorderRoomVideos,
   streamVideo,
   updateVideoDuration,
   uploadRoomVideo,
+  uploadVideoThumbnail,
 } from '../controllers/videoController.js';
 import { protect, protectVideoStream } from '../middleware/authMiddleware.js';
 import { videoUpload } from '../middleware/uploadMiddleware.js';
@@ -31,11 +35,21 @@ const handleVideoMulter = (req, res, next) => {
   });
 };
 
-router.post('/rooms/:roomId/videos', protect, uploadLimiter, handleVideoMulter, uploadRoomVideo);
+router.post(
+  '/rooms/:roomId/videos',
+  protect,
+  uploadLimiter,
+  checkGroupVideoLimit,
+  handleVideoMulter,
+  uploadRoomVideo
+);
 router.get('/rooms/:roomId/videos', protect, listRoomVideos);
+router.put('/rooms/:roomId/videos/reorder', protect, reorderRoomVideos);
+router.delete('/rooms/:roomId/videos/:videoId', protect, deleteRoomVideo);
 router.get('/videos/:videoId', protect, getVideoDetails);
 router.get('/videos/:videoId/stream-url', protect, getSignedStreamUrl);
 router.patch('/videos/:videoId/duration', protect, updateVideoDuration);
+router.post('/videos/:videoId/thumbnail', protect, uploadVideoThumbnail);
 router.get('/videos/:videoId/stream', protectVideoStream, streamVideo);
 
 export default router;

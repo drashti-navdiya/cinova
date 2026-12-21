@@ -10,6 +10,7 @@ import { formatDateTime, formatDuration, getInitials, getRetentionLabel } from '
 import { copyToClipboard } from '../utils/clipboard';
 import StreamingPlatformHub from '../components/StreamingPlatformHub';
 import ShareRoomModal from '../components/ShareRoomModal';
+import ScheduledPartiesPanel from '../components/ScheduledPartiesPanel';
 import LottieAnimation from '../components/LottieAnimation';
 import heroAnimationData from '../assets/bdFDNhKTy2.json';
 
@@ -24,7 +25,7 @@ export default function DashboardPage() {
 
   // Create room form
   const [roomTitle, setRoomTitle] = useState('');
-  const [maxMembers, setMaxMembers] = useState(5);
+  const [maxMembers, setMaxMembers] = useState(null);
   const [visibility, setVisibility] = useState('private');
   const [roomCategory, setRoomCategory] = useState('Movies');
   const [roomDescription, setRoomDescription] = useState('');
@@ -74,7 +75,7 @@ export default function DashboardPage() {
         hubUploadTitle.trim() || `${user?.name || 'Squad'}'s Watch Party`;
       const { data: roomData } = await api.post('/rooms', {
         title: roomName.slice(0, 150),
-        maxMembers: 5,
+        maxMembers: null,
       });
 
       const createdRoomId = roomData.room.id;
@@ -464,7 +465,7 @@ export default function DashboardPage() {
                         </p>
                         <h3 className="truncate text-sm font-bold text-white">{inv.room_title}</h3>
                         <p className="mt-0.5 text-[11px] text-[#A1AAB8]">
-                          {inv.active_member_count}/{inv.max_members} seats
+                          {inv.active_member_count} in room
                         </p>
                       </div>
                     </div>
@@ -549,7 +550,7 @@ export default function DashboardPage() {
                       Create a Watch Room
                     </h2>
                     <p className="text-xs text-[#A1AAB8] sm:text-sm">
-                      Up to 5 seats (including you as host)
+                      Unlimited participants · Up to 5 shared video uploads per group
                     </p>
                   </div>
                 </div>
@@ -654,26 +655,11 @@ export default function DashboardPage() {
 
                   <div>
                     <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]">
-                      Max Seats
+                      Room Capacity
                     </span>
-                    <div className="grid grid-cols-4 gap-2">
-                      {[2, 3, 4, 5].map((n) => {
-                        const selected = maxMembers === n;
-                        return (
-                          <button
-                            key={n}
-                            type="button"
-                            onClick={() => setMaxMembers(n)}
-                            className={`font-display min-h-[44px] rounded-xl border py-2.5 text-xs font-bold tracking-tight transition-colors sm:text-sm ${
-                              selected
-                                ? 'border-[#008CFF] bg-[#008CFF] text-[#FFFFFF]'
-                                : 'border-[#263449] bg-[#050B18] text-[#A1AAB8] hover:border-[#008CFF] hover:text-[#FFFFFF]'
-                            }`}
-                          >
-                            {n}
-                          </button>
-                        );
-                      })}
+                    <div className="flex min-h-[44px] items-center justify-between rounded-xl border border-[#008CFF]/50 bg-[#0B1A33] px-4 py-2.5 text-xs font-bold text-[#00D4FF] sm:text-sm">
+                      <span>∞ Unlimited Participants</span>
+                      <span className="text-[10px] font-normal text-[#B0BAC9]">Max 5 uploads</span>
                     </div>
                   </div>
                 </div>
@@ -828,7 +814,7 @@ export default function DashboardPage() {
                 </div>
 
                 <p className="text-xs text-[#A1AAB8]">
-                  Private rooms strictly allow up to 5 members and block unauthorized entry.
+                  Private rooms support unlimited invited members and block unauthorized entry.
                 </p>
 
                 <button
@@ -1090,7 +1076,7 @@ export default function DashboardPage() {
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <AssetSvgIcon name="twopeople" className="h-3.5 w-3.5 text-[#A1AAB8]" />
-                          {room.active_member_count}/{room.max_members}
+                          {room.active_member_count} joined
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <AssetSvgIcon name="movie" className="h-3.5 w-3.5 text-[#A1AAB8]" />
@@ -1235,6 +1221,11 @@ export default function DashboardPage() {
           )}
         </section>
 
+        {/* Scheduled Watch Parties */}
+        <div className="mt-10">
+          <ScheduledPartiesPanel buddies={buddies} />
+        </div>
+
         {/* Choose How You Want to Watch */}
         <div className="mt-10">
           <StreamingPlatformHub
@@ -1264,7 +1255,7 @@ export default function DashboardPage() {
                   : `${user?.name || 'Squad'}'s ${platform.name} Watch Party`;
                 const { data } = await api.post('/rooms', {
                   title: roomName.slice(0, 150),
-                  maxMembers: 5,
+                  maxMembers: null,
                   platformId,
                   platformUrl: url,
                   platformTitle: title,

@@ -390,6 +390,37 @@ export const saveWatchProgress = async (req, res) => {
         ]
       );
 
+      // Track actual playback seconds inside watch_sessions for analytics dashboard
+      if (delta > 0) {
+        try {
+          const [existingSession] = await db.query(
+            `SELECT id FROM watch_sessions
+             WHERE user_id = ? AND source_type = 'youtube' AND external_video_id = ? AND session_date = CURDATE()
+               AND last_activity_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE)
+             ORDER BY id DESC LIMIT 1`,
+            [req.user.id, cleanYtId]
+          );
+          if (existingSession[0]) {
+            await db.query(
+              `UPDATE watch_sessions
+               SET watched_seconds = watched_seconds + ?, last_activity_at = NOW(), completed = IF(? = TRUE, TRUE, completed)
+               WHERE id = ?`,
+              [delta, completedFlag, existingSession[0].id]
+            );
+          } else {
+            await db.query(
+              `INSERT INTO watch_sessions (
+                 user_id, room_id, video_id, source_type, external_video_id,
+                 video_title_snapshot, room_title_snapshot, watched_seconds, session_date, completed
+               ) VALUES (?, ?, NULL, 'youtube', ?, ?, ?, ?, CURDATE(), ?)`,
+              [req.user.id, effectiveRoomId, cleanYtId, cleanTitle, roomTitleSnapshot, delta, completedFlag]
+            );
+          }
+        } catch {
+          // Non-blocking analytics write
+        }
+      }
+
       return res.json({
         success: true,
         progress: {
@@ -497,6 +528,45 @@ export const saveWatchProgress = async (req, res) => {
           completedFlag,
         ]
       );
+    }
+
+    // Track actual playback seconds inside watch_sessions for analytics dashboard
+    if (delta > 0) {
+      try {
+        const [existingSession] = await db.query(
+          `SELECT id FROM watch_sessions
+           WHERE user_id = ? AND video_id = ? AND session_date = CURDATE()
+             AND last_activity_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE)
+           ORDER BY id DESC LIMIT 1`,
+          [req.user.id, parsedVideoId]
+        );
+        if (existingSession[0]) {
+          await db.query(
+            `UPDATE watch_sessions
+             SET watched_seconds = watched_seconds + ?, last_activity_at = NOW(), completed = IF(? = TRUE, TRUE, completed)
+             WHERE id = ?`,
+            [delta, completedFlag, existingSession[0].id]
+          );
+        } else {
+          await db.query(
+            `INSERT INTO watch_sessions (
+               user_id, room_id, video_id, source_type, external_video_id,
+               video_title_snapshot, room_title_snapshot, watched_seconds, session_date, completed
+             ) VALUES (?, ?, ?, 'uploaded', NULL, ?, ?, ?, CURDATE(), ?)`,
+            [
+              req.user.id,
+              effectiveRoomId,
+              parsedVideoId,
+              String(video.title || '').slice(0, 255) || null,
+              String(video.room_title || '').slice(0, 150) || null,
+              delta,
+              completedFlag,
+            ]
+          );
+        }
+      } catch {
+        // Non-blocking analytics write
+      }
     }
 
     return res.json({
