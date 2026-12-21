@@ -98,7 +98,14 @@ function AppShell() {
         <Suspense fallback={<CinemaLoader label="Loading CINOVA..." />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
-            <Route path="/rooms" element={<PublicRoomsPage />} />
+            <Route
+              path="/rooms"
+              element={
+                <ProtectedRoute>
+                  <PublicRoomsPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />

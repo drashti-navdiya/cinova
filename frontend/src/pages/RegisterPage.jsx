@@ -166,6 +166,13 @@ export default function RegisterPage() {
             </p>
           </div>
 
+          {location.state?.from === '/rooms' && !error && (
+            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#008CFF]/45 bg-[#0B1A33] p-3.5 text-sm text-[#B0BAC9]">
+              <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-[#00D4FF]" />
+              <span>Create a free account to browse and join Public Watch Rooms.</span>
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"

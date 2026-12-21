@@ -143,10 +143,11 @@ export default function LandingPage() {
               )}
 
               <Link
-                to="/rooms"
+                to={user ? '/rooms' : '/login'}
+                state={!user ? { from: '/rooms' } : undefined}
                 className="btn-secondary inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold sm:text-base"
               >
-                Browse Public Rooms
+                {user ? 'Browse Public Rooms' : 'Sign In for Public Rooms'}
               </Link>
             </div>
 

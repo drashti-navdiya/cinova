@@ -201,37 +201,73 @@ export const registerCallSignalingHandlers = (io, socket, user, verifyActiveRoom
         return;
       }
 
-      // Guard against caller already being in another active call
+      // Guard against caller already being in another active call (auto-evict stale/zombie calls)
       const callerBusyCall = findUserActiveCall(user.id);
       if (callerBusyCall) {
-        if (typeof ack === 'function') {
-          ack({
-            success: false,
-            code: 'USER_ALREADY_IN_CALL',
-            message: 'You are already in an active call. End it before starting a new one.',
-          });
+        const existingCaller = callerBusyCall.participants.get(Number(user.id));
+        const liveSockets = await io.in(`user:${Number(user.id)}`).fetchSockets().catch(() => []);
+        const socketStillAlive =
+          existingCaller?.socketId && liveSockets.some((s) => s.id === existingCaller.socketId);
+
+        if (!socketStillAlive && callerBusyCall.participants.size <= 1) {
+          destroyCall(io, callerBusyCall, 'stale_replaced', null);
+        } else {
+          if (typeof ack === 'function') {
+            ack({
+              success: false,
+              code: 'USER_ALREADY_IN_CALL',
+              message: 'You are already in an active call. End it before starting a new one.',
+            });
+          }
+          return;
         }
-        return;
       }
 
       const existingCallId = roomActiveCallId.get(parsedRoomId);
       if (existingCallId && activeCallsById.has(existingCallId)) {
         const existingCall = activeCallsById.get(existingCallId);
-        if (typeof ack === 'function') {
-          ack({
-            success: false,
-            code: 'CALL_ALREADY_ACTIVE',
-            activeCall: serializeCallSummary(existingCall),
-            message: 'A call is already active in this room. Join the active call instead.',
-          });
+        // Auto-evict dead calls where zero participants have a live socket
+        let anyAlive = false;
+        for (const p of existingCall.participants.values()) {
+          const pSockets = await io.in(`user:${Number(p.id)}`).fetchSockets().catch(() => []);
+          if (pSockets.length > 0) {
+            anyAlive = true;
+            break;
+          }
         }
-        return;
+        if (!anyAlive) {
+          destroyCall(io, existingCall, 'stale_replaced', null);
+        } else {
+          if (typeof ack === 'function') {
+            ack({
+              success: false,
+              code: 'CALL_ALREADY_ACTIVE',
+              activeCall: serializeCallSummary(existingCall),
+              message: 'A call is already active in this room. Join the active call instead.',
+            });
+          }
+          return;
+        }
       }
 
+      // Cross-check BOTH DB connection flags AND live Socket.IO rooms so calls never falsely report "no one online"
       const members = await getRoomMembersWithStatus(parsedRoomId);
-      const connectedPeers = members.filter(
-        (m) => Number(m.user_id) !== Number(user.id) && m.is_connected
-      );
+      const roomLiveSockets = await io.in(`room:${parsedRoomId}`).fetchSockets().catch(() => []);
+      const liveRoomUserIds = new Set(roomLiveSockets.map((s) => Number(s.user?.id)).filter(Boolean));
+
+      const connectedPeers = [];
+      for (const m of members) {
+        const peerUid = Number(m.user_id);
+        if (peerUid === Number(user.id)) continue;
+        let isLive = Boolean(m.is_connected) || liveRoomUserIds.has(peerUid);
+        if (!isLive) {
+          const userSockets = await io.in(`user:${peerUid}`).fetchSockets().catch(() => []);
+          isLive = userSockets.length > 0;
+        }
+        if (isLive) {
+          connectedPeers.push(m);
+        }
+      }
 
       let targets = connectedPeers;
       if (targetUserId !== null && targetUserId !== undefined) {
@@ -538,6 +574,10 @@ export const registerCallSignalingHandlers = (io, socket, user, verifyActiveRoom
 
     const uid = Number(user.id);
     const wasParticipant = call.participants.has(uid);
+    const unansweredTargets =
+      !call.hasConnected && Number(call.caller.id) === uid
+        ? Array.from(call.ringingUserIds)
+        : [];
     call.participants.delete(uid);
     call.ringingUserIds.delete(uid);
 
@@ -548,6 +588,21 @@ export const registerCallSignalingHandlers = (io, socket, user, verifyActiveRoom
 
     if (shouldEndAll) {
       destroyCall(io, call, 'ended', { id: uid, name: user.name });
+      // Send missed call notifications if caller cancelled before anyone answered
+      for (const mid of unansweredTargets) {
+        createNotification(
+          {
+            userId: mid,
+            type: call.callType === 'video' ? 'missed_video_call' : 'missed_voice_call',
+            title: `Missed ${call.callType === 'video' ? 'Video' : 'Voice'} Call`,
+            message: `You missed a ${call.callType} call from ${call.caller.name} in "${call.roomTitle}".`,
+            link: `/room/${call.roomId}`,
+            roomId: call.roomId,
+            actorId: call.caller.id,
+          },
+          { io }
+        ).catch(() => {});
+      }
     } else if (wasParticipant) {
       const remaining = Array.from(call.participants.values()).map(serializeParticipant);
       for (const peerId of call.participants.keys()) {

@@ -129,11 +129,19 @@ export function NotificationProvider({ children }) {
   }, [user, logout, refreshNotifications, showLiveAlert]);
 
   const markAsRead = useCallback(async (notificationId) => {
+    let wasUnread = false;
     setNotifications((prev) =>
-      prev.map((n) =>
-        Number(n.id) === Number(notificationId) ? { ...n, is_read: true } : n
-      )
+      prev.map((n) => {
+        if (Number(n.id) === Number(notificationId)) {
+          if (!n.is_read) wasUnread = true;
+          return { ...n, is_read: true };
+        }
+        return n;
+      })
     );
+    if (wasUnread) {
+      setUnreadCount((c) => Math.max(0, c - 1));
+    }
     try {
       const { data } = await api.patch(`/notifications/${notificationId}/read`);
       if (typeof data.unreadCount === 'number') {

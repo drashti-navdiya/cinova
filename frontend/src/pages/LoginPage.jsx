@@ -83,6 +83,13 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {location.state?.from === '/rooms' && !error && (
+            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#008CFF]/45 bg-[#0B1A33] p-3.5 text-sm text-[#B0BAC9]">
+              <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-[#00D4FF]" />
+              <span>Sign in or create an account to view and join Public Watch Rooms.</span>
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"

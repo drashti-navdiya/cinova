@@ -3,7 +3,9 @@ import {
   addSystemMessage,
   getPlaybackReadiness,
   getPlaybackState,
+  getRoomMembersWithStatus,
 } from './roomService.js';
+import { createNotificationsForUsers } from './notificationService.js';
 
 const pollTimers = new Map(); // pollId -> Timeout
 let sweepInterval = null;
@@ -233,6 +235,30 @@ export const createRoomPoll = async (
   if (io) {
     io.to(`room:${parsedRoomId}`).emit('poll:created', { roomId: parsedRoomId, poll });
     io.to(`room:${parsedRoomId}`).emit('chat:message', systemMsg);
+
+    // Notify room members (capped for huge rooms) about the new live poll
+    getRoomMembersWithStatus(parsedRoomId)
+      .then((members) => {
+        if (members.length > 50) return;
+        const recipients = members
+          .map((m) => Number(m.user_id))
+          .filter((uid) => uid !== Number(userId));
+        if (recipients.length === 0) return;
+        createNotificationsForUsers(
+          recipients,
+          {
+            type: 'poll_created',
+            title: resolvedType === 'tiebreaker' ? 'Tie-Breaker Poll Live!' : 'New Live Poll',
+            message: `${userName || 'Host'} asked: "${cleanQuestion}"`,
+            link: `/room/${parsedRoomId}?tab=polls`,
+            roomId: parsedRoomId,
+            actorId: Number(userId),
+            entityId: pollId,
+          },
+          { io }
+        ).catch(() => {});
+      })
+      .catch(() => {});
   }
 
   return poll;

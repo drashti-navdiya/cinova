@@ -44,13 +44,13 @@ export default function Footer() {
                     Home
                   </Link>
                 </li>
-                <li>
-                  <Link to="/rooms" className={linkClass}>
-                    Public Rooms
-                  </Link>
-                </li>
                 {user ? (
                   <>
+                    <li>
+                      <Link to="/rooms" className={linkClass}>
+                        Public Rooms
+                      </Link>
+                    </li>
                     <li>
                       <Link to="/dashboard" className={linkClass}>
                         Dashboard

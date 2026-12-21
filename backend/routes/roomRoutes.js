@@ -21,13 +21,13 @@ import { roomJoinLimiter } from '../middleware/rateLimiters.js';
 
 const router = express.Router();
 
-// Public discovery listing (safe public room metadata only, optionalAuth enriches membership state)
-router.get('/public', optionalAuth, listPublicRooms);
-
 // Invitation preview (long invite tokens work publicly; short room codes require auth; never returns invite_token)
 router.get('/invite/:inviteToken', roomJoinLimiter, optionalAuth, getRoomByInvite);
 
 router.use(protect);
+
+// Public rooms listing strictly requires authentication
+router.get('/public', listPublicRooms);
 
 router.post('/', createRoom);
 router.get('/', listMyRooms);

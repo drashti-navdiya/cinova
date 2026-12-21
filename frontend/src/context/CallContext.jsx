@@ -171,10 +171,12 @@ export function CallProvider({ children }) {
   const iceServersRef = useRef(getInitialIceServers());
   const peersRef = useRef(new Map());
   const pendingIceRef = useRef(new Map());
+  const pendingSignalsRef = useRef([]); // Buffers early offers/answers/ICE before callId ack finishes
   const iceRestartTimersRef = useRef(new Map());
   const connectedAtRef = useRef(null);
   const disconnectResetTimerRef = useRef(null);
   const startingCallLockRef = useRef(false);
+  const lastCallRequestRef = useRef(null);
 
   useEffect(() => { activeCallIdRef.current = activeCallId; }, [activeCallId]);
   useEffect(() => { activeCallRoomIdRef.current = activeCallRoomId; }, [activeCallRoomId]);
@@ -306,6 +308,7 @@ export function CallProvider({ children }) {
     }
     peersRef.current.clear();
     pendingIceRef.current.clear();
+    pendingSignalsRef.current = [];
 
     destroyFilterProcessor();
 
@@ -526,8 +529,14 @@ export function CallProvider({ children }) {
       };
 
       const handleConnState = () => {
-        const st = pc.connectionState || pc.iceConnectionState;
-        if (st === 'connected' || st === 'completed') {
+        const pcState = pc.connectionState;
+        const iceState = pc.iceConnectionState;
+        const isConnected =
+          pcState === 'connected' || iceState === 'connected' || iceState === 'completed';
+        const isFailed = pcState === 'failed' || iceState === 'failed';
+        const isDisconnected = pcState === 'disconnected' || iceState === 'disconnected';
+
+        if (isConnected) {
           clearRestartTimer();
           const sock = getSocket();
           if (sock && !sock.connected) {
@@ -537,24 +546,30 @@ export function CallProvider({ children }) {
             setCallState('connected');
             setStatusNote('');
             setCallError((prev) =>
-              prev?.includes('Connection lost') ? '' : prev
+              prev?.includes('Connection lost') || prev?.includes('Network interruption') ? '' : prev
             );
           }
-        } else if (st === 'disconnected') {
+        } else if (isDisconnected) {
           // Grace period: brief network jitter often self-recovers without needing ICE restart
           if (!iceRestartTimersRef.current.has(uid)) {
             const t = setTimeout(() => {
               iceRestartTimersRef.current.delete(uid);
-              const currentState = pc.connectionState || pc.iceConnectionState;
-              if (currentState === 'disconnected' || currentState === 'failed') {
+              const curPc = pc.connectionState;
+              const curIce = pc.iceConnectionState;
+              if (
+                curPc === 'disconnected' ||
+                curPc === 'failed' ||
+                curIce === 'disconnected' ||
+                curIce === 'failed'
+              ) {
                 setCallState('reconnecting');
                 setStatusNote('Network unstable — reconnecting call...');
                 triggerIceRestart(uid, pc, callIdForPc);
               }
-            }, 2500);
+            }, 2200);
             iceRestartTimersRef.current.set(uid, t);
           }
-        } else if (st === 'failed') {
+        } else if (isFailed) {
           clearRestartTimer();
           setCallState('reconnecting');
           setStatusNote('Connection interrupted — attempting ICE restart...');
@@ -640,10 +655,32 @@ export function CallProvider({ children }) {
       setStatusNote(`Connecting with ${payload.participant?.name || 'participant'}...`);
     };
 
+    const ensureLocalTracksAttached = (pc) => {
+      if (!localStreamRef.current) return;
+      const existingSenders = pc.getSenders();
+      for (const track of localStreamRef.current.getTracks()) {
+        if (!existingSenders.some((s) => s.track && s.track.id === track.id)) {
+          const sameKindSender = existingSenders.find((s) => s.track && s.track.kind === track.kind);
+          if (!sameKindSender) {
+            try {
+              pc.addTrack(track, localStreamRef.current);
+            } catch {
+              // ignore duplicate track error
+            }
+          }
+        }
+      }
+    };
+
     const handleOffer = async ({ callId, fromUserId, sdp }) => {
+      if (!activeCallIdRef.current && startingCallLockRef.current) {
+        pendingSignalsRef.current.push({ kind: 'offer', callId, fromUserId, sdp });
+        return;
+      }
       if (callId !== activeCallIdRef.current) return;
       try {
         const pc = createPeerConnection(fromUserId, callId);
+        ensureLocalTracksAttached(pc);
         // Handle glare safely (rollback if we also sent an offer simultaneously)
         if (pc.signalingState === 'have-local-offer') {
           try {
@@ -668,6 +705,10 @@ export function CallProvider({ children }) {
     };
 
     const handleAnswer = async ({ callId, fromUserId, sdp }) => {
+      if (!activeCallIdRef.current && startingCallLockRef.current) {
+        pendingSignalsRef.current.push({ kind: 'answer', callId, fromUserId, sdp });
+        return;
+      }
       if (callId !== activeCallIdRef.current) return;
       const pc = peersRef.current.get(Number(fromUserId));
       if (!pc || pc.signalingState === 'stable') return;
@@ -680,7 +721,12 @@ export function CallProvider({ children }) {
     };
 
     const handleIceCandidate = async ({ callId, fromUserId, candidate }) => {
-      if (callId !== activeCallIdRef.current || !candidate) return;
+      if (!candidate) return;
+      if (!activeCallIdRef.current && startingCallLockRef.current) {
+        pendingSignalsRef.current.push({ kind: 'ice', callId, fromUserId, candidate });
+        return;
+      }
+      if (callId !== activeCallIdRef.current) return;
       const uid = Number(fromUserId);
       const pc = peersRef.current.get(uid);
       if (!pc || !pc.remoteDescription) {
@@ -848,6 +894,7 @@ export function CallProvider({ children }) {
         return;
       }
 
+      lastCallRequestRef.current = { roomId, roomTitle, type, targetUserId };
       startingCallLockRef.current = true;
       if (disconnectResetTimerRef.current) clearTimeout(disconnectResetTimerRef.current);
       setCallError('');
@@ -865,20 +912,34 @@ export function CallProvider({ children }) {
         startingCallLockRef.current = false;
         setCallError(getMediaErrorMessage(err, type));
         setCallState('error');
-        scheduleIdleReset(6000);
+        scheduleIdleReset(8000);
         return;
       }
+
+      let ackHandled = false;
+      const ackTimeout = setTimeout(() => {
+        if (ackHandled) return;
+        ackHandled = true;
+        startingCallLockRef.current = false;
+        cleanupMediaAndPeers();
+        setCallError('Call request timed out. Please check your connection and try again.');
+        setCallState('error');
+        scheduleIdleReset(6000);
+      }, 10000);
 
       socket.emit(
         'call:start',
         { roomId: Number(roomId), callType: type, targetUserId },
         (ack) => {
+          if (ackHandled) return;
+          ackHandled = true;
+          clearTimeout(ackTimeout);
           startingCallLockRef.current = false;
           if (!ack?.success) {
             cleanupMediaAndPeers();
             setCallError(ack?.message || 'Unable to start call.');
             setCallState('error');
-            scheduleIdleReset(4500);
+            scheduleIdleReset(6500);
             return;
           }
           setActiveCallId(ack.call.callId);
@@ -888,17 +949,48 @@ export function CallProvider({ children }) {
           setParticipants(ack.call.participants || []);
           setCallState('calling');
           setStatusNote('Calling room participants...');
+
+          // Replay any WebRTC signals that arrived before call:start ack returned
+          const queued = pendingSignalsRef.current.filter((s) => s.callId === ack.call.callId);
+          pendingSignalsRef.current = [];
+          for (const sig of queued) {
+            if (sig.kind === 'offer') {
+              const pc = createPeerConnection(sig.fromUserId, sig.callId);
+              pc.setRemoteDescription(new RTCSessionDescription(sig.sdp))
+                .then(() => flushPendingIceCandidates(Number(sig.fromUserId), pc))
+                .then(() => pc.createAnswer())
+                .then((ans) =>
+                  pc.setLocalDescription(ans).then(() => {
+                    socket.emit('call:answer', {
+                      callId: sig.callId,
+                      targetUserId: Number(sig.fromUserId),
+                      sdp: ans,
+                    });
+                  })
+                )
+                .catch(() => {});
+            } else if (sig.kind === 'ice') {
+              const list = pendingIceRef.current.get(Number(sig.fromUserId)) || [];
+              list.push(sig.candidate);
+              pendingIceRef.current.set(Number(sig.fromUserId), list);
+            }
+          }
         }
       );
     },
-    [acquireLocalMedia, cleanupMediaAndPeers, scheduleIdleReset]
+    [acquireLocalMedia, cleanupMediaAndPeers, createPeerConnection, flushPendingIceCandidates, scheduleIdleReset]
   );
 
   const acceptCallById = useCallback(
     async (callPayload) => {
       if (!callPayload?.callId || startingCallLockRef.current) return;
       const socket = getSocket();
-      if (!socket) return;
+      if (!socket || !socket.connected) {
+        setCallError('Real-time connection is offline. Please wait to reconnect before answering.');
+        setCallState('error');
+        scheduleIdleReset(5000);
+        return;
+      }
 
       startingCallLockRef.current = true;
       const targetRoomId = Number(callPayload.roomId);
@@ -921,20 +1013,34 @@ export function CallProvider({ children }) {
         socket.emit('call:reject', { callId: callPayload.callId, reason: 'permission_denied' });
         setCallError(getMediaErrorMessage(err, type));
         setCallState('error');
-        scheduleIdleReset(6000);
+        scheduleIdleReset(8000);
         return;
       }
+
+      let ackHandled = false;
+      const ackTimeout = setTimeout(() => {
+        if (ackHandled) return;
+        ackHandled = true;
+        startingCallLockRef.current = false;
+        cleanupMediaAndPeers();
+        setCallError('Joining the call timed out. Please try again.');
+        setCallState('error');
+        scheduleIdleReset(5500);
+      }, 10000);
 
       socket.emit(
         'call:accept',
         { callId: callPayload.callId, roomId: targetRoomId },
         async (ack) => {
+          if (ackHandled) return;
+          ackHandled = true;
+          clearTimeout(ackTimeout);
           startingCallLockRef.current = false;
           if (!ack?.success) {
             cleanupMediaAndPeers();
             setCallError(ack?.message || 'Call could not be joined.');
             setCallState('error');
-            scheduleIdleReset(4000);
+            scheduleIdleReset(5500);
             return;
           }
 
@@ -1319,6 +1425,11 @@ export function CallProvider({ children }) {
         toggleScreenShare,
         switchCamera,
         dismissCallBanner,
+        retryLastCall: () => {
+          if (lastCallRequestRef.current) {
+            startCall(lastCallRequestRef.current);
+          }
+        },
       }}
     >
       {children}

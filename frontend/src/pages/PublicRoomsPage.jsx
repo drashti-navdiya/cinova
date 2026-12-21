@@ -52,14 +52,18 @@ export default function PublicRoomsPage() {
         if (selectedCategory !== 'All') params.category = selectedCategory;
         const { data } = await api.get('/rooms/public', { params });
         setRooms(Array.isArray(data?.rooms) ? data.rooms : []);
-      } catch {
+      } catch (err) {
+        if (err.response?.status === 401) {
+          navigate('/login', { state: { from: '/rooms' }, replace: true });
+          return;
+        }
         setError('Unable to load public rooms right now. Please try again.');
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [searchQuery, selectedCategory]
+    [searchQuery, selectedCategory, navigate]
   );
 
   useEffect(() => {

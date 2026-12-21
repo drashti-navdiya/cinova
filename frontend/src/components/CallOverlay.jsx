@@ -241,6 +241,27 @@ function FilterPickerPanel({
         </div>
 
         <div className="flex items-center gap-2">
+          {(activeFilter !== 'none' ||
+            (filterAdjustments?.brightness ?? 100) !== 100 ||
+            (filterAdjustments?.contrast ?? 100) !== 100 ||
+            (filterAdjustments?.saturation ?? 100) !== 100) && (
+            <button
+              type="button"
+              onClick={() => {
+                onSelectFilter('none');
+                onUpdateAdjustments?.({
+                  brightness: 100,
+                  contrast: 100,
+                  saturation: 100,
+                  intensity: 0.8,
+                  enabled: true,
+                });
+              }}
+              className="rounded-lg border border-[#263449] bg-[#131D2D] px-2 py-1 text-[10px] font-semibold text-[#B0BAC9] hover:border-[#008CFF] hover:text-white"
+            >
+              Reset
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowSliders((p) => !p)}
@@ -479,6 +500,7 @@ export default function CallOverlay() {
     toggleScreenShare: onToggleScreenShare,
     switchCamera: onSwitchCamera,
     dismissCallBanner: onDismissBanner,
+    retryLastCall,
   } = useCall();
 
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -1011,6 +1033,57 @@ export default function CallOverlay() {
                 <span>End</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Call Error / Ended Status Banner (always visible for BOTH voice & video!) */}
+      {(callState === 'error' || callState === 'disconnected') && (callError || statusNote) && (
+        <div className="fixed bottom-4 right-4 z-[75] w-[calc(100vw-2rem)] max-w-sm animate-scale-pop">
+          <div
+            role="alert"
+            className={`flex items-start justify-between gap-3 rounded-2xl border p-4 shadow-2xl ${
+              callState === 'error'
+                ? 'border-red-500/55 bg-[#1c090c] text-red-100'
+                : 'border-[#263449] bg-[#101827] text-white'
+            }`}
+          >
+            <div className="flex min-w-0 items-start gap-2.5">
+              {callState === 'error' ? (
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-400" />
+              ) : (
+                <PhoneOff className="mt-0.5 h-4 w-4 shrink-0 text-[#00D4FF]" />
+              )}
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-white">
+                  {callState === 'error' ? 'Call Could Not Connect' : 'Call Ended'}
+                </p>
+                <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
+                  {callError || statusNote}
+                </p>
+                {callState === 'error' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDismissBanner();
+                      retryLastCall?.();
+                    }}
+                    className="mt-2 inline-flex items-center gap-1 rounded-lg border border-red-400/50 bg-red-900/40 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-red-800/60"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Try Again
+                  </button>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onDismissBanner}
+              aria-label="Dismiss call notice"
+              className="rounded-lg p-1 text-white/70 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
       )}

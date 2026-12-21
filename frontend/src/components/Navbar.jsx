@@ -126,17 +126,6 @@ export default function Navbar() {
             </div>
           ) : (
             <div className="flex items-center gap-1">
-              <Link
-                to="/rooms"
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive('/rooms')
-                    ? 'border-[#008CFF] bg-[#0B1A33] text-white'
-                    : 'border-transparent text-[#B0BAC9] hover:bg-[#131D2D] hover:text-white'
-                }`}
-              >
-                <Globe className="h-4 w-4 text-[#00B7FF]" />
-                <span>Public Rooms</span>
-              </Link>
               {publicAnchors.map(({ href, label }) => (
                 <a
                   key={href}
@@ -242,18 +231,6 @@ export default function Navbar() {
             </div>
           ) : (
             <div className="flex flex-col gap-2">
-              <Link
-                to="/rooms"
-                onClick={() => setMobileOpen(false)}
-                className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                  isActive('/rooms')
-                    ? 'border-[#008CFF] bg-[#0B1A33] text-white'
-                    : 'border-transparent text-[#B0BAC9] hover:bg-[#131D2D] hover:text-white'
-                }`}
-              >
-                <Globe className="h-4 w-4 text-[#00B7FF]" />
-                Public Rooms
-              </Link>
               {publicAnchors.map(({ href, label }) => (
                 <a
                   key={href}

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  BarChart3,
   Bell,
+  Calendar,
   Check,
   CheckCheck,
   DoorClosed,
@@ -44,6 +46,11 @@ const getNotificationMeta = (type) => {
       return { Icon: DoorClosed, color: 'text-red-300 bg-[#1c090c] border-red-500/40' };
     case 'chat_message':
       return { Icon: MessageSquare, color: 'text-[#00B7FF] bg-[#0B1A33] border-[#263449]' };
+    case 'poll_created':
+      return { Icon: BarChart3, color: 'text-purple-300 bg-[#1a0b2e] border-purple-500/45' };
+    case 'scheduled_party_invite':
+    case 'scheduled_party_reminder':
+      return { Icon: Calendar, color: 'text-[#00D4FF] bg-[#0B1A33] border-[#008CFF]' };
     default:
       return { Icon: Bell, color: 'text-[#00B7FF] bg-[#131D2D] border-[#263449]' };
   }
@@ -68,6 +75,51 @@ export default function NotificationBell() {
   const [busyId, setBusyId] = useState(null);
   const [actionMsg, setActionMsg] = useState('');
   const wrapperRef = useRef(null);
+  const listContainerRef = useRef(null);
+  const seenTimersRef = useRef(new Map());
+
+  // WhatsApp-style auto-read: mark actually visible unread notifications as READ after 600ms
+  useEffect(() => {
+    if (!open || !listContainerRef.current) return undefined;
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+
+    const container = listContainerRef.current;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = entry.target.getAttribute('data-notif-id');
+          if (!id) continue;
+          const isUnread = entry.target.getAttribute('data-notif-unread') === 'true';
+          if (entry.isIntersecting && isUnread) {
+            if (!seenTimersRef.current.has(id)) {
+              const t = setTimeout(() => {
+                seenTimersRef.current.delete(id);
+                markAsRead(Number(id));
+              }, 600);
+              seenTimersRef.current.set(id, t);
+            }
+          } else {
+            const existing = seenTimersRef.current.get(id);
+            if (existing) {
+              clearTimeout(existing);
+              seenTimersRef.current.delete(id);
+            }
+          }
+        }
+      },
+      { root: container, threshold: 0.55 }
+    );
+
+    container.querySelectorAll('[data-notif-id][data-notif-unread="true"]').forEach((el) => {
+      observer.observe(el);
+    });
+
+    return () => {
+      observer.disconnect();
+      for (const t of seenTimersRef.current.values()) clearTimeout(t);
+      seenTimersRef.current.clear();
+    };
+  }, [open, notifications, filter, markAsRead]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -211,7 +263,7 @@ export default function NotificationBell() {
           )}
 
           {/* List */}
-          <div className="flex-1 divide-y divide-[#1B263B] overflow-y-auto">
+          <div ref={listContainerRef} className="flex-1 divide-y divide-[#1B263B] overflow-y-auto">
             {loading && notifications.length === 0 ? (
               <div className="space-y-2 p-4">
                 {[1, 2, 3].map((i) => (
@@ -243,6 +295,8 @@ export default function NotificationBell() {
                 return (
                   <div
                     key={n.id}
+                    data-notif-id={n.id}
+                    data-notif-unread={!n.is_read ? 'true' : 'false'}
                     onClick={() => {
                       openNotification(n);
                       setOpen(false);
