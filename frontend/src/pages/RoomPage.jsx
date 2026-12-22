@@ -2816,9 +2816,9 @@ export default function RoomPage({ getFallbackBackRoute }) {
               </div>
 
               {activeMediaTab === 'queue' && room.visibility !== 'public' ? (
-                <div className="grid gap-5 md:grid-cols-2">
+                <div className="grid min-w-0 gap-5 xl:grid-cols-2">
                   {/* Upload Video Card */}
-                  <div className="space-y-2.5">
+                  <div className="min-w-0 space-y-2.5">
                     {videos.length >= (room?.max_videos_per_group || 5) && (
                       <div className="rounded-2xl border border-amber-500/45 bg-[#1f1606] px-4 py-3 text-xs text-amber-200">
                         <strong className="text-white">Upload Limit Reached ({videos.length}/{room?.max_videos_per_group || 5}):</strong>{' '}
@@ -2841,12 +2841,12 @@ export default function RoomPage({ getFallbackBackRoute }) {
                       success={uploadSuccess}
                       onDismissSuccess={() => setUploadSuccess('')}
                       heading={`Upload Video to Room (${videos.length}/${room?.max_videos_per_group || 5})`}
-                      className={`rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6 ${videos.length >= (room?.max_videos_per_group || 5) ? 'opacity-65' : ''}`}
+                      className={`min-w-0 rounded-2xl border border-[#263449] bg-[#101827] p-4 sm:p-5 lg:p-6 ${videos.length >= (room?.max_videos_per_group || 5) ? 'opacity-65' : ''}`}
                     />
                   </div>
 
                   {/* Room Videos Queue Card (Smart Continuous Playlist, Max 5 Videos) */}
-                  <div className="flex flex-col rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6">
+                  <div className="flex min-w-0 flex-col rounded-2xl border border-[#263449] bg-[#101827] p-4 sm:p-5 lg:p-6">
                     <SharedPlaylistPanel
                       videos={videos}
                       maxVideos={room?.max_videos_per_group || 5}

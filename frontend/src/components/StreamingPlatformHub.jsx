@@ -367,7 +367,7 @@ export default function StreamingPlatformHub({
             )}
           </>
         ) : (
-          <div>
+          <div className="min-w-0 max-w-full overflow-hidden">
             {mode === 'showcase' ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>

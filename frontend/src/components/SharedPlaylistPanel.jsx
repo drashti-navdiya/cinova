@@ -54,16 +54,16 @@ export default function SharedPlaylistPanel({
   };
 
   return (
-    <div className="space-y-3">
-      {/* Header & 5-Video Capacity Bar */}
-      <div className="rounded-2xl border border-[#263449] bg-[#050B18] p-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ListVideo className="h-4 w-4 text-[#00D4FF]" />
+    <div className="min-w-0 w-full space-y-3">
+      {/* Header & Capacity Bar */}
+      <div className="min-w-0 rounded-2xl border border-[#263449] bg-[#050B18] p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <ListVideo className="h-4 w-4 shrink-0 text-[#00D4FF]" />
             <span className="text-xs font-bold text-white">Group Playlist</span>
           </div>
           <span
-            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
+            className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold ${
               limitReached
                 ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
                 : 'border-[#263449] bg-[#131D2D] text-[#00D4FF]'
@@ -73,7 +73,7 @@ export default function SharedPlaylistPanel({
           </span>
         </div>
 
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#131D2D]">
+        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[#131D2D]">
           <div
             className={`h-full rounded-full transition-all duration-300 ${
               limitReached
@@ -84,18 +84,18 @@ export default function SharedPlaylistPanel({
           />
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-[#B0BAC9]">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <label className="inline-flex min-h-[32px] cursor-pointer items-center gap-2 text-[11px] font-semibold text-[#B0BAC9]">
             <input
               type="checkbox"
               checked={autoPlayNext}
               onChange={(e) => onToggleAutoPlay?.(e.target.checked)}
-              className="accent-[#008CFF]"
+              className="h-4 w-4 shrink-0 accent-[#008CFF]"
             />
-            Auto-play next video in order
+            <span>Auto-play next video in order</span>
           </label>
           {upNextVideo && !playlistCompleted && (
-            <span className="truncate text-[10px] text-[#00D4FF]">
+            <span className="shrink-0 font-mono text-[10px] font-semibold text-[#00D4FF]">
               Up next: #{upNextVideo.playlist_order}
             </span>
           )}
@@ -106,7 +106,7 @@ export default function SharedPlaylistPanel({
       {playlistCompleted && count > 0 && (
         <div className="animate-scale-pop flex items-start gap-2.5 rounded-2xl border border-emerald-500/45 bg-[#071f17] p-3 text-xs text-emerald-200">
           <PartyPopper className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-          <div>
+          <div className="min-w-0">
             <p className="font-bold text-white">Playlist Completed!</p>
             <p className="mt-0.5 text-[11px] text-emerald-200/90">
               All {count} videos have finished playing. Select any video below to watch again or upload a new one.
@@ -115,14 +115,14 @@ export default function SharedPlaylistPanel({
         </div>
       )}
 
-      {/* Limit Reached Friendly Message */}
+      {/* Limit Reached Message */}
       {limitReached && (
-        <div className="rounded-xl border border-amber-500/40 bg-[#1f1606] px-3 py-2 text-[11px] text-amber-200">
+        <div className="rounded-xl border border-amber-500/40 bg-[#1f1606] px-3 py-2.5 text-[11px] text-amber-200">
           Maximum group limit of <strong>{maxVideos} videos</strong> reached. Remove an existing video to upload a replacement.
         </div>
       )}
 
-      {/* Video Cards */}
+      {/* Video Cards — Vertical stack on mobile, balanced row on tablet/desktop */}
       {count === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#263449] bg-[#050B18] p-5 text-center">
           <Film className="mx-auto h-6 w-6 text-[#8896AB]" />
@@ -132,7 +132,7 @@ export default function SharedPlaylistPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {videos.map((v, idx) => {
             const isPlayingThis = Number(currentVideoId) === Number(v.id);
             const isUpNext = upNextVideo && Number(upNextVideo.id) === Number(v.id);
@@ -142,119 +142,144 @@ export default function SharedPlaylistPanel({
             return (
               <div
                 key={v.id}
-                className={`group flex gap-2.5 rounded-2xl border p-2.5 transition-all ${
+                className={`group flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border p-3 transition-all ${
                   isPlayingThis
                     ? 'border-[#00D4FF] bg-[#0B1A33]'
                     : 'border-[#263449] bg-[#101827] hover:border-[#008CFF]'
                 }`}
               >
-                {/* Sequence badge + Thumbnail */}
-                <button
-                  type="button"
-                  onClick={() => onSelectVideo?.(v.id)}
-                  className="relative h-14 w-24 shrink-0 overflow-hidden rounded-xl border border-[#263449] bg-[#050B18]"
-                  title="Play this video for everyone"
-                >
-                  {thumb ? (
-                    <img src={thumb} alt={v.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0B1A33] to-[#131D2D] text-[#00B7FF]">
-                      <Film className="h-5 w-5" />
-                    </div>
-                  )}
-                  <span className="absolute left-1 top-1 rounded-md bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#00D4FF]">
-                    #{idx + 1}
-                  </span>
-                  {v.duration_seconds ? (
-                    <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 font-mono text-[9px] font-semibold text-white">
-                      {formatDuration(v.duration_seconds)}
-                    </span>
-                  ) : null}
-                  {isPlayingThis && (
-                    <span className="absolute inset-0 flex items-center justify-center bg-black/35">
-                      <Play className="h-4 w-4 fill-white text-white" />
-                    </span>
-                  )}
-                </button>
-
-                {/* Metadata + Actions */}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onSelectVideo?.(v.id)}
-                      className="min-w-0 text-left"
-                    >
-                      <p className="truncate text-xs font-bold text-white group-hover:text-[#00D4FF]">
-                        {v.title}
-                      </p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[#8896AB]">
-                        <span>by {v.uploader_name}</span>
-                        <span>·</span>
-                        <span>{formatFileSize(v.file_size)}</span>
+                {/* Top Content: Vertical on mobile (<sm), Side-by-side on sm+ */}
+                <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
+                  {/* Thumbnail with order badge & duration */}
+                  <button
+                    type="button"
+                    onClick={() => onSelectVideo?.(v.id)}
+                    className="relative aspect-video max-h-40 w-full shrink-0 overflow-hidden rounded-xl border border-[#263449] bg-[#050B18] sm:h-[68px] sm:w-[116px] sm:max-h-none"
+                    title={`Play "${v.title}" for everyone`}
+                  >
+                    {thumb ? (
+                      <img
+                        src={thumb}
+                        alt={v.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0B1A33] to-[#131D2D] text-[#00B7FF]">
+                        <Film className="h-5 w-5" />
                       </div>
-                    </button>
+                    )}
+                    <span className="absolute left-1.5 top-1.5 rounded-md bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#00D4FF]">
+                      #{idx + 1}
+                    </span>
+                    {v.duration_seconds ? (
+                      <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                        {formatDuration(v.duration_seconds)}
+                      </span>
+                    ) : null}
+                    {isPlayingThis && (
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/40">
+                        <Play className="h-5 w-5 fill-white text-white" />
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Title & Upload Info */}
+                  <button
+                    type="button"
+                    onClick={() => onSelectVideo?.(v.id)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p
+                      title={v.title}
+                      className="line-clamp-2 break-words text-sm font-bold leading-snug text-white [overflow-wrap:anywhere] group-hover:text-[#00D4FF] sm:text-xs"
+                    >
+                      {v.title}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#8896AB]">
+                      <span className="max-w-full break-words [overflow-wrap:anywhere]">
+                        by {v.uploader_name}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="shrink-0">{formatFileSize(v.file_size)}</span>
+                    </div>
+                  </button>
+                </div>
+
+                {/* Dedicated Responsive Action Bar (never squeezes titles or overflows) */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1B263B] pt-2.5">
+                  <div className="flex items-center gap-1.5">
+                    {isPlayingThis ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#00D4FF]/50 bg-[#008CFF]/20 px-2.5 py-1 text-[10px] font-bold text-[#00D4FF]">
+                        <CheckCircle2 className="h-3 w-3 shrink-0" />
+                        Playing
+                      </span>
+                    ) : isUpNext ? (
+                      <span className="rounded-full border border-purple-500/40 bg-purple-500/15 px-2.5 py-1 text-[10px] font-bold text-purple-200">
+                        Up Next
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onSelectVideo?.(v.id)}
+                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#263449] bg-[#050B18] px-2.5 py-1 text-[11px] font-semibold text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:text-white"
+                      >
+                        <Play className="h-3 w-3 shrink-0" />
+                        Play
+                      </button>
+                    )}
                   </div>
 
-                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-1">
-                      {isPlayingThis ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#00D4FF]/50 bg-[#008CFF]/20 px-2 py-0.5 text-[9px] font-bold text-[#00D4FF]">
-                          <CheckCircle2 className="h-2.5 w-2.5" /> Playing
-                        </span>
-                      ) : isUpNext ? (
-                        <span className="rounded-full border border-purple-500/40 bg-purple-500/15 px-2 py-0.5 text-[9px] font-bold text-purple-200">
-                          Up Next
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      {canManage && videos.length > 1 && (
-                        <>
-                          <select
-                            value={idx + 1}
-                            onChange={(e) => assignPosition(idx, Number(e.target.value))}
-                            title="Assign playlist number"
-                            className="rounded-md border border-[#263449] bg-[#050B18] px-1 py-0.5 font-mono text-[10px] font-bold text-[#00D4FF]"
-                          >
-                            {videos.map((_, n) => (
-                              <option key={n + 1} value={n + 1}>
-                                #{n + 1}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => moveVideo(idx, -1)}
-                            title="Move up"
-                            className="rounded-md border border-[#263449] bg-[#050B18] p-1 text-[#B0BAC9] hover:border-[#008CFF] hover:text-white disabled:opacity-30"
-                          >
-                            <ArrowUp className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === videos.length - 1}
-                            onClick={() => moveVideo(idx, 1)}
-                            title="Move down"
-                            className="rounded-md border border-[#263449] bg-[#050B18] p-1 text-[#B0BAC9] hover:border-[#008CFF] hover:text-white disabled:opacity-30"
-                          >
-                            <ArrowDown className="h-3 w-3" />
-                          </button>
-                        </>
-                      )}
-                      {allowDelete && (
+                  <div className="flex items-center gap-1.5">
+                    {canManage && videos.length > 1 && (
+                      <>
+                        <select
+                          aria-label={`Playlist position for ${v.title}`}
+                          value={idx + 1}
+                          onChange={(e) => assignPosition(idx, Number(e.target.value))}
+                          title="Assign playlist number"
+                          className="min-h-[36px] rounded-lg border border-[#263449] bg-[#050B18] px-2 py-1 font-mono text-xs font-bold text-[#00D4FF] sm:min-h-[32px] sm:text-[11px]"
+                        >
+                          {videos.map((_, n) => (
+                            <option key={n + 1} value={n + 1}>
+                              #{n + 1}
+                            </option>
+                          ))}
+                        </select>
                         <button
                           type="button"
-                          onClick={() => onDeleteVideo?.(v)}
-                          title="Remove video to free slot"
-                          className="rounded-md border border-[#263449] bg-[#050B18] p-1 text-[#8896AB] hover:border-red-500/50 hover:bg-[#1f0a0c] hover:text-red-300"
+                          disabled={idx === 0}
+                          onClick={() => moveVideo(idx, -1)}
+                          title="Move up"
+                          aria-label={`Move ${v.title} up`}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#263449] bg-[#050B18] text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:text-white disabled:opacity-30 sm:h-8 sm:w-8"
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <ArrowUp className="h-3.5 w-3.5" />
                         </button>
-                      )}
-                    </div>
+                        <button
+                          type="button"
+                          disabled={idx === videos.length - 1}
+                          onClick={() => moveVideo(idx, 1)}
+                          title="Move down"
+                          aria-label={`Move ${v.title} down`}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#263449] bg-[#050B18] text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:text-white disabled:opacity-30 sm:h-8 sm:w-8"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
+                    {allowDelete && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteVideo?.(v)}
+                        title="Remove video to free slot"
+                        aria-label={`Remove ${v.title}`}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#263449] bg-[#050B18] text-[#8896AB] transition-colors hover:border-red-500/50 hover:bg-[#1f0a0c] hover:text-red-300 sm:h-8 sm:w-8"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

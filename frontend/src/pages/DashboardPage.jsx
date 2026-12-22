@@ -496,7 +496,7 @@ export default function DashboardPage() {
 
         {/* Create & Join Room Compact Triggers & Dropdowns */}
         <section className="mb-10">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
               type="button"
               aria-expanded={activeDropdown === 'create'}
@@ -541,7 +541,7 @@ export default function DashboardPage() {
           </div>
 
           {activeDropdown === 'create' && (
-            <div className="mt-3 w-full rounded-2xl border border-[#263449] bg-[#101827] p-5 text-[#FFFFFF] sm:p-6">
+            <div className="mt-3 w-full min-w-0 overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] p-4 text-[#FFFFFF] sm:p-6">
               <div className="mb-5 flex items-center justify-between gap-3 border-b border-[#263449] pb-3.5">
                 <div className="flex items-center gap-3">
                   <AssetSvgIcon name="add" className="h-5 w-5 text-[#00B7FF]" />
@@ -725,7 +725,7 @@ export default function DashboardPage() {
           )}
 
           {activeDropdown === 'join' && (
-            <div className="mt-3 w-full rounded-2xl border border-[#263449] bg-[#101827] p-5 text-[#FFFFFF] sm:p-6">
+            <div className="mt-3 w-full min-w-0 overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] p-4 text-[#FFFFFF] sm:p-6">
               <div className="mb-5 flex items-center justify-between gap-3 border-b border-[#263449] pb-3.5">
                 <div className="flex items-center gap-3">
                   <AssetSvgIcon name="joinroom" className="h-5 w-5 text-[#00B7FF]" />

@@ -2,13 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  CornerUpRight,
   GripHorizontal,
   Headphones,
-  Maximize,
   Maximize2,
   Mic,
   MicOff,
-  Minimize,
   Minimize2,
   MonitorOff,
   MonitorUp,
@@ -29,6 +28,76 @@ import { useAuth } from '../context/AuthContext';
 import { ACTIVE_CALL_STATES, useCall } from '../context/CallContext';
 import { formatDuration, getInitials } from '../utils/format';
 import { BACKGROUND_PRESETS, FILTER_CATEGORIES, VIDEO_FILTERS } from '../utils/videoFilters';
+
+const FLOATING_POS_STORAGE_KEY = 'cinova_call_floating_pos';
+const CORNER_ORDER = ['bottom-right', 'bottom-left', 'top-right', 'top-left'];
+
+const CORNER_LABELS = {
+  'bottom-right': 'Bottom right',
+  'bottom-left': 'Bottom left',
+  'top-right': 'Top right',
+  'top-left': 'Top left',
+};
+
+const loadSavedFloatingState = () => {
+  try {
+    const raw = sessionStorage.getItem(FLOATING_POS_STORAGE_KEY);
+    if (!raw) return { corner: 'bottom-right', customPos: null };
+    const parsed = JSON.parse(raw);
+    const corner = CORNER_ORDER.includes(parsed?.corner) ? parsed.corner : 'bottom-right';
+    const customPos =
+      parsed?.customPos &&
+      Number.isFinite(Number(parsed.customPos.left)) &&
+      Number.isFinite(Number(parsed.customPos.top))
+        ? { left: Number(parsed.customPos.left), top: Number(parsed.customPos.top) }
+        : null;
+    return { corner, customPos };
+  } catch {
+    return { corner: 'bottom-right', customPos: null };
+  }
+};
+
+const saveFloatingState = (corner, customPos) => {
+  try {
+    sessionStorage.setItem(FLOATING_POS_STORAGE_KEY, JSON.stringify({ corner, customPos }));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const getViewportMetrics = () => {
+  const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+  const width = vv ? vv.width : typeof window !== 'undefined' ? window.innerWidth : 1024;
+  const height = vv ? vv.height : typeof window !== 'undefined' ? window.innerHeight : 768;
+  return { width, height };
+};
+
+const clampFloatingPos = (pos, elWidth, elHeight) => {
+  const { width, height } = getViewportMetrics();
+  const marginX = 8;
+  const topSafe = Math.min(72, Math.max(8, height * 0.08)); // keep clear of top navbar in portrait
+  const bottomSafe = 12;
+  const maxLeft = Math.max(marginX, width - elWidth - marginX);
+  const maxTop = Math.max(topSafe, height - elHeight - bottomSafe);
+  return {
+    left: Math.round(Math.min(Math.max(marginX, pos.left), maxLeft)),
+    top: Math.round(Math.min(Math.max(topSafe, pos.top), maxTop)),
+  };
+};
+
+const getCornerPositionClass = (corner) => {
+  switch (corner) {
+    case 'bottom-left':
+      return 'bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))]';
+    case 'top-right':
+      return 'top-[calc(4.5rem+env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))]';
+    case 'top-left':
+      return 'top-[calc(4.5rem+env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))]';
+    case 'bottom-right':
+    default:
+      return 'bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))]';
+  }
+};
 
 function StreamVideo({ stream, muted = false, mirrored = false, className = '' }) {
   const ref = useRef(null);
@@ -81,7 +150,7 @@ function RemoteAudioPlayer({
     };
 
     // Only swap srcObject when the actual audio track changes so UI transitions
-    // (minimize/maximize/navigation) and renegotiations never interrupt audio sync.
+    // (minimize/maximize/reposition/navigation) never interrupt audio sync.
     if (nextTrackId !== boundTrackIdRef.current) {
       boundTrackIdRef.current = nextTrackId;
       el.srcObject = audioTrack ? new MediaStream([audioTrack]) : null;
@@ -115,7 +184,6 @@ function RemoteAudioPlayer({
     el.setSinkId(outputDeviceId).catch(() => {});
   }, [outputDeviceId]);
 
-  // Guaranteed unmount cleanup so remote audio never continues after leaving a call
   useEffect(() => {
     const el = ref.current;
     return () => {
@@ -163,11 +231,6 @@ function AvatarBadge({ src, name, sizeClass = 'h-16 w-16 text-lg' }) {
   );
 }
 
-/**
- * Clean, minimal audio settings popover.
- * Only exposes essential device selection and call volume without duplicate
- * speaker toggles or technical DSP debug badges.
- */
 function AudioSettingsPopover({
   isSpeakerOff,
   onToggleSpeaker,
@@ -192,8 +255,8 @@ function AudioSettingsPopover({
       onClick={(e) => e.stopPropagation()}
       className={`animate-scale-pop z-40 rounded-2xl border border-[#263449] bg-[#101827] p-3.5 shadow-2xl ${
         compact
-          ? 'mb-2 w-full'
-          : 'absolute bottom-20 left-1/2 w-[calc(100%-1.5rem)] max-w-[280px] -translate-x-1/2'
+          ? 'w-full'
+          : 'absolute bottom-3 left-1/2 w-[calc(100%-1.5rem)] max-w-[290px] -translate-x-1/2'
       }`}
     >
       <div className="mb-3 flex items-center justify-between border-b border-[#1B263B] pb-2">
@@ -308,8 +371,8 @@ function FilterPickerPanel({
   const enabled = filterAdjustments?.enabled !== false;
 
   return (
-    <div className="animate-scale-pop border-t border-[#263449] bg-[#050B18]/98 px-3 py-3 sm:px-5">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div className="animate-scale-pop max-h-[38dvh] shrink-0 overflow-y-auto border-t border-[#263449] bg-[#050B18]/98 px-3 py-2.5 sm:px-5 sm:py-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Sparkles className="h-3.5 w-3.5 text-[#00D4FF]" />
           <span className="text-xs font-bold text-white">Filters &amp; Effects</span>
@@ -371,7 +434,7 @@ function FilterPickerPanel({
         </div>
       </div>
 
-      <div className="mb-2.5 flex gap-1.5 overflow-x-auto pb-0.5">
+      <div className="mb-2 flex gap-1.5 overflow-x-auto pb-0.5">
         {FILTER_CATEGORIES.map((cat) => (
           <button
             key={cat.id}
@@ -388,7 +451,7 @@ function FilterPickerPanel({
         ))}
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1.5">
+      <div className="flex gap-2 overflow-x-auto pb-1">
         {filtered.map((f) => {
           const selected = activeFilter === f.id && enabled;
           return (
@@ -400,14 +463,14 @@ function FilterPickerPanel({
                 onSelectFilter(f.id);
               }}
               title={f.description}
-              className={`group relative flex w-[74px] shrink-0 flex-col items-center overflow-hidden rounded-xl border p-1.5 text-center transition-all ${
+              className={`group relative flex w-[72px] shrink-0 flex-col items-center overflow-hidden rounded-xl border p-1.5 text-center transition-all ${
                 selected
                   ? 'border-[#00D4FF] bg-[#0B1A33]'
                   : 'border-[#263449] bg-[#101827] hover:border-[#008CFF]'
               }`}
             >
               <div
-                className="relative flex h-11 w-full items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-[#0B1A33] via-[#131D2D] to-[#1e293b]"
+                className="relative flex h-10 w-full items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-[#0B1A33] via-[#131D2D] to-[#1e293b]"
                 style={{ filter: f.cssPreview || 'none' }}
               >
                 {localStream && f.category !== 'ar' && f.id !== 'bg_replace' ? (
@@ -418,7 +481,7 @@ function FilterPickerPanel({
                     className="h-full w-full object-cover opacity-90"
                   />
                 ) : (
-                  <span className="text-xl leading-none">{f.emoji}</span>
+                  <span className="text-lg leading-none">{f.emoji}</span>
                 )}
                 {selected && (
                   <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#00D4FF] shadow" />
@@ -460,7 +523,7 @@ function FilterPickerPanel({
       )}
 
       {showSliders && (
-        <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[#1B263B] pt-2.5 sm:grid-cols-4">
+        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[#1B263B] pt-2 sm:grid-cols-4">
           {[
             { label: 'Intensity', min: 0.15, max: 1, step: 0.05, val: filterIntensity ?? 0.8, fmt: (v) => `${Math.round(v * 100)}%`, onChange: (v) => onIntensityChange(v) },
             { label: 'Brightness', min: 60, max: 145, step: 1, val: filterAdjustments?.brightness ?? 100, fmt: (v) => `${v}%`, onChange: (v) => onUpdateAdjustments?.({ brightness: v }) },
@@ -551,18 +614,42 @@ export default function CallOverlay() {
     retryLastCall,
   } = useCall();
 
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [isViewportMaximized, setIsViewportMaximized] = useState(false);
   const [audioSettingsOpen, setAudioSettingsOpen] = useState(false);
-  const [floatingPos, setFloatingPos] = useState(null); // { left, top } once dragged; null = default bottom-right
+  const [floatingCorner, setFloatingCorner] = useState(() => loadSavedFloatingState().corner);
+  const [floatingPos, setFloatingPos] = useState(() => loadSavedFloatingState().customPos);
+  const [isDraggingFloating, setIsDraggingFloating] = useState(false);
+
   const videoModalRef = useRef(null);
   const floatingRef = useRef(null);
   const dragStateRef = useRef(null);
+  const dragMovedRef = useRef(false);
+  const savedWindowSnapshotRef = useRef(null); // preserves floating corner/pos across maximize
 
+  const isCallActive = ACTIVE_CALL_STATES.includes(callState);
+  const isOnCallRoom =
+    Boolean(activeCallRoomId) && location.pathname === `/room/${activeCallRoomId}`;
+
+  const showTheaterModal =
+    isCallActive &&
+    callType === 'video' &&
+    isOnCallRoom &&
+    !theaterMinimized &&
+    !isRoomFullscreen;
+
+  const showFloatingWidget =
+    isCallActive && !showTheaterModal && !(isOnCallRoom && isRoomFullscreen);
+
+  const isFullEdgeMode = isNativeFullscreen || isViewportMaximized;
+
+  // Reset modal fullscreen state when call returns to idle
   useEffect(() => {
     if (callState === 'idle') {
-      setIsFullscreen(false);
+      setIsNativeFullscreen(false);
+      setIsViewportMaximized(false);
       setAudioSettingsOpen(false);
-      setFloatingPos(null);
+      savedWindowSnapshotRef.current = null;
     }
   }, [callState]);
 
@@ -570,39 +657,73 @@ export default function CallOverlay() {
     setAudioSettingsOpen(false);
   }, [theaterMinimized, widgetCollapsed]);
 
+  // Prevent background page scrolling while maximized video call modal is open
+  useEffect(() => {
+    if (!showTheaterModal) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [showTheaterModal]);
+
+  // Keep native fullscreen state synced with browser API
   useEffect(() => {
     const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const fsActive = Boolean(document.fullscreenElement);
+      setIsNativeFullscreen(fsActive);
+      if (!fsActive && !isViewportMaximized) {
+        // user exited via Escape key
+      }
     };
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
+  }, [isViewportMaximized]);
 
-  // Clamp dragged floating window back into viewport on window resize
+  // Persist floating window corner & custom position cleanly across pages
   useEffect(() => {
-    const handleResize = () => {
+    saveFloatingState(floatingCorner, floatingPos);
+  }, [floatingCorner, floatingPos]);
+
+  // Re-clamp dragged floating window on viewport resize, mobile keyboard, or orientation change
+  useEffect(() => {
+    const reclamp = () => {
       setFloatingPos((prev) => {
         if (!prev || !floatingRef.current) return prev;
         const rect = floatingRef.current.getBoundingClientRect();
-        const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
-        const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
-        return {
-          left: Math.min(Math.max(8, prev.left), maxLeft),
-          top: Math.min(Math.max(8, prev.top), maxTop),
-        };
+        return clampFloatingPos(prev, rect.width || 300, rect.height || 180);
       });
     };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    window.addEventListener('resize', reclamp);
+    window.addEventListener('orientationchange', reclamp);
+    window.visualViewport?.addEventListener?.('resize', reclamp);
+    return () => {
+      window.removeEventListener('resize', reclamp);
+      window.removeEventListener('orientationchange', reclamp);
+      window.visualViewport?.removeEventListener?.('resize', reclamp);
+    };
   }, []);
 
+  // Re-clamp whenever floating widget toggles between expanded & mini bar or route changes
+  useEffect(() => {
+    if (!showFloatingWidget || !floatingPos) return;
+    const id = requestAnimationFrame(() => {
+      if (!floatingRef.current) return;
+      const rect = floatingRef.current.getBoundingClientRect();
+      setFloatingPos((prev) => (prev ? clampFloatingPos(prev, rect.width, rect.height) : prev));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [showFloatingWidget, widgetCollapsed, location.pathname]);
+
+  // Pointer drag handlers supporting both Desktop mouse AND Mobile touch cleanly
   const handleDragPointerDown = useCallback((e) => {
-    // Ignore drags starting on interactive buttons/controls
     if (e.target.closest('button, select, input, a')) return;
     const node = floatingRef.current;
     if (!node) return;
     const rect = node.getBoundingClientRect();
+    dragMovedRef.current = false;
     dragStateRef.current = {
+      pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
       originLeft: rect.left,
@@ -610,26 +731,65 @@ export default function CallOverlay() {
       width: rect.width,
       height: rect.height,
     };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setIsDraggingFloating(true);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // ignore if capture unsupported
+    }
   }, []);
 
   const handleDragPointerMove = useCallback((e) => {
     const drag = dragStateRef.current;
-    if (!drag) return;
-    const nextLeft = drag.originLeft + (e.clientX - drag.startX);
-    const nextTop = drag.originTop + (e.clientY - drag.startY);
-    const maxLeft = Math.max(8, window.innerWidth - drag.width - 8);
-    const maxTop = Math.max(8, window.innerHeight - drag.height - 8);
-    setFloatingPos({
-      left: Math.min(Math.max(8, nextLeft), maxLeft),
-      top: Math.min(Math.max(8, nextTop), maxTop),
-    });
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!dragMovedRef.current && Math.hypot(dx, dy) < 6) return;
+    dragMovedRef.current = true;
+    const clamped = clampFloatingPos(
+      { left: drag.originLeft + dx, top: drag.originTop + dy },
+      drag.width,
+      drag.height
+    );
+    setFloatingPos(clamped);
   }, []);
 
   const handleDragPointerUp = useCallback((e) => {
-    if (!dragStateRef.current) return;
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
     dragStateRef.current = null;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    setIsDraggingFloating(false);
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      // ignore
+    }
+
+    // Snap corner label to nearest screen quadrant if user dragged significantly
+    if (dragMovedRef.current && floatingRef.current) {
+      const rect = floatingRef.current.getBoundingClientRect();
+      const { width, height } = getViewportMetrics();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const horiz = cx < width / 2 ? 'left' : 'right';
+      const vert = cy < height / 2 ? 'top' : 'bottom';
+      setFloatingCorner(`${vert}-${horiz}`);
+      // Clear accidental click lock shortly after pointer release
+      setTimeout(() => {
+        dragMovedRef.current = false;
+      }, 60);
+    } else {
+      dragMovedRef.current = false;
+    }
+  }, []);
+
+  const handleCycleCorner = useCallback((e) => {
+    e?.stopPropagation?.();
+    setFloatingPos(null); // snap cleanly using responsive safe-area corner classes
+    setFloatingCorner((prev) => {
+      const idx = CORNER_ORDER.indexOf(prev);
+      return CORNER_ORDER[(idx + 1) % CORNER_ORDER.length];
+    });
   }, []);
 
   if (!user) return null;
@@ -646,39 +806,75 @@ export default function CallOverlay() {
 
   const handleMinimizeToFloating = async () => {
     await exitBrowserFullscreenIfNeeded();
-    setIsFullscreen(false);
+    setIsNativeFullscreen(false);
+    setIsViewportMaximized(false);
     setFilterPanelOpen(false);
     setAudioSettingsOpen(false);
-    setWidgetCollapsed(false);
+
+    // Restore the user's previous floating window position & corner if saved
+    if (savedWindowSnapshotRef.current) {
+      setFloatingCorner(savedWindowSnapshotRef.current.corner);
+      setFloatingPos(savedWindowSnapshotRef.current.customPos);
+      setWidgetCollapsed(savedWindowSnapshotRef.current.collapsed);
+    } else {
+      setWidgetCollapsed(false);
+    }
     setTheaterMinimized(true);
   };
 
   const handleMaximizeToTheater = () => {
+    if (dragMovedRef.current) return;
+    // Save current floating position so minimizing restores it accurately
+    savedWindowSnapshotRef.current = {
+      corner: floatingCorner,
+      customPos: floatingPos,
+      collapsed: widgetCollapsed,
+    };
     setAudioSettingsOpen(false);
     setWidgetCollapsed(false);
     setTheaterMinimized(false);
+    setIsViewportMaximized(true); // expand cleanly across entire available screen (desktop + mobile)
     if (activeCallRoomId && location.pathname !== `/room/${activeCallRoomId}`) {
       navigate(`/room/${activeCallRoomId}`);
     }
   };
 
-  const toggleBrowserFullscreen = async () => {
+  const handleToggleFullScreen = async () => {
     const el = videoModalRef.current;
-    if (!el) return;
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-      } else if (el.requestFullscreen) {
-        await el.requestFullscreen();
-      }
-    } catch {
-      setIsFullscreen((prev) => !prev);
+    // On desktop browsers supporting Fullscreen API, toggle true full-screen.
+    // On mobile browsers where Fullscreen API is blocked/unsupported, toggle edge-to-edge viewport mode cleanly.
+    if (document.fullscreenElement) {
+      await exitBrowserFullscreenIfNeeded();
+      setIsNativeFullscreen(false);
+      setIsViewportMaximized(false);
+      return;
     }
-  };
 
-  const isCallActive = ACTIVE_CALL_STATES.includes(callState);
-  const isOnCallRoom =
-    Boolean(activeCallRoomId) && location.pathname === `/room/${activeCallRoomId}`;
+    if (isViewportMaximized && !el?.requestFullscreen) {
+      setIsViewportMaximized(false);
+      return;
+    }
+
+    if (isViewportMaximized && isNativeFullscreen) {
+      setIsViewportMaximized(false);
+      return;
+    }
+
+    if (el?.requestFullscreen) {
+      try {
+        setIsViewportMaximized(true);
+        await el.requestFullscreen();
+        setIsNativeFullscreen(true);
+        return;
+      } catch {
+        // Fallback to CSS full-screen viewport mode (e.g. iOS Safari)
+        setIsViewportMaximized((prev) => !prev);
+        return;
+      }
+    }
+
+    setIsViewportMaximized((prev) => !prev);
+  };
 
   const remoteParticipants = participants.filter((p) => Number(p.id) !== Number(user?.id));
   const remoteEntries = Object.entries(remoteStreams);
@@ -713,25 +909,16 @@ export default function CallOverlay() {
     primaryRemoteStream.getVideoTracks().some((t) => t.readyState === 'live') &&
     (!primaryRemotePeer?.videoOff || Boolean(primaryRemotePeer?.screenSharing));
 
-  const showTheaterModal =
-    isCallActive &&
-    callType === 'video' &&
-    isOnCallRoom &&
-    !theaterMinimized &&
-    !isRoomFullscreen;
-
-  const showFloatingWidget =
-    isCallActive && !showTheaterModal && !(isOnCallRoom && isRoomFullscreen);
-
   const floatingStyle = floatingPos
     ? { left: `${floatingPos.left}px`, top: `${floatingPos.top}px`, right: 'auto', bottom: 'auto' }
     : undefined;
 
+  const cornerClass = floatingPos ? '' : getCornerPositionClass(floatingCorner);
   const participantCount = Math.max(1, participants.length || 1);
 
   return (
     <>
-      {/* Persistent root remote audio elements — never unmounted during minimize/maximize/navigation */}
+      {/* Persistent root remote audio elements — never unmounted during UI changes */}
       {remoteEntries.map(([uid, stream]) => (
         <RemoteAudioPlayer
           key={`audio-${uid}`}
@@ -746,7 +933,7 @@ export default function CallOverlay() {
       {/* Incoming Call Modal */}
       {incomingCall && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
-          <div className="animate-scale-pop relative w-full max-w-sm overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] p-7 text-center shadow-2xl">
+          <div className="animate-scale-pop relative w-full max-w-sm overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] p-6 text-center shadow-2xl sm:p-7">
             <div className="mx-auto mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#263449] bg-[#131D2D] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
               {incomingCall.callType === 'video' ? (
                 <Video className="h-3.5 w-3.5 text-[#00B7FF]" />
@@ -772,11 +959,11 @@ export default function CallOverlay() {
               In <span className="font-medium text-white">{incomingCall.roomTitle || 'Watch Room'}</span>
             </p>
 
-            <div className="mt-7 flex items-center justify-center gap-3">
+            <div className="mt-6 flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={onRejectIncoming}
-                className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl border border-red-500/50 bg-[#1c090c] px-4 py-3 text-xs font-bold text-red-200 transition-colors hover:bg-[#2a0d12]"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-red-500/50 bg-[#1c090c] px-4 py-3 text-xs font-bold text-red-200 transition-colors hover:bg-[#2a0d12]"
               >
                 <PhoneOff className="h-4 w-4" />
                 Decline
@@ -787,7 +974,7 @@ export default function CallOverlay() {
                   unlockAudio();
                   onAcceptIncoming();
                 }}
-                className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-600 px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-emerald-500"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-600 px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-emerald-500"
               >
                 {incomingCall.callType === 'video' ? (
                   <Video className="h-4 w-4" />
@@ -801,30 +988,38 @@ export default function CallOverlay() {
         </div>
       )}
 
-      {/* Full Video Call Layout (positioned cleanly above navbar & room UI) */}
+      {/* Maximized / Full-Screen Video Call Layout (uses 100dvh to fit desktop, mobile portrait & landscape cleanly) */}
       {showTheaterModal && (
         <div
           ref={videoModalRef}
-          className={`fixed inset-0 z-[65] flex flex-col bg-[#050911]/95 backdrop-blur-sm ${
-            isFullscreen ? 'p-0' : 'p-2.5 sm:p-5'
+          className={`fixed inset-0 z-[65] flex h-[100dvh] max-h-[100dvh] w-screen flex-col overflow-hidden bg-[#050911] ${
+            isFullEdgeMode
+              ? 'p-0'
+              : 'bg-[#050911]/95 p-2 backdrop-blur-sm sm:p-4 md:p-6'
           }`}
         >
           <div
-            className={`relative flex flex-1 flex-col overflow-hidden border border-[#263449] bg-[#0B1220] shadow-2xl ${
-              isFullscreen ? 'rounded-none border-0' : 'mx-auto w-full max-w-6xl rounded-2xl'
+            className={`relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#0B1220] shadow-2xl ${
+              isFullEdgeMode
+                ? 'h-full w-full rounded-none border-0'
+                : 'mx-auto w-full max-w-6xl rounded-2xl border border-[#263449]'
             }`}
           >
-            {/* Clean Header Bar */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#1B263B] bg-[#070B14] px-4 py-3 sm:px-5">
-              <div className="flex min-w-0 items-center gap-3">
+            {/* Header Bar */}
+            <div
+              className={`flex shrink-0 items-center justify-between gap-2 border-b border-[#1B263B] bg-[#070B14] px-3 py-2.5 sm:px-5 sm:py-3 ${
+                isFullEdgeMode ? 'pt-[max(0.625rem,env(safe-area-inset-top))]' : ''
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#263449] bg-[#101827] text-[#00D4FF]">
                   <Video className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="font-display truncate text-sm font-bold text-white">
+                  <p className="font-display truncate text-xs font-bold text-white sm:text-sm">
                     {activeCallRoomTitle || 'Video Call'}
                   </p>
-                  <p className="flex items-center gap-2 text-[11px] text-[#8896AB]">
+                  <p className="flex items-center gap-1.5 truncate text-[11px] text-[#8896AB]">
                     <span
                       className={`inline-block h-2 w-2 shrink-0 rounded-full ${
                         effectiveStatus === 'connected'
@@ -835,10 +1030,10 @@ export default function CallOverlay() {
                       }`}
                     />
                     <span className="font-mono text-[#B0BAC9]">{statusLabel}</span>
-                    <span>· {participantCount} in call</span>
+                    <span className="hidden sm:inline">· {participantCount} in call</span>
                     {isScreenSharing && (
-                      <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                        Sharing Screen
+                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        Sharing
                       </span>
                     )}
                   </p>
@@ -849,21 +1044,25 @@ export default function CallOverlay() {
                 <button
                   type="button"
                   onClick={handleMinimizeToFloating}
-                  title="Minimize to floating window"
+                  title="Minimize video call"
                   aria-label="Minimize video call"
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#263449] bg-[#101827] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-[#008CFF] hover:bg-[#131D2D]"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#263449] bg-[#101827] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:border-[#008CFF] hover:bg-[#131D2D] sm:px-3"
                 >
-                  <Minimize2 className="h-3.5 w-3.5 text-[#00D4FF]" />
+                  <Minimize2 className="h-4 w-4 text-[#00D4FF]" />
                   <span className="hidden sm:inline">Minimize</span>
                 </button>
                 <button
                   type="button"
-                  onClick={toggleBrowserFullscreen}
-                  title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                  aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                  className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-[#263449] bg-[#101827] p-2 text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white"
+                  onClick={handleToggleFullScreen}
+                  title={isFullEdgeMode ? 'Exit full screen' : 'Maximize video call'}
+                  aria-label={isFullEdgeMode ? 'Exit full screen' : 'Maximize video call'}
+                  className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-[#263449] bg-[#101827] p-2 text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white"
                 >
-                  {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+                  {isFullEdgeMode ? (
+                    <Minimize2 className="h-4 w-4 text-[#00D4FF]" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4 text-[#00D4FF]" />
+                  )}
                 </button>
               </div>
             </div>
@@ -882,36 +1081,34 @@ export default function CallOverlay() {
             {callError && (
               <div className="flex shrink-0 items-center gap-2 border-b border-red-500/35 bg-[#1c090c] px-4 py-2 text-xs text-red-200">
                 <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
-                <span>{callError}</span>
+                <span className="min-w-0 break-words">{callError}</span>
               </div>
             )}
 
-            {/* Video Stage */}
-            <div className="relative flex-1 overflow-hidden p-3 sm:p-4">
+            {/* Video Stage — min-h-0 guarantees bottom controls stay visible on short mobile landscape screens */}
+            <div className="relative min-h-0 flex-1 overflow-hidden p-2 sm:p-3.5">
               {remoteParticipants.length === 0 ? (
-                <div className="flex h-full flex-col items-center justify-center text-center">
-                  <div className="relative flex h-24 w-24 items-center justify-center">
+                <div className="flex h-full flex-col items-center justify-center px-4 text-center">
+                  <div className="relative flex h-20 w-20 items-center justify-center sm:h-24 sm:w-24">
                     <span className="absolute inset-0 animate-ping rounded-full bg-[#008CFF]/25" />
                     <AvatarBadge
                       src={user?.avatar}
                       name={user?.name}
-                      sizeClass="relative h-20 w-20 text-xl"
+                      sizeClass="relative h-16 w-16 text-lg sm:h-20 sm:w-20 sm:text-xl"
                     />
                   </div>
-                  <p className="font-display mt-4 text-base font-bold text-white">
+                  <p className="font-display mt-3 text-sm font-bold text-white sm:text-base">
                     {statusNote || 'Waiting for participants to join...'}
                   </p>
-                  <p className="mt-1 text-xs text-[#8896AB]">
+                  <p className="mt-1 max-w-xs text-xs text-[#8896AB]">
                     Minimize anytime to keep browsing CINOVA while waiting.
                   </p>
                 </div>
               ) : (
                 <div
-                  className={`grid h-full gap-3 ${
+                  className={`grid h-full min-h-0 gap-2 sm:gap-3 ${
                     remoteParticipants.length === 1
                       ? 'grid-cols-1'
-                      : remoteParticipants.length === 2
-                      ? 'grid-cols-1 md:grid-cols-2'
                       : 'grid-cols-1 sm:grid-cols-2'
                   }`}
                 >
@@ -925,38 +1122,36 @@ export default function CallOverlay() {
                     return (
                       <div
                         key={peer.id}
-                        className="relative flex h-full min-h-[200px] items-center justify-center overflow-hidden rounded-2xl border border-[#1B263B] bg-[#050B18]"
+                        className="relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden rounded-xl border border-[#1B263B] bg-[#050B18] sm:rounded-2xl"
                       >
                         {hasLiveVideo ? (
                           <StreamVideo
                             stream={peerStream}
                             muted
-                            className={`h-full w-full ${
-                              peer.screenSharing ? 'bg-black object-contain' : 'object-cover'
-                            }`}
+                            className="h-full w-full bg-black object-contain"
                           />
                         ) : (
-                          <div className="flex flex-col items-center justify-center p-6 text-center">
+                          <div className="flex flex-col items-center justify-center p-4 text-center">
                             <AvatarBadge
                               src={peer.avatar}
                               name={peer.name}
-                              sizeClass="h-20 w-20 text-xl"
+                              sizeClass="h-16 w-16 text-lg sm:h-20 sm:w-20 sm:text-xl"
                             />
-                            <p className="mt-3 text-sm font-bold text-white">{peer.name}</p>
-                            <p className="mt-1 text-xs text-[#8896AB]">
+                            <p className="mt-2.5 text-sm font-bold text-white">{peer.name}</p>
+                            <p className="mt-0.5 text-xs text-[#8896AB]">
                               {peer.videoOff ? 'Camera off' : 'Connecting video...'}
                             </p>
                           </div>
                         )}
 
-                        <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-lg border border-white/10 bg-[#070B14]/85 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
-                          <span>{peer.name}</span>
+                        <div className="absolute bottom-2.5 left-2.5 flex max-w-[calc(100%-1.25rem)] items-center gap-1.5 rounded-lg border border-white/10 bg-[#070B14]/85 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs sm:bottom-3 sm:left-3 sm:text-xs">
+                          <span className="truncate">{peer.name}</span>
                           {peer.screenSharing && (
-                            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300">
+                            <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300">
                               Screen
                             </span>
                           )}
-                          {peer.muted && <MicOff className="h-3.5 w-3.5 text-red-400" />}
+                          {peer.muted && <MicOff className="h-3.5 w-3.5 shrink-0 text-red-400" />}
                         </div>
                       </div>
                     );
@@ -964,8 +1159,8 @@ export default function CallOverlay() {
                 </div>
               )}
 
-              {/* Local Self-Preview PiP — positioned top-right so it never blocks remote name badges */}
-              <div className="absolute right-5 top-5 z-20 h-28 w-20 overflow-hidden rounded-xl border border-[#008CFF]/80 bg-[#050B18] shadow-xl sm:h-32 sm:w-48">
+              {/* Local Self-Preview PiP — responsive sizes for portrait, landscape & desktop */}
+              <div className="absolute right-3.5 top-3.5 z-20 aspect-video w-24 overflow-hidden rounded-xl border border-[#008CFF]/80 bg-[#050B18] shadow-xl sm:right-5 sm:top-5 sm:w-40 md:w-48">
                 {localStream && (!isVideoOff || isScreenSharing) ? (
                   <StreamVideo
                     stream={localStream}
@@ -974,18 +1169,18 @@ export default function CallOverlay() {
                     className={`h-full w-full ${isScreenSharing ? 'object-contain' : 'object-cover'}`}
                   />
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center bg-[#101827] p-2 text-center">
+                  <div className="flex h-full w-full flex-col items-center justify-center bg-[#101827] p-1 text-center">
                     <AvatarBadge
                       src={user?.avatar}
                       name={user?.name}
-                      sizeClass="h-9 w-9 text-[11px]"
+                      sizeClass="h-7 w-7 text-[9px] sm:h-9 sm:w-9 sm:text-[11px]"
                     />
-                    <span className="mt-1 text-[10px] font-medium text-[#8896AB]">
+                    <span className="mt-0.5 hidden text-[9px] font-medium text-[#8896AB] sm:inline">
                       Cam off
                     </span>
                   </div>
                 )}
-                <div className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-[#050B18]/85 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                <div className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-[#050B18]/85 px-1.5 py-0.5 text-[9px] font-medium text-white sm:text-[10px]">
                   <span>{isScreenSharing ? 'Screen' : 'You'}</span>
                   {isMuted && <MicOff className="h-2.5 w-2.5 text-red-400" />}
                 </div>
@@ -1023,13 +1218,18 @@ export default function CallOverlay() {
               />
             )}
 
-            {/* Clean Essential Call Controls Bar */}
-            <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-t border-[#1B263B] bg-[#070B14] px-3 py-3 sm:gap-2.5 sm:py-3.5">
+            {/* Essential Call Controls Dock — stays visible in all orientations */}
+            <div
+              className={`flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-t border-[#1B263B] bg-[#070B14] px-2.5 py-2.5 sm:gap-2.5 sm:px-4 sm:py-3 ${
+                isFullEdgeMode ? 'pb-[max(0.625rem,env(safe-area-inset-bottom))]' : ''
+              }`}
+            >
               <button
                 type="button"
                 onClick={onToggleMute}
+                title={isMuted ? 'Unmute microphone' : 'Mute microphone'}
                 aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                   isMuted
                     ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
                     : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
@@ -1042,8 +1242,9 @@ export default function CallOverlay() {
               <button
                 type="button"
                 onClick={onToggleVideo}
+                title={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
                 aria-label={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                   isVideoOff
                     ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
                     : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
@@ -1058,7 +1259,7 @@ export default function CallOverlay() {
                 onClick={onToggleSpeaker}
                 title={isSpeakerOff ? 'Turn speaker on' : 'Mute speaker'}
                 aria-label={isSpeakerOff ? 'Turn speaker on' : 'Mute speaker'}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                   isSpeakerOff
                     ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
                     : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
@@ -1072,7 +1273,8 @@ export default function CallOverlay() {
                 type="button"
                 onClick={onToggleScreenShare}
                 title={isScreenSharing ? 'Stop sharing screen' : 'Share screen'}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                aria-label={isScreenSharing ? 'Stop sharing screen' : 'Share screen'}
+                className={`hidden min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors sm:inline-flex ${
                   isScreenSharing
                     ? 'border-emerald-500/50 bg-[#071f17] text-emerald-200'
                     : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
@@ -1090,7 +1292,8 @@ export default function CallOverlay() {
                 }}
                 disabled={isScreenSharing}
                 title="Video filters"
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-40 ${
+                aria-label="Video filters"
+                className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-40 ${
                   filterPanelOpen || activeFilter !== 'none'
                     ? 'border-[#00B7FF] bg-[#008CFF] text-white'
                     : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
@@ -1106,9 +1309,9 @@ export default function CallOverlay() {
                   setFilterPanelOpen(false);
                   setAudioSettingsOpen((v) => !v);
                 }}
-                title="Audio device settings"
+                title="Audio settings"
                 aria-label="Audio settings"
-                className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                   audioSettingsOpen
                     ? 'border-[#00B7FF] bg-[#008CFF] text-white'
                     : 'border-[#263449] bg-[#101827] text-[#B0BAC9] hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white'
@@ -1123,7 +1326,7 @@ export default function CallOverlay() {
                   onClick={onSwitchCamera}
                   title="Switch camera"
                   aria-label="Switch camera"
-                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-[#263449] bg-[#101827] px-3 py-2 text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white"
+                  className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-[#263449] bg-[#101827] px-3 py-2 text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white"
                 >
                   <SwitchCamera className="h-4 w-4" />
                 </button>
@@ -1132,10 +1335,12 @@ export default function CallOverlay() {
               <button
                 type="button"
                 onClick={onEndCall}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-500/50 bg-red-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-red-500"
+                title="End call"
+                aria-label="End call"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-red-500/50 bg-red-600 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-red-500 sm:px-4"
               >
                 <PhoneOff className="h-4 w-4" />
-                <span>End</span>
+                <span className="hidden sm:inline">End</span>
               </button>
             </div>
           </div>
@@ -1144,7 +1349,7 @@ export default function CallOverlay() {
 
       {/* Single Error / Ended Status Banner */}
       {(callState === 'error' || callState === 'disconnected') && (callError || statusNote) && (
-        <div className="fixed bottom-4 right-4 z-[75] w-[calc(100vw-2rem)] max-w-sm animate-scale-pop pb-[env(safe-area-inset-bottom)]">
+        <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-[75] w-[calc(100vw-2rem)] max-w-sm animate-scale-pop">
           <div
             role="alert"
             className={`flex items-start justify-between gap-3 rounded-2xl border p-4 shadow-2xl ${
@@ -1163,7 +1368,7 @@ export default function CallOverlay() {
                 <p className="text-xs font-bold text-white">
                   {callState === 'error' ? 'Call Could Not Connect' : 'Call Ended'}
                 </p>
-                <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
+                <p className="mt-0.5 break-words text-[11px] leading-relaxed opacity-90">
                   {callError || statusNote}
                 </p>
                 {callState === 'error' && (
@@ -1193,12 +1398,14 @@ export default function CallOverlay() {
         </div>
       )}
 
-      {/* Persistent Draggable Floating Window (Voice Calls & Minimized Video Calls across all routes) */}
+      {/* Persistent Draggable Floating Call Window (Desktop Mouse + Mobile Touch Drag + Corner Snap) */}
       {showFloatingWidget && (
         <div
           ref={floatingRef}
           style={floatingStyle}
-          className="fixed bottom-4 right-4 z-[65] max-w-[calc(100vw-1.5rem)] pb-[env(safe-area-inset-bottom)]"
+          className={`fixed z-[65] max-w-[calc(100vw-1rem)] ${cornerClass} ${
+            isDraggingFloating ? 'select-none transition-none' : 'transition-[left,top] duration-150 ease-out'
+          }`}
         >
           {widgetCollapsed ? (
             <div
@@ -1206,7 +1413,7 @@ export default function CallOverlay() {
               onPointerMove={handleDragPointerMove}
               onPointerUp={handleDragPointerUp}
               onPointerCancel={handleDragPointerUp}
-              className="animate-scale-pop flex cursor-grab items-center gap-2 rounded-2xl border border-[#008CFF]/80 bg-[#101827] px-3 py-2 shadow-2xl active:cursor-grabbing"
+              className="animate-scale-pop flex cursor-grab touch-none items-center gap-2 rounded-2xl border border-[#008CFF]/80 bg-[#101827]/95 px-2.5 py-2 shadow-2xl backdrop-blur-sm active:cursor-grabbing"
             >
               <span
                 className={`h-2.5 w-2.5 shrink-0 rounded-full ${
@@ -1220,8 +1427,8 @@ export default function CallOverlay() {
               <button
                 type="button"
                 onClick={() => setWidgetCollapsed(false)}
-                className="min-w-0 text-left"
-                title="Expand floating window"
+                className="min-w-0 max-w-[120px] text-left sm:max-w-[150px]"
+                title="Expand floating call window"
               >
                 <p className="truncate text-[11px] font-bold text-white">
                   {callType === 'video' ? 'Video' : 'Voice'} · {statusLabel}
@@ -1231,11 +1438,21 @@ export default function CallOverlay() {
                 </p>
               </button>
 
-              <div className="ml-1 flex shrink-0 items-center gap-1">
+              <div className="ml-0.5 flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleCycleCorner}
+                  title={`Move window (${CORNER_LABELS[floatingCorner]})`}
+                  aria-label="Move floating call window to another corner"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#B0BAC9] hover:border-[#008CFF] hover:text-white"
+                >
+                  <CornerUpRight className="h-3.5 w-3.5" />
+                </button>
                 <button
                   type="button"
                   onClick={onToggleMute}
-                  aria-label={isMuted ? 'Unmute' : 'Mute'}
+                  title={isMuted ? 'Unmute microphone' : 'Mute microphone'}
+                  aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
                   className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border ${
                     isMuted
                       ? 'border-red-500/50 bg-[#1c090c] text-red-200'
@@ -1256,6 +1473,7 @@ export default function CallOverlay() {
                 <button
                   type="button"
                   onClick={onEndCall}
+                  title="End call"
                   aria-label="End call"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-500/50 bg-red-600 text-white hover:bg-red-500"
                 >
@@ -1264,17 +1482,18 @@ export default function CallOverlay() {
               </div>
             </div>
           ) : (
-            <div className="animate-scale-pop relative w-[300px] max-w-full overflow-hidden rounded-2xl border border-[#008CFF]/80 bg-[#101827] p-3 shadow-2xl sm:w-[324px] sm:p-3.5">
-              {/* Drag Handle Header */}
+            <div className="animate-scale-pop relative w-[268px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-[#008CFF]/80 bg-[#101827]/96 p-2.5 shadow-2xl backdrop-blur-sm sm:w-[316px] sm:p-3">
+              {/* Touch-Friendly Drag Handle Header (touch-none stops page scroll while dragging) */}
               <div
                 onPointerDown={handleDragPointerDown}
                 onPointerMove={handleDragPointerMove}
                 onPointerUp={handleDragPointerUp}
                 onPointerCancel={handleDragPointerUp}
-                className="flex cursor-grab items-center justify-between gap-2 select-none active:cursor-grabbing"
+                title="Drag to move call window"
+                className="flex cursor-grab touch-none items-center justify-between gap-1.5 select-none active:cursor-grabbing"
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[#5B6B84]" />
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <GripHorizontal className="h-4 w-4 shrink-0 text-[#5B6B84]" />
                   <div className="relative flex shrink-0 items-center -space-x-2">
                     {(remoteParticipants.length > 0 ? remoteParticipants : [user])
                       .slice(0, 2)
@@ -1283,7 +1502,7 @@ export default function CallOverlay() {
                           key={p?.id || 'me'}
                           src={p?.avatar}
                           name={p?.name}
-                          sizeClass="h-8 w-8 text-[10px] ring-2 ring-[#101827]"
+                          sizeClass="h-7 w-7 text-[10px] ring-2 ring-[#101827]"
                         />
                       ))}
                   </div>
@@ -1309,23 +1528,27 @@ export default function CallOverlay() {
                         <RefreshCw className="h-2.5 w-2.5 shrink-0 animate-spin text-amber-300" />
                       )}
                       <span>{statusLabel}</span>
-                      {activeCallRoomTitle && remoteParticipants.length > 0 && (
-                        <span className="truncate font-sans text-[#8896AB]">
-                          · {activeCallRoomTitle}
-                        </span>
-                      )}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handleCycleCorner}
+                    title={`Move call window (${CORNER_LABELS[floatingCorner]})`}
+                    aria-label="Move floating call window to another corner"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-white"
+                  >
+                    <CornerUpRight className="h-3.5 w-3.5" />
+                  </button>
                   {callType === 'video' && (
                     <button
                       type="button"
                       onClick={handleMaximizeToTheater}
                       title="Maximize video call"
                       aria-label="Maximize video call"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#008CFF]/60 bg-[#0B1A33] text-[#00D4FF] transition-colors hover:bg-[#008CFF] hover:text-white"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#008CFF]/60 bg-[#0B1A33] text-[#00D4FF] transition-colors hover:bg-[#008CFF] hover:text-white"
                     >
                       <Maximize2 className="h-3.5 w-3.5" />
                     </button>
@@ -1333,9 +1556,9 @@ export default function CallOverlay() {
                   <button
                     type="button"
                     onClick={() => setWidgetCollapsed(true)}
-                    title="Collapse to mini bar"
-                    aria-label="Collapse call window"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-white"
+                    title="Minimize video call"
+                    aria-label="Minimize call window to compact bar"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-white"
                   >
                     <Minimize2 className="h-3.5 w-3.5" />
                   </button>
@@ -1346,14 +1569,14 @@ export default function CallOverlay() {
                 <button
                   type="button"
                   onClick={unlockAudio}
-                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-[#291b06] px-2.5 py-1.5 text-[11px] font-semibold text-amber-200"
+                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-[#291b06] px-2.5 py-1.5 text-[11px] font-semibold text-amber-200"
                 >
                   <Volume2 className="h-3.5 w-3.5" />
                   Tap to enable call audio
                 </button>
               )}
 
-              {/* Floating Video Preview */}
+              {/* Floating Video Preview (tap to maximize, never misfires after drag) */}
               {callType === 'video' && (
                 <div
                   onClick={handleMaximizeToTheater}
@@ -1362,16 +1585,14 @@ export default function CallOverlay() {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') handleMaximizeToTheater();
                   }}
-                  title="Click to maximize video call"
-                  className="group relative mt-2.5 aspect-video w-full cursor-pointer overflow-hidden rounded-xl border border-[#263449] bg-[#050B18]"
+                  title="Maximize video call"
+                  className="group relative mt-2 aspect-video max-h-[30dvh] w-full cursor-pointer overflow-hidden rounded-xl border border-[#263449] bg-[#050B18]"
                 >
                   {primaryRemoteHasVideo ? (
                     <StreamVideo
                       stream={primaryRemoteStream}
                       muted
-                      className={`h-full w-full ${
-                        primaryRemotePeer?.screenSharing ? 'object-contain bg-black' : 'object-cover'
-                      }`}
+                      className="h-full w-full bg-black object-contain"
                     />
                   ) : localStream && (!isVideoOff || isScreenSharing) ? (
                     <StreamVideo
@@ -1385,15 +1606,14 @@ export default function CallOverlay() {
                       <AvatarBadge
                         src={primaryRemotePeer?.avatar || user?.avatar}
                         name={primaryRemotePeer?.name || user?.name}
-                        sizeClass="h-12 w-12 text-sm"
+                        sizeClass="h-11 w-11 text-sm"
                       />
                       <span className="mt-1 text-[10px] text-[#8896AB]">Camera off</span>
                     </div>
                   )}
 
-                  {/* Self mini-PiP inside floating window when remote video is shown */}
                   {primaryRemoteHasVideo && localStream && (!isVideoOff || isScreenSharing) && (
-                    <div className="absolute bottom-1.5 right-1.5 h-10 w-16 overflow-hidden rounded-md border border-[#008CFF]/80 bg-[#050B18] shadow">
+                    <div className="absolute bottom-1.5 right-1.5 aspect-video w-14 overflow-hidden rounded-md border border-[#008CFF]/80 bg-[#050B18] shadow sm:w-16">
                       <StreamVideo
                         stream={localStream}
                         muted
@@ -1404,22 +1624,22 @@ export default function CallOverlay() {
                   )}
 
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/25">
-                    <span className="rounded-lg bg-[#070B14]/85 px-2 py-1 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
-                      Click to maximize
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#070B14]/85 px-2 py-1 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                      <Maximize2 className="h-3 w-3 text-[#00D4FF]" />
+                      Maximize
                     </span>
                   </div>
                 </div>
               )}
 
               {(callError || (statusNote && effectiveStatus !== 'connected')) && (
-                <p className="mt-2 rounded-lg border border-[#1B263B] bg-[#050B18] px-2.5 py-1.5 text-[11px] text-[#A1AAB8]">
+                <p className="mt-2 break-words rounded-lg border border-[#1B263B] bg-[#050B18] px-2.5 py-1.5 text-[11px] text-[#A1AAB8]">
                   {callError || statusNote}
                 </p>
               )}
 
-              {/* Compact Audio Settings Popover (only when user opens it) */}
               {audioSettingsOpen && (
-                <div className="mt-2.5">
+                <div className="mt-2">
                   <AudioSettingsPopover
                     compact
                     isSpeakerOff={isSpeakerOff}
@@ -1439,21 +1659,21 @@ export default function CallOverlay() {
                 </div>
               )}
 
-              {/* Essential Controls Row (no duplicate speaker/volume controls) */}
-              <div className="mt-2.5 flex items-center gap-1.5">
+              {/* Compact Essential Controls Row */}
+              <div className="mt-2 flex items-center gap-1">
                 <button
                   type="button"
                   onClick={onToggleMute}
                   title={isMuted ? 'Unmute microphone' : 'Mute microphone'}
                   aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
-                  className={`inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                  className={`inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-xl border px-2 text-[11px] font-semibold transition-colors ${
                     isMuted
                       ? 'border-red-500/50 bg-[#1c090c] text-red-200'
                       : 'border-[#263449] bg-[#131D2D] text-white hover:border-[#008CFF]'
                   }`}
                 >
                   {isMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-                  <span>{isMuted ? 'Unmute' : 'Mute'}</span>
+                  <span className="hidden sm:inline">{isMuted ? 'Unmute' : 'Mute'}</span>
                 </button>
 
                 <button
@@ -1461,14 +1681,14 @@ export default function CallOverlay() {
                   onClick={onToggleSpeaker}
                   title={isSpeakerOff ? 'Turn speaker on' : 'Mute speaker'}
                   aria-label={isSpeakerOff ? 'Turn speaker on' : 'Mute speaker'}
-                  className={`inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                  className={`inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-xl border px-2 text-[11px] font-semibold transition-colors ${
                     isSpeakerOff
                       ? 'border-red-500/50 bg-[#1c090c] text-red-200'
                       : 'border-[#263449] bg-[#131D2D] text-white hover:border-[#008CFF]'
                   }`}
                 >
                   {isSpeakerOff ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-                  <span>{isSpeakerOff ? 'Off' : 'Spk'}</span>
+                  <span className="hidden sm:inline">{isSpeakerOff ? 'Off' : 'Spk'}</span>
                 </button>
 
                 {callType === 'video' && (
@@ -1477,21 +1697,21 @@ export default function CallOverlay() {
                     onClick={onToggleVideo}
                     title={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
                     aria-label={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
-                    className={`inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                    className={`inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-xl border px-2 text-[11px] font-semibold transition-colors ${
                       isVideoOff
                         ? 'border-red-500/50 bg-[#1c090c] text-red-200'
                         : 'border-[#263449] bg-[#131D2D] text-white hover:border-[#008CFF]'
                     }`}
                   >
                     {isVideoOff ? <VideoOff className="h-3.5 w-3.5" /> : <Video className="h-3.5 w-3.5" />}
-                    <span>Cam</span>
+                    <span className="hidden sm:inline">Cam</span>
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={() => setAudioSettingsOpen((v) => !v)}
-                  title="Audio device settings"
+                  title="Audio settings"
                   aria-label="Audio settings"
                   className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                     audioSettingsOpen

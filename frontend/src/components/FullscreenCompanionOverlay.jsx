@@ -252,7 +252,7 @@ export default function FullscreenCompanionOverlay({
             onMouseDown={stopBubble}
             onTouchStart={handleCallTouchStart}
             onTouchEnd={handleCallTouchEnd}
-            className={`pointer-events-auto absolute top-16 w-[236px] rounded-2xl border border-[#008CFF] bg-[#101827]/95 p-3 transition-transform duration-300 sm:w-[272px] ${
+            className={`pointer-events-auto absolute top-12 max-w-[calc(100vw-1.5rem)] w-[224px] rounded-2xl border border-[#008CFF] bg-[#101827]/95 p-2.5 transition-transform duration-300 sm:top-16 sm:w-[272px] sm:p-3 ${
               callCorner === 'left' ? 'left-3 sm:left-4' : 'right-3 sm:right-4'
             } ${
               callHidden
