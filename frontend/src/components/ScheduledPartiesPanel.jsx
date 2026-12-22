@@ -695,7 +695,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
           <div className="sm:col-span-2 rounded-xl border border-[#1B263B] bg-[#101827] p-3">
             <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-[#B0BAC9]">
               <Bell className="h-3.5 w-3.5 text-[#00D4FF]" />
-              Automated Reminder Preferences (sent only to accepted participants)
+              Automated Reminder Preferences (sent to invited friends &amp; host)
             </p>
             <div className="flex flex-wrap gap-3 text-xs">
               {[

@@ -27,6 +27,28 @@ export const formatPartyTimeForZone = (epochMs, timeZone = 'UTC') => {
   }
 };
 
+export const formatPartyDateForZone = (epochMs, timeZone = 'UTC') => {
+  const date = new Date(Number(epochMs));
+  if (Number.isNaN(date.getTime())) return 'soon';
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: timeZone || 'UTC',
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(date);
+  }
+};
+
 export const formatPartyDateTimeForZone = (epochMs, timeZone = 'UTC') => {
   const date = new Date(Number(epochMs));
   if (Number.isNaN(date.getTime())) return '';
@@ -52,18 +74,18 @@ export const formatPartyDateTimeForZone = (epochMs, timeZone = 'UTC') => {
 };
 
 /**
- * Returns accepted participants PLUS the host for reminder delivery.
- * Declined and unanswered invitees are strictly excluded.
+ * Returns all invited friends who have NOT declined PLUS the host for reminders.
+ * Unselected users and declined invitees are strictly excluded.
  */
-const getAcceptedRecipients = async (party) => {
-  const [accepted] = await db.query(
+const getReminderRecipients = async (party) => {
+  const [invited] = await db.query(
     `SELECT user_id
      FROM scheduled_party_invites
-     WHERE party_id = ? AND rsvp_status = 'accepted'`,
+     WHERE party_id = ? AND rsvp_status IN ('invited', 'accepted')`,
     [party.id]
   );
   const recipients = new Set([Number(party.creator_id)]);
-  for (const row of accepted) {
+  for (const row of invited) {
     recipients.add(Number(row.user_id));
   }
   return Array.from(recipients);
@@ -74,9 +96,11 @@ const getAcceptedRecipients = async (party) => {
  * duplicates are impossible across restarts or overlapping sweeps.
  */
 const tryDeliverReminder = async (io, party, reminderType, { title, message, minutesLeft }) => {
-  const recipients = await getAcceptedRecipients(party);
+  const recipients = await getReminderRecipients(party);
   const deliveredTo = [];
   const link = party.room_id ? `/room/${party.room_id}` : '/dashboard#scheduled-parties';
+  const dateStr = formatPartyDateForZone(party.scheduled_at_ms, party.timezone);
+  const timeStr = formatPartyTimeForZone(party.scheduled_at_ms, party.timezone);
 
   for (const uid of recipients) {
     const [ins] = await db.query(
@@ -107,6 +131,8 @@ const tryDeliverReminder = async (io, party, reminderType, { title, message, min
         roomId: party.room_id ? Number(party.room_id) : null,
         reminderType,
         scheduledAtMs: Number(party.scheduled_at_ms),
+        scheduledDate: dateStr,
+        scheduledTime: timeStr,
         partyTitle: party.title,
       },
     },
@@ -153,29 +179,34 @@ export const runScheduledPartySweep = async (io) => {
 
       // 1a. 24-hour reminder (between 24h and 22h before start)
       if (isActivePreLive && Boolean(party.remind_24h) && diffMinutes <= 1440 && diffMinutes > 1320) {
+        const dateStr = formatPartyDateForZone(schedMs, party.timezone);
         const timeStr = formatPartyTimeForZone(schedMs, party.timezone);
         await tryDeliverReminder(io, party, '24h', {
           title: `Reminder: ${party.title} tomorrow`,
-          message: `Your watch party "${party.title}" is scheduled for tomorrow at ${timeStr}.`,
+          message: `Your watch party "${party.title}" is scheduled for ${dateStr} at ${timeStr}.`,
           minutesLeft: Math.round(diffMinutes),
         });
       }
 
-      // 1b. 15-minute reminder (between 15m and 1m before start)
-      if (isActivePreLive && Boolean(party.remind_15m) && diffMinutes <= 15 && diffMinutes > 1) {
+      // 1b. 15-minute reminder (between 15m and start time, catches restarts cleanly)
+      if (isActivePreLive && Boolean(party.remind_15m) && diffMinutes <= 15 && diffMinutes > 0) {
         const minsLeft = Math.max(1, Math.round(diffMinutes));
+        const dateStr = formatPartyDateForZone(schedMs, party.timezone);
+        const timeStr = formatPartyTimeForZone(schedMs, party.timezone);
         await tryDeliverReminder(io, party, '15m', {
-          title: `Watch Party in ${minsLeft} min`,
-          message: `Your watch party "${party.title}" starts in 15 minutes. Get ready!`,
+          title: `Starting in ${minsLeft} min: ${party.title}`,
+          message: `Watch party "${party.title}" starts on ${dateStr} at ${timeStr} (in ${minsLeft} min). Get ready!`,
           minutesLeft: minsLeft,
         });
       }
 
       // 1c. Start-time reminder (from 0m up to +15m after start)
       if (isActivePreLive && Boolean(party.remind_at_start) && diffMinutes <= 0 && diffMinutes >= -15) {
+        const dateStr = formatPartyDateForZone(schedMs, party.timezone);
+        const timeStr = formatPartyTimeForZone(schedMs, party.timezone);
         await tryDeliverReminder(io, party, 'start', {
-          title: 'Watch Party Ready!',
-          message: `Your watch party "${party.title}" is ready. Join the room now!`,
+          title: `Watch Party Starting: ${party.title}`,
+          message: `Your watch party "${party.title}" (${dateStr} at ${timeStr}) is ready. Join the room now!`,
           minutesLeft: 0,
         });
         await db.query(
@@ -195,7 +226,7 @@ export const runScheduledPartySweep = async (io) => {
           [party.id]
         );
         if (io) {
-          const recipients = await getAcceptedRecipients(party);
+          const recipients = await getReminderRecipients(party);
           for (const uid of recipients) {
             io.to(`user:${uid}`).emit('schedule:updated', {
               partyId: Number(party.id),
@@ -217,7 +248,7 @@ export const runScheduledPartySweep = async (io) => {
            WHERE id = ? AND status IN ('scheduled', 'invitations_sent', 'waiting_room')`,
           [party.id]
         );
-        const recipients = await getAcceptedRecipients(party);
+        const recipients = await getReminderRecipients(party);
         await createNotificationsForUsers(
           recipients,
           {
@@ -250,7 +281,7 @@ export const runScheduledPartySweep = async (io) => {
             [party.id]
           );
           if (io) {
-            const recipients = await getAcceptedRecipients(party);
+            const recipients = await getReminderRecipients(party);
             for (const uid of recipients) {
               io.to(`user:${uid}`).emit('schedule:updated', {
                 partyId: Number(party.id),

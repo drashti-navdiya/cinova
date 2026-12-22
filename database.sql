@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS rooms (
 
     auto_play_next BOOLEAN NOT NULL DEFAULT TRUE,
     playlist_completed BOOLEAN NOT NULL DEFAULT FALSE,
+    auto_queue_json TEXT DEFAULT NULL,
 
     empty_since DATETIME DEFAULT NULL,
     empty_expires_at DATETIME DEFAULT NULL,

@@ -11,6 +11,8 @@ import {
   getRoomById,
   getRoomMember,
   getRoomVideos,
+  getRoomVideosByUploadSequence,
+  parseAutoQueue,
 } from '../services/roomService.js';
 
 const MIME_BY_EXT = {
@@ -213,12 +215,30 @@ export const uploadRoomVideo = async (req, res) => {
     );
     const video = videoRows[0];
 
-    // Auto-select this video if room doesn't have an active video yet
+    // Auto-select this video if room doesn't have an active video yet.
+    // Case 3 (no active poll): auto-start the first uploaded video in upload sequence!
     const currentPlayback = await getPlaybackState(roomId);
     let updatedPlayback = currentPlayback;
     let readiness = [];
+    let autoStartedSequence = false;
 
     if (!currentPlayback || (!currentPlayback.video_id && currentPlayback.source_type !== 'external')) {
+      let hasActivePoll = false;
+      try {
+        const [activePollRows] = await db.query(
+          `SELECT id FROM room_polls WHERE room_id = ? AND status = 'active' LIMIT 1`,
+          [roomId]
+        );
+        hasActivePoll = activePollRows.length > 0;
+      } catch {
+        hasActivePoll = false;
+      }
+
+      const uploadOrdered = await getRoomVideosByUploadSequence(roomId);
+      const firstVideoId = uploadOrdered[0]?.id || videoId;
+      const shouldAutoStart = !hasActivePoll && room.auto_play_next !== 0 && room.auto_play_next !== false;
+      autoStartedSequence = shouldAutoStart;
+
       await db.query(
         `UPDATE playback_states
          SET video_id = ?,
@@ -229,12 +249,12 @@ export const uploadRoomVideo = async (req, res) => {
              external_video_id = NULL,
              external_title = NULL,
              embed_supported = FALSE,
-             is_playing = FALSE,
+             is_playing = ?,
              position_seconds = 0,
              updated_by = ?,
              version = version + 1
          WHERE room_id = ?`,
-        [videoId, req.user.id, roomId]
+        [firstVideoId, shouldAutoStart, req.user.id, roomId]
       );
       await db.query(
         `DELETE pr FROM playback_readiness pr
@@ -243,7 +263,7 @@ export const uploadRoomVideo = async (req, res) => {
         [roomId]
       );
       updatedPlayback = await getPlaybackState(roomId);
-      readiness = await getPlaybackReadiness(roomId, videoId);
+      readiness = await getPlaybackReadiness(roomId, firstVideoId);
     }
 
     const systemMsg = await addSystemMessage(
@@ -257,10 +277,13 @@ export const uploadRoomVideo = async (req, res) => {
       io.to(`room:${roomId}`).emit('room:videos_updated', { roomId, videos, newVideo: video });
       io.to(`room:${roomId}`).emit('chat:message', systemMsg);
       if (!currentPlayback?.video_id && currentPlayback?.source_type !== 'external' && updatedPlayback) {
-        io.to(`room:${roomId}`).emit('playback:sync', updatedPlayback);
+        io.to(`room:${roomId}`).emit('playback:sync', {
+          ...updatedPlayback,
+          ...(autoStartedSequence ? { action: 'auto_sequence_start', actorName: 'Upload Sequence' } : {}),
+        });
         io.to(`room:${roomId}`).emit('readiness:updated', {
           roomId,
-          videoId,
+          videoId: updatedPlayback.video_id,
           readiness,
         });
       }
@@ -647,6 +670,19 @@ export const deleteRoomVideo = async (req, res) => {
     );
     for (let i = 0; i < remaining.length; i += 1) {
       await db.query(`UPDATE videos SET playlist_order = ? WHERE id = ?`, [i + 1, remaining[i].id]);
+    }
+
+    // Clean up deleted video from any stored auto_queue_json
+    const currentAutoQueue = parseAutoQueue(room);
+    if (currentAutoQueue.includes(videoId)) {
+      const remainingIds = new Set(remaining.map((r) => Number(r.id)));
+      const nextQueue = currentAutoQueue.filter((id) => id !== videoId && remainingIds.has(id));
+      await db
+        .query(`UPDATE rooms SET auto_queue_json = ? WHERE id = ?`, [
+          nextQueue.length > 0 ? JSON.stringify(nextQueue) : null,
+          roomId,
+        ])
+        .catch(() => {});
     }
 
     // If the deleted video was currently selected in playback_states, advance to next video or clear

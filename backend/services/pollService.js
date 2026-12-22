@@ -4,6 +4,7 @@ import {
   getPlaybackReadiness,
   getPlaybackState,
   getRoomMembersWithStatus,
+  getRoomVideosByUploadSequence,
 } from './roomService.js';
 import { createNotificationsForUsers } from './notificationService.js';
 
@@ -438,33 +439,241 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
     const topVotes = optionRows.length > 0 ? Number(optionRows[0].vote_count || 0) : 0;
     const leaders = topVotes > 0 ? optionRows.filter((o) => Number(o.vote_count || 0) === topVotes) : [];
 
-    // Case 1: Zero votes — NEVER pick a random video
+    // Case 1: Zero votes
+    // For video polls with auto-play enabled, fall back to upload sequence (Case 3).
+    // For general text polls, never pick a random option.
     if (totalVotes === 0) {
+      let fallbackVideo = null;
+      let fallbackQueue = [];
+      if (pollRow.poll_type === 'video' && pollRow.auto_play_winner) {
+        const orderedVideos = await getRoomVideosByUploadSequence(pollRow.room_id, conn);
+        if (orderedVideos.length > 0) {
+          fallbackVideo = orderedVideos[0];
+          fallbackQueue = orderedVideos.map((v) => Number(v.id));
+          await conn.query(
+            `UPDATE playback_states
+             SET video_id = ?,
+                 source_type = 'uploaded',
+                 platform_id = NULL,
+                 platform_name = NULL,
+                 external_url = NULL,
+                 external_video_id = NULL,
+                 external_title = NULL,
+                 embed_supported = FALSE,
+                 is_playing = TRUE,
+                 position_seconds = 0,
+                 updated_by = ?,
+                 version = version + 1
+             WHERE room_id = ?`,
+            [fallbackVideo.id, pollRow.created_by, pollRow.room_id]
+          );
+          await conn
+            .query(
+              `UPDATE rooms SET playlist_completed = FALSE, auto_queue_json = ? WHERE id = ?`,
+              [JSON.stringify(fallbackQueue), pollRow.room_id]
+            )
+            .catch(() => {});
+        }
+      }
+
       await conn.query(
-        `UPDATE room_polls SET status = 'closed', closed_at = NOW(), winning_option_id = NULL WHERE id = ?`,
-        [parsedPollId]
+        `UPDATE room_polls
+         SET status = 'closed',
+             closed_at = NOW(),
+             winning_option_id = NULL,
+             winner_started_at = IF(? IS NOT NULL, NOW(), NULL)
+         WHERE id = ?`,
+        [fallbackVideo ? fallbackVideo.id : null, parsedPollId]
       );
       await conn.commit();
 
       const closedPoll = await getPollById(parsedPollId, null);
       const sysMsg = await addSystemMessage(
         pollRow.room_id,
-        `Poll "${pollRow.question}" ended with no votes. No video was auto-selected.`
+        fallbackVideo
+          ? `Poll "${pollRow.question}" ended with no votes. Playing uploaded videos in upload sequence starting with "${fallbackVideo.title}".`
+          : `Poll "${pollRow.question}" ended with no votes. No video was auto-selected.`
       );
       if (io) {
         io.to(`room:${pollRow.room_id}`).emit('poll:closed', {
           roomId: Number(pollRow.room_id),
           poll: closedPoll,
           noVotes: true,
+          fallbackToUploadSequence: Boolean(fallbackVideo),
+          autoStartedVideo: fallbackVideo,
+          autoQueue: fallbackQueue,
           reason,
         });
         io.to(`room:${pollRow.room_id}`).emit('chat:message', sysMsg);
+
+        if (fallbackVideo) {
+          const [playbackState, readiness] = await Promise.all([
+            getPlaybackState(pollRow.room_id),
+            getPlaybackReadiness(pollRow.room_id, fallbackVideo.id),
+          ]);
+          io.to(`room:${pollRow.room_id}`).emit('playback:sync', {
+            ...playbackState,
+            action: 'auto_sequence_start',
+            actorName: 'Upload Sequence',
+          });
+          io.to(`room:${pollRow.room_id}`).emit('readiness:updated', {
+            roomId: Number(pollRow.room_id),
+            videoId: fallbackVideo.id,
+            readiness,
+          });
+          io.to(`room:${pollRow.room_id}`).emit('room:playlist_state', {
+            roomId: Number(pollRow.room_id),
+            playlistCompleted: false,
+            autoQueue: fallbackQueue,
+          });
+        }
       }
-      return { status: 'closed', noVotes: true, poll: closedPoll };
+      return {
+        status: 'closed',
+        noVotes: true,
+        autoStartedVideo: fallbackVideo,
+        autoQueue: fallbackQueue,
+        poll: closedPoll,
+      };
     }
 
-    // Case 2: Tie between 2+ options -> mark tied & launch a quick tie-breaker poll (max 1 automatic level)
+    // Case 2: Tie between 2+ options
+    // If tied options link to uploaded videos and auto_play_winner is enabled,
+    // immediately resolve the tie by upload sequence (earliest uploaded plays first).
     if (leaders.length > 1) {
+      const tiedVideoIds = [
+        ...new Set(leaders.map((l) => (l.video_id ? Number(l.video_id) : null)).filter(Boolean)),
+      ];
+
+      let tieOrderedVideos = [];
+      if (tiedVideoIds.length >= 2 && pollRow.auto_play_winner) {
+        const ph = tiedVideoIds.map(() => '?').join(',');
+        const [vRows] = await conn.query(
+          `SELECT id, title, duration_seconds, thumbnail_url, uploaded_at
+           FROM videos
+           WHERE room_id = ? AND status = 'available' AND id IN (${ph})
+           ORDER BY uploaded_at ASC, id ASC`,
+          [pollRow.room_id, ...tiedVideoIds]
+        );
+        tieOrderedVideos = vRows;
+      }
+
+      if (tieOrderedVideos.length >= 2) {
+        const firstVideo = tieOrderedVideos[0];
+        const tieQueue = tieOrderedVideos.map((v) => Number(v.id));
+        const firstOpt =
+          leaders.find((l) => Number(l.video_id) === Number(firstVideo.id)) || leaders[0];
+
+        await conn.query(
+          `UPDATE playback_states
+           SET video_id = ?,
+               source_type = 'uploaded',
+               platform_id = NULL,
+               platform_name = NULL,
+               external_url = NULL,
+               external_video_id = NULL,
+               external_title = NULL,
+               embed_supported = FALSE,
+               is_playing = TRUE,
+               position_seconds = 0,
+               updated_by = ?,
+               version = version + 1
+           WHERE room_id = ?`,
+          [firstVideo.id, pollRow.created_by, pollRow.room_id]
+        );
+        await conn
+          .query(
+            `UPDATE rooms SET playlist_completed = FALSE, auto_queue_json = ? WHERE id = ?`,
+            [JSON.stringify(tieQueue), pollRow.room_id]
+          )
+          .catch(() => {});
+
+        await conn.query(
+          `UPDATE room_polls
+           SET status = 'tied',
+               closed_at = NOW(),
+               winning_option_id = ?,
+               winner_started_at = NOW()
+           WHERE id = ?`,
+          [firstOpt.id, parsedPollId]
+        );
+        await conn.commit();
+
+        const tiedPoll = await getPollById(parsedPollId, null);
+        const orderNames = tieOrderedVideos.map((v) => `"${v.title}"`).join(' → ');
+        const sysMsg = await addSystemMessage(
+          pollRow.room_id,
+          `Poll "${pollRow.question}" ended in a tie (${topVotes} votes each). Playing tied videos in upload sequence: ${orderNames}.`
+        );
+
+        if (io) {
+          io.to(`room:${pollRow.room_id}`).emit('poll:closed', {
+            roomId: Number(pollRow.room_id),
+            poll: tiedPoll,
+            isTie: true,
+            resolvedByUploadOrder: true,
+            tieQueue: tieOrderedVideos.map((v) => ({
+              id: Number(v.id),
+              title: v.title,
+            })),
+            autoQueue: tieQueue,
+            autoStartedVideo: firstVideo,
+            tiedOptions: leaders.map((l) => ({
+              id: Number(l.id),
+              label: l.label,
+              video_id: l.video_id ? Number(l.video_id) : null,
+              vote_count: Number(l.vote_count),
+            })),
+            reason,
+          });
+          io.to(`room:${pollRow.room_id}`).emit('poll:winner_announcement', {
+            roomId: Number(pollRow.room_id),
+            pollId: parsedPollId,
+            question: pollRow.question,
+            winner: tiedPoll.winning_option,
+            totalVotes,
+            isTie: true,
+            resolvedByUploadOrder: true,
+            tieQueue: tieOrderedVideos.map((v) => ({
+              id: Number(v.id),
+              title: v.title,
+            })),
+            autoStartedVideo: firstVideo,
+          });
+          io.to(`room:${pollRow.room_id}`).emit('chat:message', sysMsg);
+
+          const [playbackState, readiness] = await Promise.all([
+            getPlaybackState(pollRow.room_id),
+            getPlaybackReadiness(pollRow.room_id, firstVideo.id),
+          ]);
+          io.to(`room:${pollRow.room_id}`).emit('playback:sync', {
+            ...playbackState,
+            action: 'poll_tie_autoplay',
+            actorName: 'Poll Tie (Upload Order)',
+          });
+          io.to(`room:${pollRow.room_id}`).emit('readiness:updated', {
+            roomId: Number(pollRow.room_id),
+            videoId: firstVideo.id,
+            readiness,
+          });
+          io.to(`room:${pollRow.room_id}`).emit('room:playlist_state', {
+            roomId: Number(pollRow.room_id),
+            playlistCompleted: false,
+            autoQueue: tieQueue,
+          });
+        }
+
+        return {
+          status: 'tied',
+          isTie: true,
+          resolvedByUploadOrder: true,
+          autoQueue: tieQueue,
+          autoStartedVideo: firstVideo,
+          poll: tiedPoll,
+        };
+      }
+
+      // Non-video (general text) poll tie -> preserve existing tie-breaker behavior
       await conn.query(
         `UPDATE room_polls SET status = 'tied', closed_at = NOW(), winning_option_id = NULL WHERE id = ?`,
         [parsedPollId]
@@ -482,13 +691,17 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
           roomId: Number(pollRow.room_id),
           poll: tiedPoll,
           isTie: true,
-          tiedOptions: leaders.map((l) => ({ id: Number(l.id), label: l.label, video_id: l.video_id ? Number(l.video_id) : null, vote_count: Number(l.vote_count) })),
+          tiedOptions: leaders.map((l) => ({
+            id: Number(l.id),
+            label: l.label,
+            video_id: l.video_id ? Number(l.video_id) : null,
+            vote_count: Number(l.vote_count),
+          })),
           reason,
         });
         io.to(`room:${pollRow.room_id}`).emit('chat:message', sysMsg);
       }
 
-      // Automatically start one quick 30s tie-breaker poll if this wasn't already a tiebreaker
       let tiebreakerPoll = null;
       if (pollRow.poll_type !== 'tiebreaker') {
         try {
@@ -514,6 +727,7 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
     // Case 3: Clear single winner!
     const winner = leaders[0];
     let startedVideo = null;
+    let winnerQueue = [];
     if (winner.video_id && pollRow.auto_play_winner) {
       const [vRows] = await conn.query(
         `SELECT id, title, duration_seconds, thumbnail_url FROM videos WHERE id = ? AND room_id = ? AND status = 'available' LIMIT 1`,
@@ -521,6 +735,14 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
       );
       if (vRows[0]) {
         startedVideo = vRows[0];
+        const allOrdered = await getRoomVideosByUploadSequence(pollRow.room_id, conn);
+        winnerQueue = [
+          Number(startedVideo.id),
+          ...allOrdered
+            .map((v) => Number(v.id))
+            .filter((vid) => vid !== Number(startedVideo.id)),
+        ];
+
         await conn.query(
           `UPDATE playback_states
            SET video_id = ?,
@@ -538,10 +760,12 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
            WHERE room_id = ?`,
           [startedVideo.id, pollRow.created_by, pollRow.room_id]
         );
-        await conn.query(
-          `UPDATE rooms SET playlist_completed = FALSE WHERE id = ?`,
-          [pollRow.room_id]
-        ).catch(() => {});
+        await conn
+          .query(
+            `UPDATE rooms SET playlist_completed = FALSE, auto_queue_json = ? WHERE id = ?`,
+            [JSON.stringify(winnerQueue), pollRow.room_id]
+          )
+          .catch(() => {});
       }
     }
 
@@ -560,8 +784,8 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
     const sysMsg = await addSystemMessage(
       pollRow.room_id,
       startedVideo
-        ? `🏆 Poll winner: "${winner.label}" (${topVotes} votes)! Automatically starting "${startedVideo.title}" for everyone.`
-        : `🏆 Poll winner: "${winner.label}" (${topVotes} votes)${actorName ? ` — closed by ${actorName}` : ''}!`
+        ? `Poll winner: "${winner.label}" (${topVotes} votes)! Automatically starting "${startedVideo.title}" for everyone.`
+        : `Poll winner: "${winner.label}" (${topVotes} votes)${actorName ? ` — closed by ${actorName}` : ''}!`
     );
 
     if (io) {
@@ -570,6 +794,7 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
         poll: closedPoll,
         winner: closedPoll.winning_option,
         autoStartedVideo: startedVideo,
+        autoQueue: winnerQueue,
         reason,
       });
       io.to(`room:${pollRow.room_id}`).emit('poll:winner_announcement', {
@@ -600,11 +825,18 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
         io.to(`room:${pollRow.room_id}`).emit('room:playlist_state', {
           roomId: Number(pollRow.room_id),
           playlistCompleted: false,
+          autoQueue: winnerQueue,
         });
       }
     }
 
-    return { status: 'closed', winner: closedPoll.winning_option, autoStartedVideo: startedVideo, poll: closedPoll };
+    return {
+      status: 'closed',
+      winner: closedPoll.winning_option,
+      autoStartedVideo: startedVideo,
+      autoQueue: winnerQueue,
+      poll: closedPoll,
+    };
   } catch (err) {
     await conn.rollback().catch(() => {});
     throw err;

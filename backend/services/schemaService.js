@@ -312,6 +312,16 @@ export const ensureUpgradeSchema = async () => {
     }
   }
 
+  if (!roomCols.has('auto_queue_json')) {
+    try {
+      await db.query(
+        `ALTER TABLE rooms ADD COLUMN auto_queue_json TEXT DEFAULT NULL AFTER playlist_completed`
+      );
+    } catch (err) {
+      console.warn('[Schema] Could not add rooms.auto_queue_json:', err.message);
+    }
+  }
+
   // 9c. Videos: playlist_order & thumbnail_url / thumbnail_path
   const videoCols = await getExistingColumns('videos');
   if (!videoCols.has('playlist_order')) {

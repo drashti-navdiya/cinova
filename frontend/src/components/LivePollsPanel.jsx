@@ -183,16 +183,19 @@ export default function LivePollsPanel({
             </div>
             <div className="min-w-0">
               <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#00D4FF]">
-                Poll Winner Selected!
+                {winnerBanner.resolvedByUploadOrder ? 'Tie Resolved by Upload Order' : 'Poll Winner Selected!'}
               </p>
               <p className="mt-0.5 truncate text-sm font-bold text-white">
-                {winnerBanner.winner?.label}
+                {winnerBanner.autoStartedVideo?.title || winnerBanner.winner?.label}
               </p>
               <p className="mt-0.5 text-[11px] text-[#B0BAC9]">
-                {winnerBanner.winner?.vote_count || 0} votes
-                {winnerBanner.autoStartedVideo
-                  ? ` · Now playing "${winnerBanner.autoStartedVideo.title}" in sync!`
-                  : ' · Results finalized.'}
+                {winnerBanner.resolvedByUploadOrder
+                  ? `Playing ${(winnerBanner.tieQueue || []).map((v) => v.title).join(' → ')} in sync`
+                  : `${winnerBanner.winner?.vote_count || 0} votes${
+                      winnerBanner.autoStartedVideo
+                        ? ` · Now playing "${winnerBanner.autoStartedVideo.title}" in sync!`
+                        : ' · Results finalized.'
+                    }`}
               </p>
             </div>
           </div>
@@ -481,8 +484,11 @@ export default function LivePollsPanel({
                   <span>
                     {poll.total_votes} {poll.total_votes === 1 ? 'vote' : 'votes'} · by {poll.creator_name}
                     {isActive && hasVoted && ' · Tap another option to change vote'}
-                    {!isActive && poll.total_votes === 0 && ' · No winner (0 votes)'}
-                    {poll.status === 'tied' && ' · Tie-breaker launched'}
+                    {!isActive && poll.total_votes === 0 && ' · No votes (upload order fallback)'}
+                    {poll.status === 'tied' &&
+                      (poll.winning_option_id
+                        ? ' · Tie resolved — playing in upload sequence'
+                        : ' · Tie-breaker launched')}
                   </span>
                   {isActive && isHost && (
                     <button

@@ -39,6 +39,7 @@ export const createNotification = async (
     actorId = null,
     entityId = null,
     metadata = null,
+    dedupeAll = false,
   },
   { io = null, conn = db } = {}
 ) => {
@@ -46,13 +47,15 @@ export const createNotification = async (
   if (!uid || !type || !title || !message) return null;
 
   try {
-    // Prevent duplicate unread notification records for the same (user, type, entity)
+    // Prevent duplicate notification records for the same (user, type, entity).
+    // When dedupeAll is true, checks both read and unread records (ideal for invitations).
     if (entityId) {
       const [existing] = await conn.query(
         `SELECT n.*, u.name AS actor_name, u.avatar AS actor_avatar
          FROM notifications n
          LEFT JOIN users u ON u.id = n.actor_id
-         WHERE n.user_id = ? AND n.type = ? AND n.entity_id = ? AND n.is_read = FALSE
+         WHERE n.user_id = ? AND n.type = ? AND n.entity_id = ?
+           ${dedupeAll ? '' : 'AND n.is_read = FALSE'}
          ORDER BY n.id DESC
          LIMIT 1`,
         [uid, String(type).slice(0, 50), Number(entityId)]

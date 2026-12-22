@@ -191,6 +191,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
   const lastProgressSaveRef = useRef(0);
   const lastWatchTickRef = useRef(Date.now());
   const hasWatchedCurrentVideoRef = useRef(false);
+  const endedEmittedKeyRef = useRef('');
 
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
@@ -424,6 +425,14 @@ export default function RoomPage({ getFallbackBackRoute }) {
             ? `seeked to ${formatDuration(incoming.position_seconds)}`
             : incoming.action === 'select_platform'
             ? `shared ${incoming.platform_name || 'a streaming link'}`
+            : incoming.action === 'poll_winner_autoplay'
+            ? 'started the winning video'
+            : incoming.action === 'poll_tie_autoplay'
+            ? 'resolved tie — playing earliest uploaded video first'
+            : incoming.action === 'auto_sequence_start'
+            ? 'started playing in upload sequence'
+            : incoming.action === 'auto_next'
+            ? 'advanced to next video'
             : 'changed the video';
         showNotice(`${incoming.actorName} ${label}`);
       }
@@ -444,8 +453,9 @@ export default function RoomPage({ getFallbackBackRoute }) {
 
       if (!el || !incoming.video_id) return;
 
-      if (prevVideoId !== incoming.video_id) {
+      if (Number(prevVideoId) !== Number(incoming.video_id)) {
         hasWatchedCurrentVideoRef.current = false;
+        endedEmittedKeyRef.current = '';
         setAutoplayBlocked(false);
         setVideoError('');
         setVideoBuffering(false);
@@ -931,7 +941,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
     return () => clearInterval(timer);
   }, []);
 
-  const currentVideo = videos.find((v) => v.id === playbackState?.video_id) || null;
+  const currentVideo = videos.find((v) => Number(v.id) === Number(playbackState?.video_id)) || null;
   const myReadiness = readiness.find((r) => Number(r.user_id) === Number(user?.id));
   const readyCount = readiness.filter((r) => r.is_ready).length;
 
@@ -2256,10 +2266,16 @@ export default function RoomPage({ getFallbackBackRoute }) {
                       onEnded={() => {
                         setVideoBuffering(false);
                         savePersonalProgress(true);
-                        if (playbackState?.video_id) {
+                        const st = playbackStateRef.current;
+                        const activeVid = Number(st?.video_id || playbackState?.video_id || 0);
+                        const activeVer = Number(st?.version ?? playbackState?.version ?? 0);
+                        const emitKey = `${activeVid}:${activeVer}`;
+                        if (activeVid && endedEmittedKeyRef.current !== emitKey) {
+                          endedEmittedKeyRef.current = emitKey;
                           getSocket()?.emit('playback:ended', {
                             roomId: Number(roomId),
-                            videoId: Number(playbackState.video_id),
+                            videoId: activeVid,
+                            version: activeVer,
                           });
                         }
                       }}

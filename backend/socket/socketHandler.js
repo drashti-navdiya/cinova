@@ -13,7 +13,9 @@ import {
   getRoomMember,
   getRoomMembersWithStatus,
   getRoomVideos,
+  getRoomVideosByUploadSequence,
   groupReactionsList,
+  parseAutoQueue,
 } from '../services/roomService.js';
 import { setRoomPlatformStream } from '../services/platformService.js';
 import { parseAndValidatePlatformUrl } from '../utils/platformValidator.js';
@@ -153,12 +155,43 @@ export const registerSocketHandlers = (io) => {
         // Track host arrival for scheduled watch party no-show protection
         markScheduledPartyHostJoined(parsedRoomId, user.id, io).catch(() => {});
 
-        const [members, playbackState, chatReadWatermarks, polls] = await Promise.all([
+        let [members, playbackState, chatReadWatermarks, polls] = await Promise.all([
           getRoomMembersWithStatus(parsedRoomId),
           getPlaybackState(parsedRoomId),
           getChatReadWatermarks(parsedRoomId),
           getRoomPolls(parsedRoomId, user.id, 15),
         ]);
+
+        // Case 3: No active poll & no selected video yet -> auto-select first uploaded video in sequence
+        if (
+          playbackState &&
+          !playbackState.video_id &&
+          playbackState.source_type !== 'external' &&
+          !polls.some((p) => p.status === 'active') &&
+          access.room.visibility !== 'public' &&
+          access.room.auto_play_next !== 0 &&
+          access.room.auto_play_next !== false
+        ) {
+          const uploadOrdered = await getRoomVideosByUploadSequence(parsedRoomId);
+          if (uploadOrdered.length > 0) {
+            const firstVid = uploadOrdered[0];
+            const [upd] = await db.query(
+              `UPDATE playback_states
+               SET video_id = ?, source_type = 'uploaded', is_playing = TRUE,
+                   position_seconds = 0, updated_by = ?, version = version + 1
+               WHERE room_id = ? AND video_id IS NULL AND source_type != 'external'`,
+              [firstVid.id, user.id, parsedRoomId]
+            );
+            if (upd.affectedRows > 0) {
+              playbackState = await getPlaybackState(parsedRoomId);
+              io.to(`room:${parsedRoomId}`).emit('playback:sync', {
+                ...playbackState,
+                action: 'auto_sequence_start',
+                actorName: 'Upload Sequence',
+              });
+            }
+          }
+        }
         const readiness = playbackState?.video_id
           ? await getPlaybackReadiness(parsedRoomId, playbackState.video_id)
           : [];
@@ -298,7 +331,7 @@ export const registerSocketHandlers = (io) => {
         );
 
         await db.query(
-          `UPDATE rooms SET playlist_completed = FALSE WHERE id = ?`,
+          `UPDATE rooms SET playlist_completed = FALSE, auto_queue_json = NULL WHERE id = ?`,
           [parsedRoomId]
         ).catch(() => {});
 
@@ -508,6 +541,7 @@ export const registerSocketHandlers = (io) => {
             actorId: user.id,
             actorName: user.name,
           });
+          await db.query(`UPDATE rooms SET auto_queue_json = NULL WHERE id = ?`, [parsedRoomId]).catch(() => {});
           io.to(`room:${parsedRoomId}`).emit('chat:message', systemMsg);
 
           if (typeof ack === 'function') {
@@ -758,9 +792,10 @@ export const registerSocketHandlers = (io) => {
     registerCallSignalingHandlers(io, socket, user, verifyActiveRoomAccess);
 
     // =====================================================
-    // SMART CONTINUOUS PLAYLIST AUTO-ADVANCE
+    // AUTHORITATIVE CONTINUOUS PLAYLIST / POLL QUEUE AUTO-ADVANCE
     // =====================================================
-    socket.on('playback:ended', async ({ roomId, videoId }, ack) => {
+    socket.on('playback:ended', async ({ roomId, videoId, version = null }, ack) => {
+      let conn = null;
       try {
         const parsedRoomId = Number(roomId);
         const parsedVideoId = Number(videoId);
@@ -769,10 +804,10 @@ export const registerSocketHandlers = (io) => {
           return;
         }
 
-        // Prevent thundering herd when 50+ viewers finish the video at the exact same second
+        // Fast in-memory dedupe so simultaneous viewer completions never stampede the DB
         const cooldownKey = `${parsedRoomId}:${parsedVideoId}`;
         const lastAdv = endedAdvanceCooldown.get(cooldownKey) || 0;
-        if (Date.now() - lastAdv < 3500) {
+        if (Date.now() - lastAdv < 5000) {
           if (typeof ack === 'function') ack({ success: true, deduped: true });
           return;
         }
@@ -784,31 +819,78 @@ export const registerSocketHandlers = (io) => {
           return;
         }
 
-        const currentPlayback = await getPlaybackState(parsedRoomId);
-        if (!currentPlayback || Number(currentPlayback.video_id) !== parsedVideoId) {
+        // Lock playback_states + rooms row inside a transaction to strictly serialize transitions
+        conn = await db.getConnection();
+        await conn.beginTransaction();
+
+        const [psRows] = await conn.query(
+          `SELECT video_id, version, is_playing FROM playback_states WHERE room_id = ? LIMIT 1 FOR UPDATE`,
+          [parsedRoomId]
+        );
+        const lockedPlayback = psRows[0];
+        if (!lockedPlayback || Number(lockedPlayback.video_id) !== parsedVideoId) {
+          await conn.rollback();
+          if (typeof ack === 'function') ack({ success: true, stale: true });
+          return;
+        }
+        if (version !== null && Number(lockedPlayback.version) !== Number(version)) {
+          await conn.rollback();
           if (typeof ack === 'function') ack({ success: true, stale: true });
           return;
         }
 
+        const [roomRows] = await conn.query(
+          `SELECT auto_play_next, auto_queue_json FROM rooms WHERE id = ? LIMIT 1 FOR UPDATE`,
+          [parsedRoomId]
+        );
+        const lockedRoom = roomRows[0] || access.room;
         const autoPlayNext =
-          access.room.auto_play_next !== undefined ? Boolean(access.room.auto_play_next) : true;
-        const videos = await getRoomVideos(parsedRoomId);
-        const curIdx = videos.findIndex((v) => Number(v.id) === parsedVideoId);
+          lockedRoom.auto_play_next !== undefined ? Boolean(lockedRoom.auto_play_next) : true;
 
         if (!autoPlayNext) {
-          await db.query(
+          await conn.query(
             `UPDATE playback_states SET is_playing = FALSE, position_seconds = 0, version = version + 1 WHERE room_id = ?`,
             [parsedRoomId]
           );
+          await conn.commit();
           const pausedState = await getPlaybackState(parsedRoomId);
           io.to(`room:${parsedRoomId}`).emit('playback:sync', { ...pausedState, action: 'ended_pause' });
           if (typeof ack === 'function') ack({ success: true, advanced: false });
           return;
         }
 
-        const nextVideo = curIdx >= 0 && curIdx + 1 < videos.length ? videos[curIdx + 1] : null;
+        const uploadVideos = await getRoomVideosByUploadSequence(parsedRoomId, conn);
+        const regularVideos = await getRoomVideos(parsedRoomId, conn);
+        const autoQueueIds = parseAutoQueue(lockedRoom);
+
+        let nextVideo = null;
+        let isFromQueue = false;
+        let updatedQueue = autoQueueIds;
+
+        // Priority 1: Active poll/tie deterministic queue (poll winner or tied videos in upload sequence)
+        if (autoQueueIds.length > 0 && autoQueueIds.includes(parsedVideoId)) {
+          isFromQueue = true;
+          const qIdx = autoQueueIds.indexOf(parsedVideoId);
+          for (let i = qIdx + 1; i < autoQueueIds.length; i += 1) {
+            const candidate = uploadVideos.find((v) => Number(v.id) === Number(autoQueueIds[i]));
+            if (candidate) {
+              nextVideo = candidate;
+              break;
+            }
+          }
+          if (!nextVideo) {
+            updatedQueue = [];
+          }
+        } else {
+          // Priority 2: No active poll queue -> follow playlist / upload sequence
+          const curIdx = regularVideos.findIndex((v) => Number(v.id) === parsedVideoId);
+          if (curIdx >= 0 && curIdx + 1 < regularVideos.length) {
+            nextVideo = regularVideos[curIdx + 1];
+          }
+        }
+
         if (nextVideo) {
-          await db.query(
+          await conn.query(
             `UPDATE playback_states
              SET video_id = ?,
                  source_type = 'uploaded',
@@ -825,40 +907,55 @@ export const registerSocketHandlers = (io) => {
              WHERE room_id = ?`,
             [nextVideo.id, user.id, parsedRoomId]
           );
-          await db.query(`UPDATE rooms SET playlist_completed = FALSE WHERE id = ?`, [parsedRoomId]).catch(() => {});
+          await conn
+            .query(`UPDATE rooms SET playlist_completed = FALSE WHERE id = ?`, [parsedRoomId])
+            .catch(() => {});
+          await conn.commit();
 
           const [nextState, sysMsg] = await Promise.all([
             getPlaybackState(parsedRoomId),
             addSystemMessage(
               parsedRoomId,
-              `Auto-playing next video (#${nextVideo.playlist_order}): "${nextVideo.title}".`
+              isFromQueue
+                ? `Auto-playing next video in sequence: "${nextVideo.title}".`
+                : `Auto-playing next video (#${nextVideo.playlist_order}): "${nextVideo.title}".`
             ),
           ]);
 
           io.to(`room:${parsedRoomId}`).emit('playback:sync', {
             ...nextState,
             action: 'auto_next',
-            actorName: 'Playlist',
+            actorName: isFromQueue ? 'Auto Queue' : 'Playlist',
           });
           io.to(`room:${parsedRoomId}`).emit('room:playlist_state', {
             roomId: parsedRoomId,
             playlistCompleted: false,
             autoPlayNext: true,
+            autoQueue: updatedQueue,
           });
           io.to(`room:${parsedRoomId}`).emit('chat:message', sysMsg);
           if (typeof ack === 'function') ack({ success: true, advanced: true, nextVideo });
         } else {
-          // Last video finished: DO NOT restart automatically — show completed-playlist message
-          await db.query(
+          // Last video finished: pause cleanly and clear any completed poll/tie queue
+          await conn.query(
             `UPDATE playback_states SET is_playing = FALSE, version = version + 1 WHERE room_id = ?`,
             [parsedRoomId]
           );
-          await db.query(`UPDATE rooms SET playlist_completed = TRUE WHERE id = ?`, [parsedRoomId]).catch(() => {});
+          await conn
+            .query(
+              `UPDATE rooms SET playlist_completed = TRUE, auto_queue_json = NULL WHERE id = ?`,
+              [parsedRoomId]
+            )
+            .catch(() => {});
+          await conn.commit();
+
           const [endedState, sysMsg] = await Promise.all([
             getPlaybackState(parsedRoomId),
             addSystemMessage(
               parsedRoomId,
-              '🎉 Playlist completed! All scheduled videos have finished playing.'
+              isFromQueue
+                ? 'All queued poll videos have finished playing!'
+                : 'Playlist completed! All videos in sequence have finished playing.'
             ),
           ]);
           io.to(`room:${parsedRoomId}`).emit('playback:sync', {
@@ -869,17 +966,21 @@ export const registerSocketHandlers = (io) => {
             roomId: parsedRoomId,
             playlistCompleted: true,
             autoPlayNext: true,
+            autoQueue: [],
           });
           io.to(`room:${parsedRoomId}`).emit('room:playlist_completed', {
             roomId: parsedRoomId,
-            totalVideos: videos.length,
+            totalVideos: isFromQueue ? autoQueueIds.length : regularVideos.length,
           });
           io.to(`room:${parsedRoomId}`).emit('chat:message', sysMsg);
           if (typeof ack === 'function') ack({ success: true, advanced: false, playlistCompleted: true });
         }
       } catch (err) {
+        await conn?.rollback?.().catch(() => {});
         console.error('[Socket] playback:ended error:', err);
         if (typeof ack === 'function') ack({ success: false });
+      } finally {
+        conn?.release?.();
       }
     });
 

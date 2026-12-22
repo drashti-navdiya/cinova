@@ -322,6 +322,51 @@ export const getChatMessages = async (roomId, limit = 150, conn = db) => {
   }));
 };
 
+export const parseAutoQueue = (roomOrJson) => {
+  const raw = typeof roomOrJson === 'string' ? roomOrJson : roomOrJson?.auto_queue_json;
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((id) => Number(id))
+      .filter((id, idx, arr) => Number.isInteger(id) && id > 0 && arr.indexOf(id) === idx);
+  } catch {
+    return [];
+  }
+};
+
+export const getRoomVideosByUploadSequence = async (roomId, conn = db) => {
+  const [rows] = await conn.query(
+    `SELECT
+       v.id,
+       v.room_id,
+       v.uploaded_by,
+       v.title,
+       v.original_filename,
+       v.mime_type,
+       v.extension,
+       v.file_size,
+       v.duration_seconds,
+       COALESCE(v.playlist_order, 1) AS playlist_order,
+       v.thumbnail_url,
+       v.status,
+       v.uploaded_at,
+       u.name AS uploader_name,
+       u.avatar AS uploader_avatar
+     FROM videos v
+     JOIN users u ON u.id = v.uploaded_by
+     WHERE v.room_id = ? AND v.status = 'available'
+     ORDER BY v.uploaded_at ASC, v.id ASC`,
+    [roomId]
+  );
+  return rows.map((r, idx) => ({
+    ...r,
+    playlist_order: Number(r.playlist_order || idx + 1),
+    thumbnail_url: r.thumbnail_url || null,
+  }));
+};
+
 export const getRoomVideos = async (roomId, conn = db) => {
   let rows;
   try {
@@ -467,6 +512,7 @@ export const getFullRoomPayload = async (roomId, userId, conn = db) => {
       max_members: room.max_members ? Number(room.max_members) : null,
       auto_play_next: room.auto_play_next !== undefined ? Boolean(room.auto_play_next) : true,
       playlist_completed: Boolean(room.playlist_completed),
+      auto_queue: parseAutoQueue(room),
       max_videos_per_group: env.maxVideosPerGroup,
     },
     members,

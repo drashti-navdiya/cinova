@@ -5,8 +5,10 @@ import { createNotificationsForUsers } from '../services/notificationService.js'
 import { addSystemMessage } from '../services/roomService.js';
 import { getAcceptedBuddyIds } from '../services/buddyService.js';
 import {
-  formatPartyDateTimeForZone,
+  formatPartyDateForZone,
+  formatPartyTimeForZone,
   MAX_PARTY_CAPACITY,
+  runScheduledPartySweep,
   WAITING_ROOM_WINDOW_MINUTES,
 } from '../services/scheduleService.js';
 
@@ -480,19 +482,21 @@ export const createScheduledParty = async (req, res) => {
     await conn.commit();
 
     const io = req.app.get('io');
-    const formattedDateTime = formatPartyDateTimeForZone(parsedDate.getTime(), cleanTz);
+    const dateStr = formatPartyDateForZone(parsedDate.getTime(), cleanTz);
+    const timeStr = formatPartyTimeForZone(parsedDate.getTime(), cleanTz);
 
     if (validInviteIds.length > 0) {
       await createNotificationsForUsers(
         validInviteIds,
         {
           type: 'scheduled_party_invite',
-          title: 'Scheduled Watch Party Invite',
-          message: `${req.user.name} invited you to join a scheduled watch party: ${cleanTitle} (${formattedDateTime}).`,
+          title: 'Watch Party Invitation',
+          message: `${req.user.name} invited you to "${cleanTitle}" on ${dateStr} at ${timeStr}. Open to view details and RSVP.`,
           link: '/dashboard#scheduled-parties',
           roomId,
           actorId: req.user.id,
           entityId: partyId,
+          dedupeAll: true,
           metadata: {
             partyId,
             roomId,
@@ -501,6 +505,8 @@ export const createScheduledParty = async (req, res) => {
             partyTitle: cleanTitle,
             videoTitle: cleanVideoTitle,
             hostName: req.user.name,
+            scheduledDate: dateStr,
+            scheduledTime: timeStr,
             scheduledAtMs: parsedDate.getTime(),
             timezone: cleanTz,
           },
@@ -508,6 +514,9 @@ export const createScheduledParty = async (req, res) => {
         { io }
       );
     }
+
+    // Check immediately in case the party starts within 15 minutes
+    runScheduledPartySweep(io).catch(() => {});
 
     emitScheduleUpdate(io, [req.user.id, ...validInviteIds], { partyId, status: initialStatus });
 
@@ -634,7 +643,8 @@ export const rescheduleParty = async (req, res) => {
       [partyId]
     );
     const recipientIds = invites.map((i) => Number(i.user_id));
-    const formattedDateTime = formatPartyDateTimeForZone(parsedDate.getTime(), cleanTz);
+    const dateStr = formatPartyDateForZone(parsedDate.getTime(), cleanTz);
+    const timeStr = formatPartyTimeForZone(parsedDate.getTime(), cleanTz);
 
     if (recipientIds.length > 0) {
       await createNotificationsForUsers(
@@ -642,13 +652,15 @@ export const rescheduleParty = async (req, res) => {
         {
           type: 'scheduled_party_rescheduled',
           title: 'Watch Party Rescheduled',
-          message: `${req.user.name} rescheduled "${cleanTitle}" to ${formattedDateTime}.`,
+          message: `${req.user.name} rescheduled "${cleanTitle}" to ${dateStr} at ${timeStr}.`,
           link: '/dashboard#scheduled-parties',
           roomId: party.room_id || null,
           actorId: req.user.id,
           metadata: {
             partyId,
             partyTitle: cleanTitle,
+            scheduledDate: dateStr,
+            scheduledTime: timeStr,
             scheduledAtMs: parsedDate.getTime(),
             timezone: cleanTz,
           },
@@ -656,6 +668,8 @@ export const rescheduleParty = async (req, res) => {
         { io }
       );
     }
+
+    runScheduledPartySweep(io).catch(() => {});
 
     emitScheduleUpdate(io, [req.user.id, ...recipientIds], {
       partyId,
