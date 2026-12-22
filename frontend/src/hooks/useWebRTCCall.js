@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSocket } from '../services/socket';
 import {
-  acquireProcessedAudioStream,
-  buildOptimizedAudioConstraints,
+  acquireOptimizedCallMedia,
+  configureAudioSenderParameters,
   mergeUniqueTrackIntoStream,
   stopMediaStreamTracks,
   tuneOpusAudioSdp,
@@ -246,18 +246,7 @@ export function useWebRTCCall({ roomId, user }) {
       localStreamRef.current = null;
     }
 
-    const audioConstraints = buildOptimizedAudioConstraints();
-    const stream =
-      type === 'video'
-        ? await navigator.mediaDevices.getUserMedia({
-            audio: audioConstraints,
-            video: {
-              facingMode: requestedFacing,
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
-          })
-        : await acquireProcessedAudioStream();
+    const { stream } = await acquireOptimizedCallMedia(type, { requestedFacing });
     localStreamRef.current = stream;
     setLocalStream(stream);
     setIsMuted(false);
@@ -301,9 +290,13 @@ export function useWebRTCCall({ roomId, user }) {
       const pc = new RTCPeerConnection({ iceServers: buildIceServers() });
 
       if (localStreamRef.current) {
+        const addedKinds = new Set();
         localStreamRef.current.getTracks().forEach((track) => {
+          if (addedKinds.has(track.kind)) return;
+          addedKinds.add(track.kind);
           pc.addTrack(track, localStreamRef.current);
         });
+        configureAudioSenderParameters(pc, { voiceOnly: callTypeRef.current !== 'video' });
       }
 
       pc.onicecandidate = (event) => {
@@ -417,6 +410,7 @@ export function useWebRTCCall({ roomId, user }) {
           sdp: tuneOpusAudioSdp(answer.sdp, { voiceOnly: callTypeRef.current !== 'video' }),
         };
         await pc.setLocalDescription(tunedAnswer);
+        configureAudioSenderParameters(pc, { voiceOnly: callTypeRef.current !== 'video' });
         socket.emit('call:answer', {
           callId,
           targetUserId: Number(fromUserId),
@@ -640,12 +634,20 @@ export function useWebRTCCall({ roomId, user }) {
           for (const peer of existingPeers) {
             try {
               const pc = createPeerConnection(peer.id, ack.call.callId);
-              const offer = await pc.createOffer();
-              await pc.setLocalDescription(offer);
+              const offer = await pc.createOffer({
+                offerToReceiveAudio: true,
+                offerToReceiveVideo: type === 'video',
+              });
+              const tunedOffer = {
+                type: offer.type,
+                sdp: tuneOpusAudioSdp(offer.sdp, { voiceOnly: type !== 'video' }),
+              };
+              await pc.setLocalDescription(tunedOffer);
+              configureAudioSenderParameters(pc, { voiceOnly: type !== 'video' });
               socket.emit('call:offer', {
                 callId: ack.call.callId,
                 targetUserId: Number(peer.id),
-                sdp: offer,
+                sdp: tunedOffer,
               });
             } catch (err) {
               console.error('[WebRTC] Failed to create offer for peer:', peer.id, err);

@@ -67,10 +67,18 @@ function RemoteAudioPlayer({
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el) return undefined;
 
     const audioTrack = stream?.getAudioTracks?.().find((t) => t.readyState !== 'ended') || null;
     const nextTrackId = audioTrack?.id || null;
+
+    const attemptPlay = () => {
+      el.play().catch((err) => {
+        if (err?.name === 'NotAllowedError') {
+          onAutoplayBlocked?.();
+        }
+      });
+    };
 
     // Only swap srcObject when the actual audio track changes so video updates
     // or renegotiations never interrupt or duplicate active audio playback.
@@ -78,13 +86,20 @@ function RemoteAudioPlayer({
       boundTrackIdRef.current = nextTrackId;
       el.srcObject = audioTrack ? new MediaStream([audioTrack]) : null;
       if (audioTrack) {
-        el.play().catch((err) => {
-          if (err?.name === 'NotAllowedError') {
-            onAutoplayBlocked?.();
-          }
-        });
+        attemptPlay();
       }
     }
+
+    if (audioTrack) {
+      const handleUnmute = () => {
+        if (el.paused) attemptPlay();
+      };
+      audioTrack.addEventListener?.('unmute', handleUnmute);
+      return () => {
+        audioTrack.removeEventListener?.('unmute', handleUnmute);
+      };
+    }
+    return undefined;
   }, [stream, onAutoplayBlocked]);
 
   useEffect(() => {
@@ -116,14 +131,102 @@ function RemoteAudioPlayer({
     };
   }, []);
 
+  // Avoid display:none so mobile browsers/WebViews do not deprioritize remote audio
   return (
     <audio
       ref={ref}
       autoPlay
       playsInline
+      aria-hidden="true"
       data-cinova-call-audio="true"
-      className="hidden"
+      style={{
+        position: 'fixed',
+        width: 0,
+        height: 0,
+        opacity: 0,
+        pointerEvents: 'none',
+      }}
     />
+  );
+}
+
+const NOISE_MODE_OPTIONS = [
+  { id: 'natural', label: 'Natural', hint: 'Minimal filtering for quiet rooms' },
+  { id: 'balanced', label: 'Balanced', hint: 'Best for laptops & mobile calls' },
+  { id: 'strong', label: 'Strong', hint: 'Extra reduction for fans & crowds' },
+];
+
+function MicLevelMeter({ stream, muted }) {
+  const [level, setLevel] = useState(0);
+
+  useEffect(() => {
+    if (!stream || muted || typeof window === 'undefined') {
+      setLevel(0);
+      return undefined;
+    }
+    const audioTrack = stream.getAudioTracks?.().find((t) => t.readyState === 'live');
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!audioTrack || !AudioCtx) {
+      setLevel(0);
+      return undefined;
+    }
+
+    let ctx = null;
+    let timer = null;
+    try {
+      ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      const source = ctx.createMediaStreamSource(new MediaStream([audioTrack]));
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+
+      timer = setInterval(() => {
+        if (ctx.state !== 'running') return;
+        analyser.getByteTimeDomainData(data);
+        let sumSq = 0;
+        for (let i = 0; i < data.length; i += 1) {
+          const v = (data[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / data.length);
+        setLevel(Math.min(100, Math.round(rms * 380)));
+      }, 60);
+
+      return () => {
+        if (timer) clearInterval(timer);
+        try {
+          source.disconnect();
+          analyser.disconnect();
+        } catch {
+          // ignore
+        }
+        ctx.close().catch(() => {});
+      };
+    } catch {
+      ctx?.close?.().catch(() => {});
+      return undefined;
+    }
+  }, [stream, muted]);
+
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between text-[10px]">
+        <span className="text-[#8896AB]">Mic Input Level</span>
+        <span className="font-mono text-[#A1AAB8]">{muted ? 'Muted' : `${level}%`}</span>
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#131D2D]">
+        <div
+          className={`h-full rounded-full transition-all duration-75 ${
+            muted ? 'bg-red-500/50' : level > 80 ? 'bg-amber-400' : 'bg-emerald-400'
+          }`}
+          style={{ width: `${muted ? 0 : level}%` }}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -149,13 +252,29 @@ function AudioControlsPanel({
   audioInputDevices,
   selectedAudioInputId,
   onSelectAudioInput,
+  noiseReductionMode,
+  onChangeNoiseReductionMode,
   audioProcessingInfo,
+  localStream,
+  isMuted,
   audioOutputDevices,
   selectedAudioOutputId,
   onSelectAudioOutput,
   audioOutputSupported,
   onClose,
 }) {
+  const activeBadges = [
+    { label: 'Echo Cancel', active: audioProcessingInfo?.echoCancellation },
+    { label: 'Noise Suppress', active: audioProcessingInfo?.noiseSuppression },
+    { label: 'Auto Gain', active: audioProcessingInfo?.autoGainControl },
+  ];
+  if (audioProcessingInfo?.supportedFlags?.voiceIsolation) {
+    activeBadges.push({ label: 'Voice Isolation', active: audioProcessingInfo.voiceIsolation });
+  }
+  if (audioProcessingInfo?.highPassActive) {
+    activeBadges.push({ label: 'Voice Filter', active: true });
+  }
+
   return (
     <div className="animate-scale-pop absolute bottom-20 left-1/2 z-30 w-[calc(100%-1.5rem)] max-w-xs -translate-x-1/2 rounded-2xl border border-[#008CFF] bg-[#101827] p-4 shadow-xl">
       <div className="mb-3 flex items-center justify-between border-b border-[#263449] pb-2">
@@ -173,17 +292,42 @@ function AudioControlsPanel({
       </div>
 
       <div className="space-y-3">
+        <div>
+          <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#8896AB]">
+            Noise Suppression Mode
+          </p>
+          <div className="grid grid-cols-3 gap-1">
+            {NOISE_MODE_OPTIONS.map((opt) => {
+              const selected = noiseReductionMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  title={opt.hint}
+                  onClick={() => onChangeNoiseReductionMode?.(opt.id)}
+                  className={`rounded-lg border px-2 py-1.5 text-[10px] font-bold transition-colors ${
+                    selected
+                      ? 'border-[#00B7FF] bg-[#008CFF] text-white'
+                      : 'border-[#263449] bg-[#050B18] text-[#A1AAB8] hover:border-[#008CFF] hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-[10px] text-[#8896AB]">
+            {NOISE_MODE_OPTIONS.find((o) => o.id === noiseReductionMode)?.hint}
+          </p>
+        </div>
+
         {audioProcessingInfo?.available && (
-          <div className="rounded-xl border border-[#1B263B] bg-[#050B18] p-2.5">
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#8896AB]">
+          <div className="rounded-xl border border-[#1B263B] bg-[#050B18] p-2.5 space-y-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#8896AB]">
               Active Voice Processing
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {[
-                { label: 'Echo Cancel', active: audioProcessingInfo.echoCancellation },
-                { label: 'Noise Suppress', active: audioProcessingInfo.noiseSuppression },
-                { label: 'Auto Gain', active: audioProcessingInfo.autoGainControl },
-              ].map((item) => (
+              {activeBadges.map((item) => (
                 <span
                   key={item.label}
                   className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${
@@ -196,6 +340,12 @@ function AudioControlsPanel({
                 </span>
               ))}
             </div>
+            <MicLevelMeter stream={localStream} muted={isMuted} />
+            {audioProcessingInfo.warnings?.length > 0 && (
+              <p className="text-[10px] leading-snug text-amber-300">
+                {audioProcessingInfo.warnings[0]}
+              </p>
+            )}
           </div>
         )}
 
@@ -547,6 +697,8 @@ export default function CallOverlay() {
     audioInputDevices,
     selectedAudioInputId,
     switchAudioInput,
+    noiseReductionMode,
+    setNoiseReductionMode,
     audioProcessingInfo,
     audioBlocked,
     setAudioBlocked,
@@ -984,7 +1136,11 @@ export default function CallOverlay() {
                   audioInputDevices={audioInputDevices}
                   selectedAudioInputId={selectedAudioInputId}
                   onSelectAudioInput={switchAudioInput}
+                  noiseReductionMode={noiseReductionMode}
+                  onChangeNoiseReductionMode={setNoiseReductionMode}
                   audioProcessingInfo={audioProcessingInfo}
+                  localStream={localStream}
+                  isMuted={isMuted}
                   audioOutputDevices={audioOutputDevices}
                   selectedAudioOutputId={selectedAudioOutputId}
                   onSelectAudioOutput={setSelectedAudioOutputId}
@@ -1391,6 +1547,58 @@ export default function CallOverlay() {
                       {isSpeakerOff ? '0%' : `${Math.round(remoteVolume * 100)}%`}
                     </span>
                   </div>
+
+                  <div className="grid grid-cols-3 gap-1">
+                    {NOISE_MODE_OPTIONS.map((opt) => {
+                      const selected = noiseReductionMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          title={opt.hint}
+                          onClick={() => setNoiseReductionMode?.(opt.id)}
+                          className={`rounded-lg border px-1.5 py-1 text-[9px] font-bold transition-colors ${
+                            selected
+                              ? 'border-[#00B7FF] bg-[#008CFF] text-white'
+                              : 'border-[#263449] bg-[#101827] text-[#A1AAB8] hover:border-[#008CFF] hover:text-white'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {audioProcessingInfo?.available && (
+                    <div className="flex flex-wrap gap-1">
+                      {[
+                        { label: 'AEC', title: 'Echo Cancellation', active: audioProcessingInfo.echoCancellation },
+                        { label: 'NS', title: 'Noise Suppression', active: audioProcessingInfo.noiseSuppression },
+                        { label: 'AGC', title: 'Auto Gain Control', active: audioProcessingInfo.autoGainControl },
+                        ...(audioProcessingInfo.highPassActive
+                          ? [{ label: 'Filter', title: 'Voice-Band Filter & Soft Expander', active: true }]
+                          : []),
+                      ].map((item) => (
+                        <span
+                          key={item.label}
+                          title={`${item.title}: ${item.active ? 'ON' : 'Unavailable'}`}
+                          className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold ${
+                            item.active
+                              ? 'border-emerald-500/45 bg-[#071f17] text-emerald-300'
+                              : 'border-[#263449] bg-[#101827] text-[#8896AB]'
+                          }`}
+                        >
+                          {item.label}: {item.active ? 'ON' : 'N/A'}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {audioProcessingInfo?.warnings?.length > 0 && (
+                    <p className="text-[10px] leading-snug text-amber-300">
+                      {audioProcessingInfo.warnings[0]}
+                    </p>
+                  )}
 
                   {audioInputDevices?.length > 0 && (
                     <select

@@ -11,13 +11,31 @@ import { getSocket } from '../services/socket';
 import { useAuth } from './AuthContext';
 import { createVideoFilterProcessor, DEFAULT_FILTER_ADJUSTMENTS } from '../utils/videoFilters';
 import {
+  DEFAULT_NOISE_REDUCTION_MODE,
+  NOISE_REDUCTION_MODES,
+  acquireOptimizedCallMedia,
   acquireProcessedAudioStream,
-  buildOptimizedAudioConstraints,
+  configureAudioSenderParameters,
+  createVoiceAudioProcessor,
+  findSenderByKind,
   getAudioProcessingStatus,
   mergeUniqueTrackIntoStream,
   stopMediaStreamTracks,
   tuneOpusAudioSdp,
+  verifyAndEnforceAudioConstraints,
 } from '../utils/audioUtils';
+
+const NOISE_MODE_STORAGE_KEY = 'cinova_noise_reduction_mode';
+
+const loadSavedNoiseReductionMode = () => {
+  try {
+    const saved = localStorage.getItem(NOISE_MODE_STORAGE_KEY);
+    if (saved && NOISE_REDUCTION_MODES.includes(saved)) return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_NOISE_REDUCTION_MODE;
+};
 
 const CallContext = createContext(null);
 
@@ -144,7 +162,10 @@ export function CallProvider({ children }) {
   const [audioOutputSupported, setAudioOutputSupported] = useState(false);
   const [audioInputDevices, setAudioInputDevices] = useState([]);
   const [selectedAudioInputId, setSelectedAudioInputId] = useState('');
-  const [audioProcessingInfo, setAudioProcessingInfo] = useState(() => getAudioProcessingStatus(null));
+  const [noiseReductionMode, setNoiseReductionModeState] = useState(loadSavedNoiseReductionMode);
+  const [audioProcessingInfo, setAudioProcessingInfo] = useState(() =>
+    getAudioProcessingStatus(null, { noiseReductionMode: loadSavedNoiseReductionMode() })
+  );
   const [audioBlocked, setAudioBlocked] = useState(false);
 
   const [isScreenSharing, setIsScreenSharing] = useState(false);
@@ -173,6 +194,9 @@ export function CallProvider({ children }) {
   const localStreamRef = useRef(null); // Stream currently displayed/sent (camera or filtered or screen)
   const screenStreamRef = useRef(null);
   const filterProcessorRef = useRef(null);
+  const audioProcessorRef = useRef(null);
+  const cleaningUpRef = useRef(false);
+  const recoverMicRef = useRef(null);
   const activeFilterRef = useRef('none');
   const filterIntensityRef = useRef(0.8);
   const filterAdjustmentsRef = useRef({ ...DEFAULT_FILTER_ADJUSTMENTS });
@@ -180,6 +204,7 @@ export function CallProvider({ children }) {
   const isVideoOffRef = useRef(false);
   const isScreenSharingRef = useRef(false);
   const selectedAudioInputIdRef = useRef('');
+  const noiseReductionModeRef = useRef(loadSavedNoiseReductionMode());
   const iceServersRef = useRef(getInitialIceServers());
   const peersRef = useRef(new Map());
   const pendingIceRef = useRef(new Map());
@@ -201,6 +226,7 @@ export function CallProvider({ children }) {
   useEffect(() => { isVideoOffRef.current = isVideoOff; }, [isVideoOff]);
   useEffect(() => { isScreenSharingRef.current = isScreenSharing; }, [isScreenSharing]);
   useEffect(() => { selectedAudioInputIdRef.current = selectedAudioInputId; }, [selectedAudioInputId]);
+  useEffect(() => { noiseReductionModeRef.current = noiseReductionMode; }, [noiseReductionMode]);
 
   // Fetch server-configured ICE/TURN servers when logged in
   useEffect(() => {
@@ -239,6 +265,15 @@ export function CallProvider({ children }) {
       setCanSwitchCamera(videoInputs.length > 1 || isTouchMobile);
       setAudioInputDevices(audioInputs);
       setAudioOutputDevices(audioOutputs);
+      // Clear stale selected microphone ID if that device (e.g. Bluetooth headset) disconnected
+      if (
+        selectedAudioInputIdRef.current &&
+        audioInputs.length > 0 &&
+        !audioInputs.some((d) => d.deviceId === selectedAudioInputIdRef.current)
+      ) {
+        selectedAudioInputIdRef.current = '';
+        setSelectedAudioInputId('');
+      }
     } catch {
       setCanSwitchCamera(isTouchMobile);
     }
@@ -284,15 +319,31 @@ export function CallProvider({ children }) {
     return undefined;
   }, [incomingCall, callState]);
 
+  const destroyAudioProcessor = useCallback(() => {
+    if (audioProcessorRef.current) {
+      audioProcessorRef.current.destroy();
+      audioProcessorRef.current = null;
+    }
+  }, []);
+
+  const getActiveAudioTracks = useCallback(() => {
+    if (audioProcessorRef.current?.outputTrack?.readyState === 'live') {
+      return [audioProcessorRef.current.outputTrack];
+    }
+    return rawCameraStreamRef.current?.getAudioTracks?.().filter((t) => t.readyState !== 'ended') || [];
+  }, []);
+
   const replaceAudioTrackOnPeers = useCallback(async (track) => {
+    const voiceOnly = callTypeRef.current !== 'video';
     for (const pc of peersRef.current.values()) {
       try {
-        const sender = pc.getSenders().find((s) => s.track?.kind === 'audio');
+        const sender = findSenderByKind(pc, 'audio');
         if (sender && track) {
           await sender.replaceTrack(track);
         } else if (!sender && track && localStreamRef.current) {
           pc.addTrack(track, localStreamRef.current);
         }
+        await configureAudioSenderParameters(pc, { voiceOnly });
       } catch (err) {
         console.warn('[WebRTC] replaceAudioTrack warning:', err?.message);
       }
@@ -302,7 +353,7 @@ export function CallProvider({ children }) {
   const replaceVideoTrackOnPeers = useCallback(async (track) => {
     for (const pc of peersRef.current.values()) {
       try {
-        const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
+        const sender = findSenderByKind(pc, 'video');
         if (sender && track) {
           await sender.replaceTrack(track);
         }
@@ -312,6 +363,62 @@ export function CallProvider({ children }) {
     }
   }, []);
 
+  const attachAudioRecoveryListener = useCallback((rawTrack) => {
+    if (!rawTrack) return;
+    rawTrack.onended = () => {
+      if (cleaningUpRef.current) return;
+      if (!ACTIVE_CALL_STATES.includes(callStateRef.current)) return;
+      // Microphone unexpectedly ended (e.g. Bluetooth headset disconnected on mobile)
+      selectedAudioInputIdRef.current = '';
+      setSelectedAudioInputId('');
+      recoverMicRef.current?.('');
+    };
+  }, []);
+
+  const buildProcessedLocalStream = useCallback(
+    async (rawStream, modeOverride = null) => {
+      const mode = modeOverride || noiseReductionModeRef.current;
+      destroyAudioProcessor();
+
+      const rawAudioTrack = rawStream?.getAudioTracks?.()[0];
+      if (rawAudioTrack) {
+        rawAudioTrack.enabled = !isMutedRef.current;
+        attachAudioRecoveryListener(rawAudioTrack);
+      }
+
+      let outgoingAudioTrack = rawAudioTrack || null;
+      let highPassActive = false;
+      let softExpanderActive = false;
+
+      if (rawAudioTrack) {
+        const proc = await createVoiceAudioProcessor(rawStream, { noiseReductionMode: mode });
+        if (proc && proc.outputTrack) {
+          proc.setEnabled(!isMutedRef.current);
+          audioProcessorRef.current = proc;
+          outgoingAudioTrack = proc.outputTrack;
+          highPassActive = true;
+          softExpanderActive = true;
+        }
+      }
+
+      const videoTracks = rawStream?.getVideoTracks?.() || [];
+      const outgoingTracks = [];
+      if (outgoingAudioTrack) outgoingTracks.push(outgoingAudioTrack);
+      videoTracks.forEach((t) => outgoingTracks.push(t));
+
+      const outgoingStream = new MediaStream(outgoingTracks);
+      // Read hardware/browser settings from rawStream (destination tracks do not expose EC/NS/AGC)
+      const status = getAudioProcessingStatus(rawStream, {
+        noiseReductionMode: mode,
+        highPassActive,
+        softExpanderActive,
+      });
+
+      return { outgoingStream, status };
+    },
+    [attachAudioRecoveryListener, destroyAudioProcessor]
+  );
+
   const destroyFilterProcessor = useCallback(() => {
     if (filterProcessorRef.current) {
       filterProcessorRef.current.destroy();
@@ -320,6 +427,7 @@ export function CallProvider({ children }) {
   }, []);
 
   const cleanupMediaAndPeers = useCallback(() => {
+    cleaningUpRef.current = true;
     for (const timer of iceRestartTimersRef.current.values()) {
       clearTimeout(timer);
     }
@@ -349,6 +457,7 @@ export function CallProvider({ children }) {
     pendingSignalsRef.current = [];
 
     destroyFilterProcessor();
+    destroyAudioProcessor();
 
     if (screenStreamRef.current) {
       stopMediaStreamTracks(screenStreamRef.current);
@@ -356,6 +465,9 @@ export function CallProvider({ children }) {
     }
 
     if (rawCameraStreamRef.current) {
+      rawCameraStreamRef.current.getAudioTracks().forEach((t) => {
+        t.onended = null;
+      });
       stopMediaStreamTracks(rawCameraStreamRef.current);
       rawCameraStreamRef.current = null;
     }
@@ -372,7 +484,9 @@ export function CallProvider({ children }) {
     });
 
     setLocalStream(null);
-    setAudioProcessingInfo(getAudioProcessingStatus(null));
+    setAudioProcessingInfo(
+      getAudioProcessingStatus(null, { noiseReductionMode: noiseReductionModeRef.current })
+    );
     setParticipants([]);
     setIsMuted(false);
     setIsVideoOff(false);
@@ -383,7 +497,7 @@ export function CallProvider({ children }) {
     setTheaterMinimized(false);
     setWidgetCollapsed(false);
     startingCallLockRef.current = false;
-  }, [destroyFilterProcessor]);
+  }, [destroyAudioProcessor, destroyFilterProcessor]);
 
   const scheduleIdleReset = useCallback((delayMs = 2800) => {
     if (disconnectResetTimerRef.current) {
@@ -430,8 +544,14 @@ export function CallProvider({ children }) {
         throw new Error('Camera/microphone access requires HTTPS or localhost.');
       }
 
+      cleaningUpRef.current = true;
+      destroyAudioProcessor();
+
       // Stop any stale local tracks before acquiring a fresh stream (prevents duplicate mic captures)
       if (rawCameraStreamRef.current) {
+        rawCameraStreamRef.current.getAudioTracks().forEach((t) => {
+          t.onended = null;
+        });
         stopMediaStreamTracks(rawCameraStreamRef.current);
         rawCameraStreamRef.current = null;
       }
@@ -440,64 +560,35 @@ export function CallProvider({ children }) {
         localStreamRef.current = null;
       }
 
-      const audioConstraints = buildOptimizedAudioConstraints(selectedAudioInputIdRef.current);
-
-      let stream;
-      if (type === 'video') {
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            audio: audioConstraints,
-            video: {
-              facingMode: requestedFacing,
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
-          });
-        } catch (err) {
-          // Graceful retry with basic video constraints if HD or audio constraint is Overconstrained
-          if (err?.name === 'OverconstrainedError' || err?.name === 'TypeError') {
-            try {
-              stream = await navigator.mediaDevices.getUserMedia({
-                audio: true,
-                video: true,
-              });
-            } catch (retryErr) {
-              if (retryErr?.name === 'NotFoundError' || retryErr?.name === 'NotReadableError') {
-                stream = await acquireProcessedAudioStream(selectedAudioInputIdRef.current);
-                setCallError('Camera unavailable — joined with microphone only.');
-              } else {
-                throw retryErr;
-              }
-            }
-          } else if (err?.name === 'NotFoundError' || err?.name === 'NotReadableError') {
-            // Camera missing or busy — fall back to audio-only so user can still join call
-            stream = await acquireProcessedAudioStream(selectedAudioInputIdRef.current);
-            setCallError('Camera unavailable — joined with microphone only.');
-          } else {
-            throw err;
-          }
-        }
-      } else {
-        stream = await acquireProcessedAudioStream(selectedAudioInputIdRef.current);
-      }
-
-      // Apply current mute state defensively (never transmit audio if muted)
-      stream.getAudioTracks().forEach((track) => {
-        track.enabled = !isMutedRef.current;
+      const { stream: rawStream, fallbackNotice } = await acquireOptimizedCallMedia(type, {
+        requestedFacing,
+        deviceId: selectedAudioInputIdRef.current,
+        noiseReductionMode: noiseReductionModeRef.current,
       });
 
-      const hasVideo = stream.getVideoTracks().length > 0;
-      rawCameraStreamRef.current = stream;
-      localStreamRef.current = stream;
-      setLocalStream(stream);
-      setAudioProcessingInfo(getAudioProcessingStatus(stream));
+      if (fallbackNotice) {
+        setCallError(fallbackNotice);
+      }
+
+      cleaningUpRef.current = false;
+
+      const { outgoingStream, status } = await buildProcessedLocalStream(
+        rawStream,
+        noiseReductionModeRef.current
+      );
+
+      const hasVideo = rawStream.getVideoTracks().length > 0;
+      rawCameraStreamRef.current = rawStream;
+      localStreamRef.current = outgoingStream;
+      setLocalStream(outgoingStream);
+      setAudioProcessingInfo(status);
       setIsMuted(Boolean(isMutedRef.current));
       setIsVideoOff(!hasVideo);
 
       refreshMediaDevices();
-      return stream;
+      return outgoingStream;
     },
-    [refreshMediaDevices]
+    [buildProcessedLocalStream, destroyAudioProcessor, refreshMediaDevices]
   );
 
   const flushPendingIceCandidates = useCallback(async (peerUserId, pc) => {
@@ -564,6 +655,7 @@ export function CallProvider({ children }) {
           addedKinds.add(track.kind);
           pc.addTrack(track, localStreamRef.current);
         });
+        configureAudioSenderParameters(pc, { voiceOnly: callTypeRef.current !== 'video' });
       }
 
       pc.onicecandidate = (event) => {
@@ -763,6 +855,7 @@ export function CallProvider({ children }) {
           sdp: tuneOpusAudioSdp(answer.sdp, { voiceOnly: callTypeRef.current !== 'video' }),
         };
         await pc.setLocalDescription(tunedAnswer);
+        configureAudioSenderParameters(pc, { voiceOnly: callTypeRef.current !== 'video' });
         socket.emit('call:answer', {
           callId,
           targetUserId: Number(fromUserId),
@@ -1031,18 +1124,36 @@ export function CallProvider({ children }) {
           for (const sig of queued) {
             if (sig.kind === 'offer') {
               const pc = createPeerConnection(sig.fromUserId, sig.callId);
+              if (localStreamRef.current) {
+                const existingSenders = pc.getSenders();
+                for (const track of localStreamRef.current.getTracks()) {
+                  if (!existingSenders.some((s) => s.track && s.track.kind === track.kind)) {
+                    try {
+                      pc.addTrack(track, localStreamRef.current);
+                    } catch {
+                      // ignore duplicate track error
+                    }
+                  }
+                }
+              }
+              const voiceOnly = callTypeRef.current !== 'video';
               pc.setRemoteDescription(new RTCSessionDescription(sig.sdp))
                 .then(() => flushPendingIceCandidates(Number(sig.fromUserId), pc))
                 .then(() => pc.createAnswer())
-                .then((ans) =>
-                  pc.setLocalDescription(ans).then(() => {
+                .then((ans) => {
+                  const tunedAnswer = {
+                    type: ans.type,
+                    sdp: tuneOpusAudioSdp(ans.sdp, { voiceOnly }),
+                  };
+                  return pc.setLocalDescription(tunedAnswer).then(() => {
+                    configureAudioSenderParameters(pc, { voiceOnly });
                     socket.emit('call:answer', {
                       callId: sig.callId,
                       targetUserId: Number(sig.fromUserId),
-                      sdp: ans,
+                      sdp: tunedAnswer,
                     });
-                  })
-                )
+                  });
+                })
                 .catch(() => {});
             } else if (sig.kind === 'ice') {
               const list = pendingIceRef.current.get(Number(sig.fromUserId)) || [];
@@ -1138,6 +1249,7 @@ export function CallProvider({ children }) {
                 sdp: tuneOpusAudioSdp(offer.sdp, { voiceOnly: type !== 'video' }),
               };
               await pc.setLocalDescription(tunedOffer);
+              configureAudioSenderParameters(pc, { voiceOnly: type !== 'video' });
               socket.emit('call:offer', {
                 callId: ack.call.callId,
                 targetUserId: Number(peer.id),
@@ -1214,6 +1326,7 @@ export function CallProvider({ children }) {
         track.enabled = !nextMuted;
       });
     });
+    audioProcessorRef.current?.setEnabled(!nextMuted);
     setIsMuted(nextMuted);
     emitMediaState({ muted: nextMuted });
   }, [emitMediaState]);
@@ -1226,35 +1339,149 @@ export function CallProvider({ children }) {
       if (!rawCameraStreamRef.current && !localStreamRef.current) return;
 
       try {
-        const newAudioStream = await acquireProcessedAudioStream(deviceId);
+        const newAudioStream = await acquireProcessedAudioStream(deviceId, {
+          noiseReductionMode: noiseReductionModeRef.current,
+        });
         const newAudioTrack = newAudioStream.getAudioTracks()[0];
         if (!newAudioTrack) return;
 
         // Strictly respect current mute state on the new microphone track
         newAudioTrack.enabled = !isMutedRef.current;
+        attachAudioRecoveryListener(newAudioTrack);
+
+        destroyAudioProcessor();
 
         const targetRaw = rawCameraStreamRef.current;
         if (targetRaw) {
           targetRaw.getAudioTracks().forEach((oldTrack) => {
+            oldTrack.onended = null;
             targetRaw.removeTrack(oldTrack);
             oldTrack.stop();
           });
           targetRaw.addTrack(newAudioTrack);
         }
 
+        let outgoingAudioTrack = newAudioTrack;
+        let highPassActive = false;
+        let softExpanderActive = false;
+        const proc = await createVoiceAudioProcessor(newAudioStream, {
+          noiseReductionMode: noiseReductionModeRef.current,
+        });
+        if (proc && proc.outputTrack) {
+          proc.setEnabled(!isMutedRef.current);
+          audioProcessorRef.current = proc;
+          outgoingAudioTrack = proc.outputTrack;
+          highPassActive = true;
+          softExpanderActive = true;
+        }
+
         const currentVideoTracks = localStreamRef.current?.getVideoTracks?.() || [];
-        const combined = new MediaStream([newAudioTrack, ...currentVideoTracks]);
+        const combined = new MediaStream([outgoingAudioTrack, ...currentVideoTracks]);
         localStreamRef.current = combined;
         setLocalStream(combined);
-        setAudioProcessingInfo(getAudioProcessingStatus(combined));
-        await replaceAudioTrackOnPeers(newAudioTrack);
+        setAudioProcessingInfo(
+          getAudioProcessingStatus(targetRaw || newAudioStream, {
+            noiseReductionMode: noiseReductionModeRef.current,
+            highPassActive,
+            softExpanderActive,
+          })
+        );
+        await replaceAudioTrackOnPeers(outgoingAudioTrack);
         setCallError((prev) => (prev?.includes('microphone') ? '' : prev));
         refreshMediaDevices();
       } catch (err) {
         setCallError(getMediaErrorMessage(err, 'voice'));
       }
     },
-    [replaceAudioTrackOnPeers, refreshMediaDevices]
+    [attachAudioRecoveryListener, destroyAudioProcessor, replaceAudioTrackOnPeers, refreshMediaDevices]
+  );
+
+  useEffect(() => {
+    recoverMicRef.current = switchAudioInput;
+  }, [switchAudioInput]);
+
+  const setNoiseReductionMode = useCallback(
+    async (nextMode) => {
+      const valid = NOISE_REDUCTION_MODES.includes(nextMode)
+        ? nextMode
+        : DEFAULT_NOISE_REDUCTION_MODE;
+      setNoiseReductionModeState(valid);
+      noiseReductionModeRef.current = valid;
+      try {
+        localStorage.setItem(NOISE_MODE_STORAGE_KEY, valid);
+      } catch {
+        // ignore storage errors
+      }
+
+      const rawStream = rawCameraStreamRef.current;
+      const rawAudioTrack = rawStream?.getAudioTracks?.()[0];
+      if (!rawStream || !rawAudioTrack) {
+        setAudioProcessingInfo(getAudioProcessingStatus(null, { noiseReductionMode: valid }));
+        return;
+      }
+
+      // Re-verify native constraints (e.g. voiceIsolation toggle) without dropping call audio
+      await verifyAndEnforceAudioConstraints(rawStream, { noiseReductionMode: valid });
+
+      if (valid === 'natural') {
+        destroyAudioProcessor();
+        rawAudioTrack.enabled = !isMutedRef.current;
+        const videoTracks = localStreamRef.current?.getVideoTracks?.() || [];
+        const combined = new MediaStream([rawAudioTrack, ...videoTracks]);
+        localStreamRef.current = combined;
+        setLocalStream(combined);
+        await replaceAudioTrackOnPeers(rawAudioTrack);
+        setAudioProcessingInfo(
+          getAudioProcessingStatus(rawStream, {
+            noiseReductionMode: valid,
+            highPassActive: false,
+            softExpanderActive: false,
+          })
+        );
+        return;
+      }
+
+      if (audioProcessorRef.current) {
+        // Live parameter update — zero track swap and zero interruption!
+        audioProcessorRef.current.setMode(valid);
+        setAudioProcessingInfo(
+          getAudioProcessingStatus(rawStream, {
+            noiseReductionMode: valid,
+            highPassActive: true,
+            softExpanderActive: true,
+          })
+        );
+        return;
+      }
+
+      // Switching from 'natural' into 'balanced' / 'strong'
+      const proc = await createVoiceAudioProcessor(rawStream, { noiseReductionMode: valid });
+      if (proc && proc.outputTrack) {
+        proc.setEnabled(!isMutedRef.current);
+        audioProcessorRef.current = proc;
+        const videoTracks = localStreamRef.current?.getVideoTracks?.() || [];
+        const combined = new MediaStream([proc.outputTrack, ...videoTracks]);
+        localStreamRef.current = combined;
+        setLocalStream(combined);
+        await replaceAudioTrackOnPeers(proc.outputTrack);
+        setAudioProcessingInfo(
+          getAudioProcessingStatus(rawStream, {
+            noiseReductionMode: valid,
+            highPassActive: true,
+            softExpanderActive: true,
+          })
+        );
+      } else {
+        setAudioProcessingInfo(
+          getAudioProcessingStatus(rawStream, {
+            noiseReductionMode: valid,
+            highPassActive: false,
+            softExpanderActive: false,
+          })
+        );
+      }
+    },
+    [destroyAudioProcessor, replaceAudioTrackOnPeers]
   );
 
   const toggleSpeaker = useCallback(() => {
@@ -1304,7 +1531,7 @@ export function CallProvider({ children }) {
       if (!mergedAdj.enabled || (nextFilter === 'none' && !hasCustomSliders)) {
         destroyFilterProcessor();
         rawVideoTrack.enabled = !isVideoOffRef.current;
-        const audioTracks = rawStream.getAudioTracks();
+        const audioTracks = getActiveAudioTracks();
         const combined = new MediaStream([...audioTracks, rawVideoTrack]);
         localStreamRef.current = combined;
         setLocalStream(combined);
@@ -1320,14 +1547,14 @@ export function CallProvider({ children }) {
       if (proc && proc.outputTrack) {
         proc.setFilter(nextFilter, nextIntensity, mergedAdj);
         proc.outputTrack.enabled = !isVideoOffRef.current;
-        const audioTracks = rawStream.getAudioTracks();
+        const audioTracks = getActiveAudioTracks();
         const combined = new MediaStream([...audioTracks, proc.outputTrack]);
         localStreamRef.current = combined;
         setLocalStream(combined);
         await replaceVideoTrackOnPeers(proc.outputTrack);
       }
     },
-    [destroyFilterProcessor, replaceVideoTrackOnPeers]
+    [destroyFilterProcessor, getActiveAudioTracks, replaceVideoTrackOnPeers]
   );
 
   const setFilterIntensity = useCallback((val) => {
@@ -1368,12 +1595,12 @@ export function CallProvider({ children }) {
       await setVideoFilter(activeFilterRef.current, filterIntensityRef.current);
     } else {
       rawVideoTrack.enabled = !isVideoOffRef.current;
-      const combined = new MediaStream([...rawStream.getAudioTracks(), rawVideoTrack]);
+      const combined = new MediaStream([...getActiveAudioTracks(), rawVideoTrack]);
       localStreamRef.current = combined;
       setLocalStream(combined);
       await replaceVideoTrackOnPeers(rawVideoTrack);
     }
-  }, [emitMediaState, replaceVideoTrackOnPeers, setVideoFilter]);
+  }, [emitMediaState, getActiveAudioTracks, replaceVideoTrackOnPeers, setVideoFilter]);
 
   const startScreenShare = useCallback(async () => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia) {
@@ -1391,7 +1618,7 @@ export function CallProvider({ children }) {
       screenStreamRef.current = displayStream;
       destroyFilterProcessor();
 
-      const audioTracks = rawCameraStreamRef.current?.getAudioTracks() || [];
+      const audioTracks = getActiveAudioTracks();
       const combined = new MediaStream([...audioTracks, screenTrack]);
       localStreamRef.current = combined;
       setLocalStream(combined);
@@ -1407,7 +1634,7 @@ export function CallProvider({ children }) {
         setCallError(err?.message || 'Unable to start screen sharing.');
       }
     }
-  }, [destroyFilterProcessor, emitMediaState, replaceVideoTrackOnPeers, stopScreenShare]);
+  }, [destroyFilterProcessor, emitMediaState, getActiveAudioTracks, replaceVideoTrackOnPeers, stopScreenShare]);
 
   const toggleScreenShare = useCallback(() => {
     if (isScreenSharingRef.current) {
@@ -1456,7 +1683,7 @@ export function CallProvider({ children }) {
       if (activeFilterRef.current !== 'none') {
         await setVideoFilter(activeFilterRef.current, filterIntensityRef.current);
       } else {
-        const combined = new MediaStream(rawCameraStreamRef.current.getTracks());
+        const combined = new MediaStream([...getActiveAudioTracks(), newVideoTrack]);
         localStreamRef.current = combined;
         setLocalStream(combined);
         await replaceVideoTrackOnPeers(newVideoTrack);
@@ -1466,7 +1693,7 @@ export function CallProvider({ children }) {
     } catch (err) {
       setCallError(getMediaErrorMessage(err, 'video'));
     }
-  }, [facingMode, destroyFilterProcessor, replaceVideoTrackOnPeers, setVideoFilter]);
+  }, [facingMode, destroyFilterProcessor, getActiveAudioTracks, replaceVideoTrackOnPeers, setVideoFilter]);
 
   const unlockAudio = useCallback(() => {
     setAudioBlocked(false);
@@ -1509,6 +1736,8 @@ export function CallProvider({ children }) {
         audioInputDevices,
         selectedAudioInputId,
         switchAudioInput,
+        noiseReductionMode,
+        setNoiseReductionMode,
         audioProcessingInfo,
         audioBlocked,
         setAudioBlocked,
