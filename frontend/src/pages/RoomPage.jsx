@@ -725,6 +725,13 @@ export default function RoomPage({ getFallbackBackRoute }) {
         setPolls((prev) => prev.map((p) => (p.id === poll.id ? { ...poll, my_vote_option_id: p.my_vote_option_id } : p)));
       }
     };
+    const handleMyVoteUpdated = ({ roomId: pRid, pollId, myVoteOptionId }) => {
+      if (Number(pRid) === Number(roomId) && pollId) {
+        setPolls((prev) =>
+          prev.map((p) => (Number(p.id) === Number(pollId) ? { ...p, my_vote_option_id: Number(myVoteOptionId) } : p))
+        );
+      }
+    };
     const handleWinnerAnnouncement = (payload) => {
       if (Number(payload?.roomId) === Number(roomId)) {
         setWinnerBanner(payload);
@@ -774,6 +781,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
     socket.on('poll:created', handlePollCreated);
     socket.on('poll:updated', handlePollUpdated);
     socket.on('poll:closed', handlePollClosed);
+    socket.on('poll:my_vote_updated', handleMyVoteUpdated);
     socket.on('poll:winner_announcement', handleWinnerAnnouncement);
     socket.on('room:playlist_state', handlePlaylistState);
     socket.on('room:presence_changed', handlePresenceChanged);
@@ -808,6 +816,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
       socket.off('poll:created', handlePollCreated);
       socket.off('poll:updated', handlePollUpdated);
       socket.off('poll:closed', handlePollClosed);
+      socket.off('poll:my_vote_updated', handleMyVoteUpdated);
       socket.off('poll:winner_announcement', handleWinnerAnnouncement);
       socket.off('room:playlist_state', handlePlaylistState);
       socket.off('room:presence_changed', handlePresenceChanged);

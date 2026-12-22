@@ -41,6 +41,7 @@ export default function LivePollsPanel({
   const [submitting, setSubmitting] = useState(false);
   const [votingId, setVotingId] = useState(null);
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
   const [nowMs, setNowMs] = useState(Date.now());
 
   useEffect(() => {
@@ -119,14 +120,30 @@ export default function LivePollsPanel({
   const handleVote = async (pollId, optionId) => {
     if (votingId) return;
     setError('');
+    setSuccessMsg('');
     setVotingId(`${pollId}:${optionId}`);
     try {
       const { data } = await api.post(`/rooms/${roomId}/polls/${pollId}/vote`, { optionId });
       if (data?.poll) {
         onPollsChange?.((prev) => prev.map((p) => (p.id === data.poll.id ? data.poll : p)));
       }
+      if (data?.voteAction === 'changed') {
+        setSuccessMsg('Vote changed! Results updated for everyone.');
+        setTimeout(() => setSuccessMsg(''), 2500);
+      } else if (data?.voteAction === 'voted') {
+        setSuccessMsg('Vote submitted!');
+        setTimeout(() => setSuccessMsg(''), 2200);
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Could not record vote.');
+      if (err.response?.status === 409) {
+        try {
+          const { data } = await api.get(`/rooms/${roomId}/polls`);
+          if (Array.isArray(data?.polls)) onPollsChange?.(data.polls);
+        } catch {
+          // ignore secondary sync failure
+        }
+      }
     } finally {
       setVotingId(null);
     }
@@ -222,6 +239,12 @@ export default function LivePollsPanel({
       {error && (
         <div className="rounded-xl border border-red-500/40 bg-[#1c090c] px-3 py-2 text-[11px] text-red-200">
           {error}
+        </div>
+      )}
+
+      {successMsg && !error && (
+        <div className="rounded-xl border border-emerald-500/40 bg-[#071f17] px-3 py-2 text-[11px] font-semibold text-emerald-200">
+          {successMsg}
         </div>
       )}
 
@@ -405,14 +428,23 @@ export default function LivePollsPanel({
                       <button
                         key={opt.id}
                         type="button"
-                        disabled={!isActive || hasVoted || Boolean(votingId)}
+                        disabled={!isActive || Boolean(votingId) || isMine}
                         onClick={() => handleVote(poll.id, opt.id)}
+                        title={
+                          !isActive
+                            ? 'Poll closed'
+                            : isMine
+                              ? 'Your current vote'
+                              : hasVoted
+                                ? 'Click to change your vote to this option'
+                                : 'Click to vote for this option'
+                        }
                         className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left transition-all ${
                           isWinner
                             ? 'border-[#00D4FF] bg-[#0B1A33]'
                             : isMine
-                              ? 'border-emerald-500/60 bg-[#071f17]/70'
-                              : isActive && !hasVoted
+                              ? 'cursor-default border-emerald-500/60 bg-[#071f17]/70'
+                              : isActive
                                 ? 'cursor-pointer border-[#263449] bg-[#101827] hover:border-[#008CFF]'
                                 : 'cursor-default border-[#1B263B] bg-[#101827]/70'
                         }`}
@@ -445,9 +477,10 @@ export default function LivePollsPanel({
                 </div>
 
                 {/* Footer */}
-                <div className="mt-2.5 flex items-center justify-between text-[10px] text-[#8896AB]">
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#8896AB]">
                   <span>
                     {poll.total_votes} {poll.total_votes === 1 ? 'vote' : 'votes'} · by {poll.creator_name}
+                    {isActive && hasVoted && ' · Tap another option to change vote'}
                     {!isActive && poll.total_votes === 0 && ' · No winner (0 votes)'}
                     {poll.status === 'tied' && ' · Tie-breaker launched'}
                   </span>

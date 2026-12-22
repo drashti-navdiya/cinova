@@ -10,6 +10,14 @@ import api from '../services/api';
 import { getSocket } from '../services/socket';
 import { useAuth } from './AuthContext';
 import { createVideoFilterProcessor, DEFAULT_FILTER_ADJUSTMENTS } from '../utils/videoFilters';
+import {
+  acquireProcessedAudioStream,
+  buildOptimizedAudioConstraints,
+  getAudioProcessingStatus,
+  mergeUniqueTrackIntoStream,
+  stopMediaStreamTracks,
+  tuneOpusAudioSdp,
+} from '../utils/audioUtils';
 
 const CallContext = createContext(null);
 
@@ -134,6 +142,9 @@ export function CallProvider({ children }) {
   const [audioOutputDevices, setAudioOutputDevices] = useState([]);
   const [selectedAudioOutputId, setSelectedAudioOutputId] = useState('');
   const [audioOutputSupported, setAudioOutputSupported] = useState(false);
+  const [audioInputDevices, setAudioInputDevices] = useState([]);
+  const [selectedAudioInputId, setSelectedAudioInputId] = useState('');
+  const [audioProcessingInfo, setAudioProcessingInfo] = useState(() => getAudioProcessingStatus(null));
   const [audioBlocked, setAudioBlocked] = useState(false);
 
   const [isScreenSharing, setIsScreenSharing] = useState(false);
@@ -168,6 +179,7 @@ export function CallProvider({ children }) {
   const isMutedRef = useRef(false);
   const isVideoOffRef = useRef(false);
   const isScreenSharingRef = useRef(false);
+  const selectedAudioInputIdRef = useRef('');
   const iceServersRef = useRef(getInitialIceServers());
   const peersRef = useRef(new Map());
   const pendingIceRef = useRef(new Map());
@@ -188,6 +200,7 @@ export function CallProvider({ children }) {
   useEffect(() => { isMutedRef.current = isMuted; }, [isMuted]);
   useEffect(() => { isVideoOffRef.current = isVideoOff; }, [isVideoOff]);
   useEffect(() => { isScreenSharingRef.current = isScreenSharing; }, [isScreenSharing]);
+  useEffect(() => { selectedAudioInputIdRef.current = selectedAudioInputId; }, [selectedAudioInputId]);
 
   // Fetch server-configured ICE/TURN servers when logged in
   useEffect(() => {
@@ -221,8 +234,10 @@ export function CallProvider({ children }) {
     try {
       const devices = await navigator.mediaDevices?.enumerateDevices?.();
       const videoInputs = (devices || []).filter((d) => d.kind === 'videoinput');
+      const audioInputs = (devices || []).filter((d) => d.kind === 'audioinput');
       const audioOutputs = (devices || []).filter((d) => d.kind === 'audiooutput');
       setCanSwitchCamera(videoInputs.length > 1 || isTouchMobile);
+      setAudioInputDevices(audioInputs);
       setAudioOutputDevices(audioOutputs);
     } catch {
       setCanSwitchCamera(isTouchMobile);
@@ -269,6 +284,21 @@ export function CallProvider({ children }) {
     return undefined;
   }, [incomingCall, callState]);
 
+  const replaceAudioTrackOnPeers = useCallback(async (track) => {
+    for (const pc of peersRef.current.values()) {
+      try {
+        const sender = pc.getSenders().find((s) => s.track?.kind === 'audio');
+        if (sender && track) {
+          await sender.replaceTrack(track);
+        } else if (!sender && track && localStreamRef.current) {
+          pc.addTrack(track, localStreamRef.current);
+        }
+      } catch (err) {
+        console.warn('[WebRTC] replaceAudioTrack warning:', err?.message);
+      }
+    }
+  }, []);
+
   const replaceVideoTrackOnPeers = useCallback(async (track) => {
     for (const pc of peersRef.current.values()) {
       try {
@@ -301,6 +331,14 @@ export function CallProvider({ children }) {
         pc.onicecandidate = null;
         pc.onconnectionstatechange = null;
         pc.oniceconnectionstatechange = null;
+        pc.onnegotiationneeded = null;
+        pc.getSenders?.().forEach((sender) => {
+          try {
+            sender.track?.stop?.();
+          } catch {
+            // ignore
+          }
+        });
         pc.close();
       } catch {
         // ignore
@@ -313,22 +351,28 @@ export function CallProvider({ children }) {
     destroyFilterProcessor();
 
     if (screenStreamRef.current) {
-      screenStreamRef.current.getTracks().forEach((t) => t.stop());
+      stopMediaStreamTracks(screenStreamRef.current);
       screenStreamRef.current = null;
     }
 
     if (rawCameraStreamRef.current) {
-      rawCameraStreamRef.current.getTracks().forEach((t) => t.stop());
+      stopMediaStreamTracks(rawCameraStreamRef.current);
       rawCameraStreamRef.current = null;
     }
 
     if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      stopMediaStreamTracks(localStreamRef.current);
       localStreamRef.current = null;
     }
 
+    // Stop any remaining remote media tracks so no audio can leak after leaving a call
+    setRemoteStreams((prev) => {
+      Object.values(prev || {}).forEach((st) => stopMediaStreamTracks(st));
+      return {};
+    });
+
     setLocalStream(null);
-    setRemoteStreams({});
+    setAudioProcessingInfo(getAudioProcessingStatus(null));
     setParticipants([]);
     setIsMuted(false);
     setIsVideoOff(false);
@@ -386,11 +430,17 @@ export function CallProvider({ children }) {
         throw new Error('Camera/microphone access requires HTTPS or localhost.');
       }
 
-      const audioConstraints = {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      };
+      // Stop any stale local tracks before acquiring a fresh stream (prevents duplicate mic captures)
+      if (rawCameraStreamRef.current) {
+        stopMediaStreamTracks(rawCameraStreamRef.current);
+        rawCameraStreamRef.current = null;
+      }
+      if (localStreamRef.current) {
+        stopMediaStreamTracks(localStreamRef.current);
+        localStreamRef.current = null;
+      }
+
+      const audioConstraints = buildOptimizedAudioConstraints(selectedAudioInputIdRef.current);
 
       let stream;
       if (type === 'video') {
@@ -404,35 +454,44 @@ export function CallProvider({ children }) {
             },
           });
         } catch (err) {
-          // Graceful retry with basic video constraints if HD Overconstrained
-          if (err?.name === 'OverconstrainedError') {
-            stream = await navigator.mediaDevices.getUserMedia({
-              audio: audioConstraints,
-              video: true,
-            });
+          // Graceful retry with basic video constraints if HD or audio constraint is Overconstrained
+          if (err?.name === 'OverconstrainedError' || err?.name === 'TypeError') {
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({
+                audio: true,
+                video: true,
+              });
+            } catch (retryErr) {
+              if (retryErr?.name === 'NotFoundError' || retryErr?.name === 'NotReadableError') {
+                stream = await acquireProcessedAudioStream(selectedAudioInputIdRef.current);
+                setCallError('Camera unavailable — joined with microphone only.');
+              } else {
+                throw retryErr;
+              }
+            }
           } else if (err?.name === 'NotFoundError' || err?.name === 'NotReadableError') {
             // Camera missing or busy — fall back to audio-only so user can still join call
-            stream = await navigator.mediaDevices.getUserMedia({
-              audio: audioConstraints,
-              video: false,
-            });
+            stream = await acquireProcessedAudioStream(selectedAudioInputIdRef.current);
             setCallError('Camera unavailable — joined with microphone only.');
           } else {
             throw err;
           }
         }
       } else {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: audioConstraints,
-          video: false,
-        });
+        stream = await acquireProcessedAudioStream(selectedAudioInputIdRef.current);
       }
+
+      // Apply current mute state defensively (never transmit audio if muted)
+      stream.getAudioTracks().forEach((track) => {
+        track.enabled = !isMutedRef.current;
+      });
 
       const hasVideo = stream.getVideoTracks().length > 0;
       rawCameraStreamRef.current = stream;
       localStreamRef.current = stream;
       setLocalStream(stream);
-      setIsMuted(false);
+      setAudioProcessingInfo(getAudioProcessingStatus(stream));
+      setIsMuted(Boolean(isMutedRef.current));
       setIsVideoOff(!hasVideo);
 
       refreshMediaDevices();
@@ -459,12 +518,21 @@ export function CallProvider({ children }) {
     const socket = getSocket();
     if (!socket?.connected || !pc || pc.signalingState !== 'stable') return;
     try {
-      const offer = await pc.createOffer({ iceRestart: true });
-      await pc.setLocalDescription(offer);
+      const voiceOnly = callTypeRef.current !== 'video';
+      const offer = await pc.createOffer({
+        iceRestart: true,
+        offerToReceiveAudio: true,
+        offerToReceiveVideo: !voiceOnly,
+      });
+      const tunedOffer = {
+        type: offer.type,
+        sdp: tuneOpusAudioSdp(offer.sdp, { voiceOnly }),
+      };
+      await pc.setLocalDescription(tunedOffer);
       socket.emit('call:offer', {
         callId: callIdForPc,
         targetUserId: Number(peerUserId),
-        sdp: offer,
+        sdp: tunedOffer,
         iceRestart: true,
       });
     } catch (err) {
@@ -486,7 +554,14 @@ export function CallProvider({ children }) {
       });
 
       if (localStreamRef.current) {
+        const addedKinds = new Set();
         localStreamRef.current.getTracks().forEach((track) => {
+          // Guarantee at most one track per kind (prevents duplicate audio transmission)
+          if (addedKinds.has(track.kind)) return;
+          if (track.kind === 'audio') {
+            track.enabled = !isMutedRef.current;
+          }
+          addedKinds.add(track.kind);
           pc.addTrack(track, localStreamRef.current);
         });
       }
@@ -502,22 +577,13 @@ export function CallProvider({ children }) {
       };
 
       pc.ontrack = (event) => {
-        const [stream] = event.streams || [];
-        if (stream) {
-          // Ensure React re-renders with updated stream object when new tracks arrive
-          setRemoteStreams((prev) => ({
-            ...prev,
-            [uid]: new MediaStream(stream.getTracks()),
-          }));
-        } else {
-          setRemoteStreams((prev) => {
-            const current = prev[uid] ? new MediaStream(prev[uid].getTracks()) : new MediaStream();
-            if (!current.getTracks().some((t) => t.id === event.track.id)) {
-              current.addTrack(event.track);
-            }
-            return { ...prev, [uid]: current };
-          });
-        }
+        const track = event.track;
+        if (!track) return;
+        // Deduplicate by track kind so renegotiation never plays duplicate remote audio
+        setRemoteStreams((prev) => ({
+          ...prev,
+          [uid]: mergeUniqueTrackIntoStream(prev[uid], track),
+        }));
       };
 
       const clearRestartTimer = () => {
@@ -692,11 +758,15 @@ export function CallProvider({ children }) {
         await pc.setRemoteDescription(new RTCSessionDescription(sdp));
         await flushPendingIceCandidates(Number(fromUserId), pc);
         const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
+        const tunedAnswer = {
+          type: answer.type,
+          sdp: tuneOpusAudioSdp(answer.sdp, { voiceOnly: callTypeRef.current !== 'video' }),
+        };
+        await pc.setLocalDescription(tunedAnswer);
         socket.emit('call:answer', {
           callId,
           targetUserId: Number(fromUserId),
-          sdp: answer,
+          sdp: tunedAnswer,
         });
       } catch (err) {
         console.error('[WebRTC] Failed to handle offer:', err);
@@ -785,11 +855,16 @@ export function CallProvider({ children }) {
 
       const pc = peersRef.current.get(uid);
       if (pc) {
+        pc.ontrack = null;
+        pc.onicecandidate = null;
+        pc.onconnectionstatechange = null;
+        pc.oniceconnectionstatechange = null;
         pc.close();
         peersRef.current.delete(uid);
       }
       setRemoteStreams((prev) => {
         const next = { ...prev };
+        if (next[uid]) stopMediaStreamTracks(next[uid]);
         delete next[uid];
         return next;
       });
@@ -1058,11 +1133,15 @@ export function CallProvider({ children }) {
                 offerToReceiveAudio: true,
                 offerToReceiveVideo: type === 'video',
               });
-              await pc.setLocalDescription(offer);
+              const tunedOffer = {
+                type: offer.type,
+                sdp: tuneOpusAudioSdp(offer.sdp, { voiceOnly: type !== 'video' }),
+              };
+              await pc.setLocalDescription(tunedOffer);
               socket.emit('call:offer', {
                 callId: ack.call.callId,
                 targetUserId: Number(peer.id),
-                sdp: offer,
+                sdp: tunedOffer,
               });
             } catch (err) {
               console.error('[WebRTC] Failed to create offer for peer:', peer.id, err);
@@ -1138,6 +1217,45 @@ export function CallProvider({ children }) {
     setIsMuted(nextMuted);
     emitMediaState({ muted: nextMuted });
   }, [emitMediaState]);
+
+  const switchAudioInput = useCallback(
+    async (deviceId) => {
+      setSelectedAudioInputId(deviceId);
+      selectedAudioInputIdRef.current = deviceId;
+
+      if (!rawCameraStreamRef.current && !localStreamRef.current) return;
+
+      try {
+        const newAudioStream = await acquireProcessedAudioStream(deviceId);
+        const newAudioTrack = newAudioStream.getAudioTracks()[0];
+        if (!newAudioTrack) return;
+
+        // Strictly respect current mute state on the new microphone track
+        newAudioTrack.enabled = !isMutedRef.current;
+
+        const targetRaw = rawCameraStreamRef.current;
+        if (targetRaw) {
+          targetRaw.getAudioTracks().forEach((oldTrack) => {
+            targetRaw.removeTrack(oldTrack);
+            oldTrack.stop();
+          });
+          targetRaw.addTrack(newAudioTrack);
+        }
+
+        const currentVideoTracks = localStreamRef.current?.getVideoTracks?.() || [];
+        const combined = new MediaStream([newAudioTrack, ...currentVideoTracks]);
+        localStreamRef.current = combined;
+        setLocalStream(combined);
+        setAudioProcessingInfo(getAudioProcessingStatus(combined));
+        await replaceAudioTrackOnPeers(newAudioTrack);
+        setCallError((prev) => (prev?.includes('microphone') ? '' : prev));
+        refreshMediaDevices();
+      } catch (err) {
+        setCallError(getMediaErrorMessage(err, 'voice'));
+      }
+    },
+    [replaceAudioTrackOnPeers, refreshMediaDevices]
+  );
 
   const toggleSpeaker = useCallback(() => {
     setIsSpeakerOff((prev) => !prev);
@@ -1388,6 +1506,10 @@ export function CallProvider({ children }) {
         selectedAudioOutputId,
         setSelectedAudioOutputId,
         audioOutputSupported,
+        audioInputDevices,
+        selectedAudioInputId,
+        switchAudioInput,
+        audioProcessingInfo,
         audioBlocked,
         setAudioBlocked,
         unlockAudio,

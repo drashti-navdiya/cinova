@@ -707,6 +707,125 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
 
 
 -- =====================================================
+-- 18. SCHEDULED WATCH PARTIES & REMINDERS
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS scheduled_parties (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    creator_id INT UNSIGNED NOT NULL,
+    room_id INT UNSIGNED DEFAULT NULL,
+    title VARCHAR(150) NOT NULL,
+    video_title VARCHAR(255) DEFAULT NULL,
+    video_url VARCHAR(1000) DEFAULT NULL,
+    platform_id VARCHAR(32) DEFAULT NULL,
+    platform_name VARCHAR(64) DEFAULT NULL,
+    external_video_id VARCHAR(120) DEFAULT NULL,
+    embed_supported BOOLEAN NOT NULL DEFAULT FALSE,
+    description VARCHAR(500) DEFAULT NULL,
+    category VARCHAR(50) DEFAULT 'Movies',
+    visibility ENUM('private', 'public') NOT NULL DEFAULT 'private',
+    max_participants INT UNSIGNED NOT NULL DEFAULT 5,
+    scheduled_at DATETIME NOT NULL,
+    timezone VARCHAR(80) DEFAULT 'UTC',
+    reminder_minutes INT UNSIGNED NOT NULL DEFAULT 15,
+    remind_24h BOOLEAN NOT NULL DEFAULT TRUE,
+    remind_15m BOOLEAN NOT NULL DEFAULT TRUE,
+    remind_at_start BOOLEAN NOT NULL DEFAULT TRUE,
+    reminder_sent BOOLEAN NOT NULL DEFAULT FALSE,
+    started_at DATETIME DEFAULT NULL,
+    completed_at DATETIME DEFAULT NULL,
+    cancelled_at DATETIME DEFAULT NULL,
+    expired_at DATETIME DEFAULT NULL,
+    host_joined_at DATETIME DEFAULT NULL,
+    status ENUM('scheduled', 'invitations_sent', 'waiting_room', 'live', 'completed', 'cancelled', 'expired') NOT NULL DEFAULT 'scheduled',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    INDEX idx_sched_status_time (status, scheduled_at),
+    INDEX idx_sched_creator (creator_id),
+
+    CONSTRAINT fk_sched_creator FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_sched_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS scheduled_party_invites (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    party_id BIGINT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
+    rsvp_status ENUM('invited', 'accepted', 'declined') NOT NULL DEFAULT 'invited',
+    reminder_sent BOOLEAN NOT NULL DEFAULT FALSE,
+    responded_at DATETIME DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uq_party_invite (party_id, user_id),
+    INDEX idx_party_invite_user (user_id),
+
+    CONSTRAINT fk_party_invite_party FOREIGN KEY (party_id) REFERENCES scheduled_parties(id) ON DELETE CASCADE,
+    CONSTRAINT fk_party_invite_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS scheduled_party_reminders (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    party_id BIGINT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
+    reminder_type ENUM('24h', '15m', 'start', 'custom') NOT NULL,
+    scheduled_for DATETIME NOT NULL,
+    sent_at DATETIME DEFAULT NULL,
+    status ENUM('sent', 'skipped') NOT NULL DEFAULT 'sent',
+
+    UNIQUE KEY uq_party_user_reminder (party_id, user_id, reminder_type, scheduled_for),
+    INDEX idx_spr_party (party_id),
+    INDEX idx_spr_user (user_id),
+
+    CONSTRAINT fk_spr_party FOREIGN KEY (party_id) REFERENCES scheduled_parties(id) ON DELETE CASCADE,
+    CONSTRAINT fk_spr_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+
+-- =====================================================
+-- 19. CALL SESSIONS & PARTICIPANTS (VOICE / VIDEO ANALYTICS)
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS call_sessions (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    call_key VARCHAR(100) NOT NULL,
+    room_id INT UNSIGNED DEFAULT NULL,
+    caller_id INT UNSIGNED NOT NULL,
+    call_type ENUM('voice', 'video') NOT NULL DEFAULT 'voice',
+    status ENUM('ringing', 'connected', 'completed', 'missed', 'declined', 'failed') NOT NULL DEFAULT 'ringing',
+    participant_count INT UNSIGNED NOT NULL DEFAULT 1,
+    peak_participants INT UNSIGNED NOT NULL DEFAULT 1,
+    duration_seconds INT UNSIGNED NOT NULL DEFAULT 0,
+    started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    connected_at DATETIME DEFAULT NULL,
+    ended_at DATETIME DEFAULT NULL,
+    end_reason VARCHAR(50) DEFAULT NULL,
+
+    UNIQUE KEY uq_call_sessions_key (call_key),
+    INDEX idx_call_sessions_room (room_id),
+    INDEX idx_call_sessions_caller (caller_id),
+    INDEX idx_call_sessions_started (started_at, call_type),
+
+    CONSTRAINT fk_cs_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE SET NULL,
+    CONSTRAINT fk_cs_caller FOREIGN KEY (caller_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS call_session_participants (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    call_session_id BIGINT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
+    joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    left_at DATETIME DEFAULT NULL,
+
+    UNIQUE KEY uq_csp_call_user (call_session_id, user_id),
+    INDEX idx_csp_user (user_id),
+
+    CONSTRAINT fk_csp_session FOREIGN KEY (call_session_id) REFERENCES call_sessions(id) ON DELETE CASCADE,
+    CONSTRAINT fk_csp_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+
+-- =====================================================
 -- VERIFY ALL TABLES
 -- =====================================================
 

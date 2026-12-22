@@ -36,8 +36,16 @@ export const markAsRead = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid notification ID.' });
     }
     const io = req.app.get('io');
-    const unreadCount = await markNotificationRead(req.user.id, notificationId, io);
-    return res.json({ success: true, unreadCount });
+    const result = await markNotificationRead(req.user.id, notificationId, io);
+    if (!result.found) {
+      return res.status(404).json({ success: false, message: 'Notification not found.' });
+    }
+    return res.json({
+      success: true,
+      notificationId: result.notificationId,
+      readAt: result.readAt,
+      unreadCount: result.unreadCount,
+    });
   } catch (error) {
     console.error('[Notifications] Mark read error:', error);
     return res.status(500).json({ success: false, message: 'Failed to mark notification as read.' });

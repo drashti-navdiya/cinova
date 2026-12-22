@@ -270,51 +270,135 @@ export const castPollVote = async (io, { roomId, pollId, optionId, userId }) => 
   const parsedRoomId = Number(roomId);
   const parsedUserId = Number(userId);
 
-  const [pollRows] = await db.query(
-    `SELECT *, UNIX_TIMESTAMP(ends_at) * 1000 AS ends_at_ms FROM room_polls WHERE id = ? AND room_id = ? LIMIT 1`,
-    [parsedPollId, parsedRoomId]
-  );
-  const poll = pollRows[0];
-  if (!poll) {
-    throw Object.assign(new Error('Poll not found.'), { status: 404 });
+  if (!parsedPollId || !parsedRoomId || !parsedOptionId || parsedOptionId <= 0) {
+    throw Object.assign(new Error('Valid room, poll, and option IDs are required.'), { status: 400 });
   }
-  if (poll.status !== 'active') {
-    throw Object.assign(new Error('This poll has already closed.'), { status: 409 });
+
+  const conn = await db.getConnection();
+  let voteAction = 'voted';
+  let previousOptionId = null;
+  let shouldFinalizeExpired = false;
+
+  try {
+    await conn.beginTransaction();
+
+    // Lock poll row so vote changes and poll closure serialize cleanly
+    const [pollRows] = await conn.query(
+      `SELECT *, UNIX_TIMESTAMP(ends_at) * 1000 AS ends_at_ms
+       FROM room_polls
+       WHERE id = ? AND room_id = ?
+       LIMIT 1
+       FOR UPDATE`,
+      [parsedPollId, parsedRoomId]
+    );
+    const poll = pollRows[0];
+    if (!poll) {
+      await conn.rollback();
+      throw Object.assign(new Error('Poll not found.'), { status: 404 });
+    }
+    if (poll.status !== 'active') {
+      await conn.rollback();
+      throw Object.assign(new Error('This poll has already closed. Votes can no longer be changed.'), {
+        status: 409,
+      });
+    }
+    if (Number(poll.ends_at_ms) <= Date.now()) {
+      await conn.rollback();
+      shouldFinalizeExpired = true;
+    } else {
+      const [optRows] = await conn.query(
+        `SELECT id FROM room_poll_options WHERE id = ? AND poll_id = ? LIMIT 1`,
+        [parsedOptionId, parsedPollId]
+      );
+      if (optRows.length === 0) {
+        await conn.rollback();
+        throw Object.assign(new Error('Invalid poll option.'), { status: 400 });
+      }
+
+      // Lock user's existing vote (if any) to update in place instead of inserting a duplicate
+      const [existingVotes] = await conn.query(
+        `SELECT id, option_id
+         FROM room_poll_votes
+         WHERE poll_id = ? AND user_id = ?
+         LIMIT 1
+         FOR UPDATE`,
+        [parsedPollId, parsedUserId]
+      );
+
+      if (existingVotes[0]) {
+        previousOptionId = Number(existingVotes[0].option_id);
+        if (previousOptionId === parsedOptionId) {
+          voteAction = 'unchanged';
+        } else {
+          await conn.query(
+            `UPDATE room_poll_votes SET option_id = ?, created_at = NOW() WHERE id = ?`,
+            [parsedOptionId, existingVotes[0].id]
+          );
+          voteAction = 'changed';
+        }
+      } else {
+        await conn.query(
+          `INSERT INTO room_poll_votes (poll_id, option_id, user_id) VALUES (?, ?, ?)`,
+          [parsedPollId, parsedOptionId, parsedUserId]
+        );
+        voteAction = 'voted';
+      }
+
+      await conn.commit();
+    }
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    if (err.code === 'ER_DUP_ENTRY') {
+      // Concurrent first-vote race: retry cleanly as an update
+      const [retryPoll] = await db.query(
+        `SELECT status, UNIX_TIMESTAMP(ends_at) * 1000 AS ends_at_ms FROM room_polls WHERE id = ? AND room_id = ? LIMIT 1`,
+        [parsedPollId, parsedRoomId]
+      );
+      if (!retryPoll[0] || retryPoll[0].status !== 'active' || Number(retryPoll[0].ends_at_ms) <= Date.now()) {
+        throw Object.assign(new Error('This poll has already closed.'), { status: 409 });
+      }
+      await db.query(
+        `UPDATE room_poll_votes SET option_id = ?, created_at = NOW() WHERE poll_id = ? AND user_id = ?`,
+        [parsedOptionId, parsedPollId, parsedUserId]
+      );
+      voteAction = 'changed';
+    } else {
+      throw err;
+    }
+  } finally {
+    conn.release();
   }
-  if (Number(poll.ends_at_ms) <= Date.now()) {
+
+  if (shouldFinalizeExpired) {
     await finalizePoll(io, parsedPollId, { reason: 'timeout' });
     throw Object.assign(new Error('Voting time has ended for this poll.'), { status: 409 });
   }
 
-  const [optRows] = await db.query(
-    `SELECT id FROM room_poll_options WHERE id = ? AND poll_id = ? LIMIT 1`,
-    [parsedOptionId, parsedPollId]
-  );
-  if (optRows.length === 0) {
-    throw Object.assign(new Error('Invalid poll option.'), { status: 400 });
-  }
+  const [publicPoll, viewerPoll] = await Promise.all([
+    getPollById(parsedPollId, null),
+    getPollById(parsedPollId, parsedUserId),
+  ]);
 
-  try {
-    await db.query(
-      `INSERT INTO room_poll_votes (poll_id, option_id, user_id) VALUES (?, ?, ?)`,
-      [parsedPollId, parsedOptionId, parsedUserId]
-    );
-  } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') {
-      throw Object.assign(new Error('You have already voted in this poll.'), { status: 409 });
-    }
-    throw err;
-  }
-
-  const updatedPoll = await getPollById(parsedPollId, null);
-  if (io) {
+  if (io && voteAction !== 'unchanged') {
     io.to(`room:${parsedRoomId}`).emit('poll:updated', {
       roomId: parsedRoomId,
-      poll: updatedPoll,
+      poll: publicPoll,
+      voteAction,
+    });
+    // Keep the voter's other browser tabs/devices highlighted on their latest choice
+    io.to(`user:${parsedUserId}`).emit('poll:my_vote_updated', {
+      roomId: parsedRoomId,
+      pollId: parsedPollId,
+      myVoteOptionId: parsedOptionId,
+      voteAction,
     });
   }
 
-  return getPollById(parsedPollId, parsedUserId);
+  return {
+    ...viewerPoll,
+    vote_action: voteAction,
+    previous_option_id: previousOptionId,
+  };
 };
 
 /**

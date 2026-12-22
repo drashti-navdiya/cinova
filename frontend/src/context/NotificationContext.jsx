@@ -23,6 +23,9 @@ export function NotificationProvider({ children }) {
   const [error, setError] = useState('');
   const [liveAlert, setLiveAlert] = useState(null);
   const alertTimerRef = useRef(null);
+  const locallyReadIdsRef = useRef(new Set());
+  const refreshSeqRef = useRef(0);
+  const readAllAtRef = useRef(0);
 
   const showLiveAlert = useCallback((item) => {
     if (!item) return;
@@ -42,18 +45,45 @@ export function NotificationProvider({ children }) {
     if (!user) {
       setNotifications([]);
       setUnreadCount(0);
+      locallyReadIdsRef.current.clear();
+      readAllAtRef.current = 0;
       return;
     }
+    const reqSeq = refreshSeqRef.current + 1;
+    refreshSeqRef.current = reqSeq;
+    const reqStartedAt = Date.now();
     setLoading(true);
     setError('');
     try {
-      const { data } = await api.get('/notifications', { params: { limit: 60 } });
-      setNotifications(data.notifications || []);
-      setUnreadCount(Number(data.unreadCount || 0));
+      const { data } = await api.get('/notifications', { params: { limit: 80 } });
+      // Ignore stale responses that started before a newer refresh or mark-all-read
+      if (reqSeq !== refreshSeqRef.current) return;
+
+      const markAllWasNewer = readAllAtRef.current >= reqStartedAt;
+      const incoming = (data.notifications || []).map((n) => {
+        const nid = Number(n.id);
+        if (n.is_read) {
+          locallyReadIdsRef.current.delete(nid);
+          return { ...n, is_read: true };
+        }
+        if (locallyReadIdsRef.current.has(nid) || (markAllWasNewer && new Date(n.created_at).getTime() <= readAllAtRef.current)) {
+          return { ...n, is_read: true };
+        }
+        return n;
+      });
+
+      setNotifications(incoming);
+      const localUnread = incoming.filter((n) => !n.is_read).length;
+      const serverUnread = Number(data.unreadCount || 0);
+      setUnreadCount(locallyReadIdsRef.current.size > 0 || markAllWasNewer ? Math.min(serverUnread, localUnread) : serverUnread);
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to load notifications.');
+      if (reqSeq === refreshSeqRef.current) {
+        setError(err.response?.data?.message || 'Unable to load notifications.');
+      }
     } finally {
-      setLoading(false);
+      if (reqSeq === refreshSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [user]);
 
@@ -103,6 +133,44 @@ export function NotificationProvider({ children }) {
       }
     };
 
+    const handleNotificationRead = ({ notificationId, readAt, unreadCount: count }) => {
+      const nid = Number(notificationId);
+      if (!nid) return;
+      locallyReadIdsRef.current.add(nid);
+      setNotifications((prev) =>
+        prev.map((n) =>
+          Number(n.id) === nid ? { ...n, is_read: true, read_at: readAt || n.read_at || new Date().toISOString() } : n
+        )
+      );
+      if (typeof count === 'number') {
+        setUnreadCount(Math.max(0, count));
+      }
+    };
+
+    const handleNotificationReadAll = ({ readAt }) => {
+      readAllAtRef.current = Date.now();
+      setNotifications((prev) =>
+        prev.map((n) => ({ ...n, is_read: true, read_at: n.read_at || readAt || new Date().toISOString() }))
+      );
+      setUnreadCount(0);
+    };
+
+    const handleNotificationDeleted = ({ notificationId, unreadCount: count }) => {
+      const nid = Number(notificationId);
+      locallyReadIdsRef.current.delete(nid);
+      setNotifications((prev) => prev.filter((n) => Number(n.id) !== nid));
+      if (typeof count === 'number') {
+        setUnreadCount(Math.max(0, count));
+      }
+    };
+
+    const handleNotificationsClearedRead = ({ unreadCount: count }) => {
+      setNotifications((prev) => prev.filter((n) => !n.is_read));
+      if (typeof count === 'number') {
+        setUnreadCount(Math.max(0, count));
+      }
+    };
+
     const handleSessionExpired = () => {
       logout();
     };
@@ -115,6 +183,10 @@ export function NotificationProvider({ children }) {
     socket.on('connect', handleConnect);
     socket.on('notification:new', handleNewNotification);
     socket.on('notification:unread_count', handleUnreadCount);
+    socket.on('notification:read', handleNotificationRead);
+    socket.on('notification:read_all', handleNotificationReadAll);
+    socket.on('notification:deleted', handleNotificationDeleted);
+    socket.on('notification:cleared_read', handleNotificationsClearedRead);
     socket.on('auth:session_expired', handleSessionExpired);
 
     return () => {
@@ -124,17 +196,24 @@ export function NotificationProvider({ children }) {
       socket.off('connect', handleConnect);
       socket.off('notification:new', handleNewNotification);
       socket.off('notification:unread_count', handleUnreadCount);
+      socket.off('notification:read', handleNotificationRead);
+      socket.off('notification:read_all', handleNotificationReadAll);
+      socket.off('notification:deleted', handleNotificationDeleted);
+      socket.off('notification:cleared_read', handleNotificationsClearedRead);
       socket.off('auth:session_expired', handleSessionExpired);
     };
   }, [user, logout, refreshNotifications, showLiveAlert]);
 
   const markAsRead = useCallback(async (notificationId) => {
+    const nid = Number(notificationId);
+    if (!nid) return;
+    locallyReadIdsRef.current.add(nid);
     let wasUnread = false;
     setNotifications((prev) =>
       prev.map((n) => {
-        if (Number(n.id) === Number(notificationId)) {
+        if (Number(n.id) === nid) {
           if (!n.is_read) wasUnread = true;
-          return { ...n, is_read: true };
+          return { ...n, is_read: true, read_at: n.read_at || new Date().toISOString() };
         }
         return n;
       })
@@ -143,21 +222,30 @@ export function NotificationProvider({ children }) {
       setUnreadCount((c) => Math.max(0, c - 1));
     }
     try {
-      const { data } = await api.patch(`/notifications/${notificationId}/read`);
+      const { data } = await api.patch(`/notifications/${nid}/read`);
       if (typeof data.unreadCount === 'number') {
-        setUnreadCount(data.unreadCount);
+        setUnreadCount(Math.max(0, data.unreadCount));
       }
     } catch {
+      locallyReadIdsRef.current.delete(nid);
       refreshNotifications();
     }
   }, [refreshNotifications]);
 
   const markAllAsRead = useCallback(async () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    readAllAtRef.current = Date.now();
+    setNotifications((prev) =>
+      prev.map((n) => {
+        locallyReadIdsRef.current.add(Number(n.id));
+        return { ...n, is_read: true, read_at: n.read_at || new Date().toISOString() };
+      })
+    );
     setUnreadCount(0);
     try {
       await api.patch('/notifications/read-all');
     } catch {
+      readAllAtRef.current = 0;
+      locallyReadIdsRef.current.clear();
       refreshNotifications();
     }
   }, [refreshNotifications]);
@@ -229,6 +317,29 @@ export function NotificationProvider({ children }) {
     [markAsRead]
   );
 
+  const respondScheduledPartyFromNotification = useCallback(
+    async (notification, status) => {
+      const partyId = notification?.metadata?.partyId || notification?.entity_id;
+      if (!partyId) return { success: false, message: 'Missing watch party reference.' };
+
+      const { data } = await api.post(`/schedule/${partyId}/rsvp`, { status });
+      await markAsRead(notification.id);
+      setNotifications((prev) =>
+        prev.map((n) =>
+          Number(n.id) === Number(notification.id)
+            ? {
+                ...n,
+                is_read: true,
+                metadata: { ...(n.metadata || {}), resolvedRsvp: status },
+              }
+            : n
+        )
+      );
+      return data;
+    },
+    [markAsRead]
+  );
+
   return (
     <NotificationContext.Provider
       value={{
@@ -245,6 +356,7 @@ export function NotificationProvider({ children }) {
         clearRead,
         openNotification,
         reviewRejoinFromNotification,
+        respondScheduledPartyFromNotification,
       }}
     >
       {children}

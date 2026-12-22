@@ -63,30 +63,58 @@ function RemoteAudioPlayer({
   onAutoplayBlocked,
 }) {
   const ref = useRef(null);
+  const boundTrackIdRef = useRef(null);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (el.srcObject !== stream) {
-      el.srcObject = stream || null;
+
+    const audioTrack = stream?.getAudioTracks?.().find((t) => t.readyState !== 'ended') || null;
+    const nextTrackId = audioTrack?.id || null;
+
+    // Only swap srcObject when the actual audio track changes so video updates
+    // or renegotiations never interrupt or duplicate active audio playback.
+    if (nextTrackId !== boundTrackIdRef.current) {
+      boundTrackIdRef.current = nextTrackId;
+      el.srcObject = audioTrack ? new MediaStream([audioTrack]) : null;
+      if (audioTrack) {
+        el.play().catch((err) => {
+          if (err?.name === 'NotAllowedError') {
+            onAutoplayBlocked?.();
+          }
+        });
+      }
     }
+  }, [stream, onAutoplayBlocked]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
     el.muted = Boolean(speakerOff);
     el.volume = Math.max(0, Math.min(1, Number(volume) ?? 1));
-
-    if (stream) {
-      el.play().catch((err) => {
-        if (err?.name === 'NotAllowedError') {
-          onAutoplayBlocked?.();
-        }
-      });
-    }
-  }, [stream, speakerOff, volume, onAutoplayBlocked]);
+  }, [speakerOff, volume]);
 
   useEffect(() => {
     const el = ref.current;
     if (!el || !outputDeviceId || typeof el.setSinkId !== 'function') return;
     el.setSinkId(outputDeviceId).catch(() => {});
   }, [outputDeviceId]);
+
+  // Guaranteed unmount cleanup so remote audio NEVER continues after leaving a call
+  useEffect(() => {
+    const el = ref.current;
+    return () => {
+      boundTrackIdRef.current = null;
+      if (el) {
+        try {
+          el.pause();
+          el.srcObject = null;
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
 
   return (
     <audio
@@ -118,6 +146,10 @@ function AudioControlsPanel({
   onToggleSpeaker,
   remoteVolume,
   onVolumeChange,
+  audioInputDevices,
+  selectedAudioInputId,
+  onSelectAudioInput,
+  audioProcessingInfo,
   audioOutputDevices,
   selectedAudioOutputId,
   onSelectAudioOutput,
@@ -129,7 +161,7 @@ function AudioControlsPanel({
       <div className="mb-3 flex items-center justify-between border-b border-[#263449] pb-2">
         <span className="flex items-center gap-1.5 text-xs font-bold text-white">
           <Headphones className="h-3.5 w-3.5 text-[#00B7FF]" />
-          Audio &amp; Speaker
+          Audio &amp; Microphone
         </span>
         <button
           type="button"
@@ -141,6 +173,50 @@ function AudioControlsPanel({
       </div>
 
       <div className="space-y-3">
+        {audioProcessingInfo?.available && (
+          <div className="rounded-xl border border-[#1B263B] bg-[#050B18] p-2.5">
+            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#8896AB]">
+              Active Voice Processing
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: 'Echo Cancel', active: audioProcessingInfo.echoCancellation },
+                { label: 'Noise Suppress', active: audioProcessingInfo.noiseSuppression },
+                { label: 'Auto Gain', active: audioProcessingInfo.autoGainControl },
+              ].map((item) => (
+                <span
+                  key={item.label}
+                  className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${
+                    item.active
+                      ? 'border-emerald-500/45 bg-[#071f17] text-emerald-300'
+                      : 'border-[#263449] bg-[#101827] text-[#8896AB]'
+                  }`}
+                >
+                  {item.label}: {item.active ? 'ON' : 'N/A'}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {audioInputDevices?.length > 0 && (
+          <div>
+            <label className="mb-1 block text-[11px] text-[#A1AAB8]">Microphone Input</label>
+            <select
+              value={selectedAudioInputId}
+              onChange={(e) => onSelectAudioInput?.(e.target.value)}
+              className="input-field w-full rounded-xl px-2.5 py-2 text-[11px]"
+            >
+              <option value="">Default Microphone</option>
+              {audioInputDevices.map((dev, idx) => (
+                <option key={dev.deviceId || idx} value={dev.deviceId}>
+                  {dev.label || `Microphone ${idx + 1}`}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={onToggleSpeaker}
@@ -468,6 +544,10 @@ export default function CallOverlay() {
     selectedAudioOutputId,
     setSelectedAudioOutputId,
     audioOutputSupported,
+    audioInputDevices,
+    selectedAudioInputId,
+    switchAudioInput,
+    audioProcessingInfo,
     audioBlocked,
     setAudioBlocked,
     unlockAudio,
@@ -901,6 +981,10 @@ export default function CallOverlay() {
                   onToggleSpeaker={onToggleSpeaker}
                   remoteVolume={remoteVolume}
                   onVolumeChange={setRemoteVolume}
+                  audioInputDevices={audioInputDevices}
+                  selectedAudioInputId={selectedAudioInputId}
+                  onSelectAudioInput={switchAudioInput}
+                  audioProcessingInfo={audioProcessingInfo}
                   audioOutputDevices={audioOutputDevices}
                   selectedAudioOutputId={selectedAudioOutputId}
                   onSelectAudioOutput={setSelectedAudioOutputId}
@@ -1307,6 +1391,22 @@ export default function CallOverlay() {
                       {isSpeakerOff ? '0%' : `${Math.round(remoteVolume * 100)}%`}
                     </span>
                   </div>
+
+                  {audioInputDevices?.length > 0 && (
+                    <select
+                      aria-label="Select microphone input device"
+                      value={selectedAudioInputId}
+                      onChange={(e) => switchAudioInput?.(e.target.value)}
+                      className="input-field w-full rounded-lg px-2 py-1.5 text-[10px]"
+                    >
+                      <option value="">Default Microphone</option>
+                      {audioInputDevices.map((dev, idx) => (
+                        <option key={dev.deviceId || idx} value={dev.deviceId}>
+                          {dev.label || `Mic ${idx + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                  )}
 
                   {audioOutputSupported && audioOutputDevices.length > 0 && (
                     <select

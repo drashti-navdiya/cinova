@@ -50,7 +50,13 @@ const getNotificationMeta = (type) => {
       return { Icon: BarChart3, color: 'text-purple-300 bg-[#1a0b2e] border-purple-500/45' };
     case 'scheduled_party_invite':
     case 'scheduled_party_reminder':
+    case 'scheduled_party_rescheduled':
+    case 'scheduled_party_rsvp':
+    case 'scheduled_party_live':
       return { Icon: Calendar, color: 'text-[#00D4FF] bg-[#0B1A33] border-[#008CFF]' };
+    case 'scheduled_party_cancelled':
+    case 'scheduled_party_expired':
+      return { Icon: DoorClosed, color: 'text-red-300 bg-[#1c090c] border-red-500/40' };
     default:
       return { Icon: Bell, color: 'text-[#00B7FF] bg-[#131D2D] border-[#263449]' };
   }
@@ -68,19 +74,21 @@ export default function NotificationBell() {
     clearRead,
     openNotification,
     reviewRejoinFromNotification,
+    respondScheduledPartyFromNotification,
   } = useNotifications();
 
   const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState('all'); // 'all' | 'unread'
+  const [filter, setFilter] = useState('all'); // 'all' | 'unread' | 'read'
   const [busyId, setBusyId] = useState(null);
   const [actionMsg, setActionMsg] = useState('');
   const wrapperRef = useRef(null);
   const listContainerRef = useRef(null);
   const seenTimersRef = useRef(new Map());
 
-  // WhatsApp-style auto-read: mark actually visible unread notifications as READ after 600ms
+  // Auto-mark visible unread items as READ after 1.2s ONLY in the 'All' view
+  // (keeps items stable while browsing the dedicated 'Unread' tab).
   useEffect(() => {
-    if (!open || !listContainerRef.current) return undefined;
+    if (!open || filter !== 'all' || !listContainerRef.current) return undefined;
     if (typeof IntersectionObserver === 'undefined') return undefined;
 
     const container = listContainerRef.current;
@@ -95,7 +103,7 @@ export default function NotificationBell() {
               const t = setTimeout(() => {
                 seenTimersRef.current.delete(id);
                 markAsRead(Number(id));
-              }, 600);
+              }, 1200);
               seenTimersRef.current.set(id, t);
             }
           } else {
@@ -107,7 +115,7 @@ export default function NotificationBell() {
           }
         }
       },
-      { root: container, threshold: 0.55 }
+      { root: container, threshold: 0.6 }
     );
 
     container.querySelectorAll('[data-notif-id][data-notif-unread="true"]').forEach((el) => {
@@ -141,8 +149,13 @@ export default function NotificationBell() {
     };
   }, [open, refreshNotifications]);
 
+  const readCount = notifications.filter((n) => n.is_read).length;
   const filtered =
-    filter === 'unread' ? notifications.filter((n) => !n.is_read) : notifications;
+    filter === 'unread'
+      ? notifications.filter((n) => !n.is_read)
+      : filter === 'read'
+        ? notifications.filter((n) => n.is_read)
+        : notifications;
 
   const handleRejoinDecision = async (e, notification, decision) => {
     e.stopPropagation();
@@ -156,6 +169,23 @@ export default function NotificationBell() {
       setTimeout(() => setActionMsg(''), 2500);
     } catch (err) {
       setActionMsg(err.response?.data?.message || 'Unable to process request.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handlePartyRsvp = async (e, notification, status) => {
+    e.stopPropagation();
+    setBusyId(notification.id);
+    setActionMsg('');
+    try {
+      const res = await respondScheduledPartyFromNotification(notification, status);
+      setActionMsg(
+        res?.message || (status === 'accepted' ? 'Watch party accepted!' : 'Watch party declined.')
+      );
+      setTimeout(() => setActionMsg(''), 2800);
+    } catch (err) {
+      setActionMsg(err.response?.data?.message || 'Unable to respond to invitation.');
     } finally {
       setBusyId(null);
     }
@@ -243,6 +273,15 @@ export default function NotificationBell() {
               >
                 Unread ({unreadCount})
               </button>
+              <button
+                type="button"
+                onClick={() => setFilter('read')}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  filter === 'read' ? 'bg-[#008CFF] text-white' : 'text-[#A1AAB8] hover:text-white'
+                }`}
+              >
+                Read ({readCount})
+              </button>
             </div>
 
             {notifications.some((n) => n.is_read) && (
@@ -277,12 +316,18 @@ export default function NotificationBell() {
               <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
                 <Bell className="h-8 w-8 text-[#718096]" />
                 <p className="mt-3 text-sm font-semibold text-white">
-                  {filter === 'unread' ? 'All caught up!' : 'No notifications yet'}
+                  {filter === 'unread'
+                    ? 'All caught up!'
+                    : filter === 'read'
+                      ? 'No read notifications'
+                      : 'No notifications yet'}
                 </p>
                 <p className="mt-1 text-xs text-[#A1AAB8]">
                   {filter === 'unread'
                     ? 'You have no unread notifications.'
-                    : 'Buddy requests, invites, calls, and room alerts appear here.'}
+                    : filter === 'read'
+                      ? 'Notifications you open or read appear here.'
+                      : 'Buddy requests, invites, calls, and room alerts appear here.'}
                 </p>
               </div>
             ) : (
@@ -290,6 +335,8 @@ export default function NotificationBell() {
                 const { Icon, color } = getNotificationMeta(n.type);
                 const isRejoinPending =
                   n.type === 'rejoin_request' && !n.metadata?.resolvedDecision;
+                const isPartyInvitePending =
+                  n.type === 'scheduled_party_invite' && !n.metadata?.resolvedRsvp;
                 const isBusy = busyId === n.id;
 
                 return (
@@ -352,6 +399,39 @@ export default function NotificationBell() {
                         <p className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[#263449] bg-[#050B18] px-2 py-0.5 text-[10px] font-semibold text-[#00D4FF]">
                           {n.metadata.resolvedDecision === 'approved' ? 'Approved' : 'Rejected'}
                         </p>
+                      )}
+
+                      {n.metadata?.resolvedRsvp && (
+                        <p
+                          className={`mt-1.5 inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                            n.metadata.resolvedRsvp === 'accepted'
+                              ? 'border-emerald-500/40 bg-[#071f17] text-emerald-300'
+                              : 'border-red-500/40 bg-[#1f0a0c] text-red-300'
+                          }`}
+                        >
+                          {n.metadata.resolvedRsvp === 'accepted' ? 'Accepted' : 'Declined'}
+                        </p>
+                      )}
+
+                      {isPartyInvitePending && (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={(e) => handlePartyRsvp(e, n, 'accepted')}
+                            className="btn-primary rounded-lg px-2.5 py-1 text-[11px] font-bold disabled:opacity-50"
+                          >
+                            {isBusy ? '...' : 'Accept'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={(e) => handlePartyRsvp(e, n, 'declined')}
+                            className="rounded-lg border border-[#263449] bg-[#131D2D] px-2.5 py-1 text-[11px] font-medium text-[#A1AAB8] transition-colors hover:border-red-500/45 hover:text-red-200 disabled:opacity-50"
+                          >
+                            Decline
+                          </button>
+                        </div>
                       )}
 
                       {isRejoinPending && (

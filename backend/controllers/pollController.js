@@ -81,6 +81,10 @@ export const voteOnPoll = async (req, res) => {
     const pollId = Number(req.params.pollId);
     const optionId = Number(req.body?.optionId);
 
+    if (!optionId || optionId <= 0) {
+      return res.status(400).json({ success: false, message: 'A valid poll option is required.' });
+    }
+
     const access = await verifyAccess(roomId, req.user.id);
     if (access.error) {
       return res.status(access.status).json({ success: false, message: access.error });
@@ -94,7 +98,12 @@ export const voteOnPoll = async (req, res) => {
       userId: req.user.id,
     });
 
-    return res.json({ success: true, poll });
+    return res.json({
+      success: true,
+      voteAction: poll.vote_action || 'voted',
+      previousOptionId: poll.previous_option_id ?? null,
+      poll,
+    });
   } catch (error) {
     const status = error.status || 500;
     return res.status(status).json({

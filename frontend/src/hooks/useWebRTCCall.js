@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSocket } from '../services/socket';
+import {
+  acquireProcessedAudioStream,
+  buildOptimizedAudioConstraints,
+  mergeUniqueTrackIntoStream,
+  stopMediaStreamTracks,
+  tuneOpusAudioSdp,
+} from '../utils/audioUtils';
 
 const buildIceServers = () => {
   const servers = [
@@ -204,11 +211,14 @@ export function useWebRTCCall({ roomId, user }) {
     pendingIceRef.current.clear();
 
     if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach((track) => track.stop());
+      stopMediaStreamTracks(localStreamRef.current);
       localStreamRef.current = null;
     }
     setLocalStream(null);
-    setRemoteStreams({});
+    setRemoteStreams((prev) => {
+      Object.values(prev || {}).forEach((st) => stopMediaStreamTracks(st));
+      return {};
+    });
     setParticipants([]);
     setIsMuted(false);
     setIsVideoOff(false);
@@ -231,30 +241,23 @@ export function useWebRTCCall({ roomId, user }) {
       throw new Error('Camera/microphone access requires HTTPS or localhost.');
     }
 
-    const constraints =
+    if (localStreamRef.current) {
+      stopMediaStreamTracks(localStreamRef.current);
+      localStreamRef.current = null;
+    }
+
+    const audioConstraints = buildOptimizedAudioConstraints();
+    const stream =
       type === 'video'
-        ? {
-            audio: {
-              echoCancellation: true,
-              noiseSuppression: true,
-              autoGainControl: true,
-            },
+        ? await navigator.mediaDevices.getUserMedia({
+            audio: audioConstraints,
             video: {
               facingMode: requestedFacing,
               width: { ideal: 1280 },
               height: { ideal: 720 },
             },
-          }
-        : {
-            audio: {
-              echoCancellation: true,
-              noiseSuppression: true,
-              autoGainControl: true,
-            },
-            video: false,
-          };
-
-    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          })
+        : await acquireProcessedAudioStream();
     localStreamRef.current = stream;
     setLocalStream(stream);
     setIsMuted(false);
@@ -314,18 +317,12 @@ export function useWebRTCCall({ roomId, user }) {
       };
 
       pc.ontrack = (event) => {
-        const [stream] = event.streams || [];
-        if (stream) {
-          setRemoteStreams((prev) => ({ ...prev, [uid]: stream }));
-        } else {
-          setRemoteStreams((prev) => {
-            const current = prev[uid] || new MediaStream();
-            if (!current.getTracks().some((t) => t.id === event.track.id)) {
-              current.addTrack(event.track);
-            }
-            return { ...prev, [uid]: current };
-          });
-        }
+        const track = event.track;
+        if (!track) return;
+        setRemoteStreams((prev) => ({
+          ...prev,
+          [uid]: mergeUniqueTrackIntoStream(prev[uid], track),
+        }));
       };
 
       const handleConnState = () => {
@@ -415,11 +412,15 @@ export function useWebRTCCall({ roomId, user }) {
         await pc.setRemoteDescription(new RTCSessionDescription(sdp));
         await flushPendingIceCandidates(Number(fromUserId), pc);
         const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
+        const tunedAnswer = {
+          type: answer.type,
+          sdp: tuneOpusAudioSdp(answer.sdp, { voiceOnly: callTypeRef.current !== 'video' }),
+        };
+        await pc.setLocalDescription(tunedAnswer);
         socket.emit('call:answer', {
           callId,
           targetUserId: Number(fromUserId),
-          sdp: answer,
+          sdp: tunedAnswer,
         });
       } catch (err) {
         console.error('[WebRTC] Failed to handle offer:', err);

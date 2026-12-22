@@ -1,5 +1,109 @@
+import db from '../config/db.js';
 import { getRoomMembersWithStatus } from '../services/roomService.js';
 import { createNotification } from '../services/notificationService.js';
+
+const recordCallStart = async (call) => {
+  try {
+    const [res] = await db.query(
+      `INSERT IGNORE INTO call_sessions (call_key, room_id, caller_id, call_type, status, participant_count, peak_participants, started_at)
+       VALUES (?, ?, ?, ?, 'ringing', 1, 1, NOW())`,
+      [call.callId, call.roomId, call.caller.id, call.callType]
+    );
+    const sessionId = res.insertId;
+    if (sessionId) {
+      call.dbSessionId = sessionId;
+      await db.query(
+        `INSERT IGNORE INTO call_session_participants (call_session_id, user_id, joined_at)
+         VALUES (?, ?, NOW())`,
+        [sessionId, call.caller.id]
+      );
+    }
+  } catch {
+    // Non-blocking analytics persistence
+  }
+};
+
+const recordCallParticipantJoined = async (call, userId) => {
+  try {
+    let sessionId = call.dbSessionId;
+    if (!sessionId) {
+      const [rows] = await db.query(`SELECT id FROM call_sessions WHERE call_key = ? LIMIT 1`, [call.callId]);
+      sessionId = rows[0]?.id;
+      if (sessionId) call.dbSessionId = sessionId;
+    }
+    if (!sessionId) return;
+
+    const currentCount = call.participants.size;
+    await db.query(
+      `UPDATE call_sessions
+       SET status = 'connected',
+           connected_at = COALESCE(connected_at, NOW()),
+           participant_count = ?,
+           peak_participants = GREATEST(peak_participants, ?)
+       WHERE id = ?`,
+      [currentCount, currentCount, sessionId]
+    );
+    await db.query(
+      `INSERT IGNORE INTO call_session_participants (call_session_id, user_id, joined_at)
+       VALUES (?, ?, NOW())`,
+      [sessionId, Number(userId)]
+    );
+  } catch {
+    // Non-blocking analytics persistence
+  }
+};
+
+const recordCallParticipantLeft = async (call, userId) => {
+  if (!call?.dbSessionId) return;
+  try {
+    await db.query(
+      `UPDATE call_session_participants SET left_at = COALESCE(left_at, NOW())
+       WHERE call_session_id = ? AND user_id = ?`,
+      [call.dbSessionId, Number(userId)]
+    );
+  } catch {
+    // Non-blocking
+  }
+};
+
+const recordCallEnd = async (call, reason = 'ended') => {
+  try {
+    let sessionId = call.dbSessionId;
+    if (!sessionId) {
+      const [rows] = await db.query(`SELECT id FROM call_sessions WHERE call_key = ? LIMIT 1`, [call.callId]);
+      sessionId = rows[0]?.id;
+    }
+    if (!sessionId) return;
+
+    const finalStatus = call.hasConnected
+      ? 'completed'
+      : reason === 'no_answer'
+        ? 'missed'
+        : reason === 'declined' || reason === 'busy'
+          ? 'declined'
+          : 'failed';
+    const durationSec = call.connectedAtMs
+      ? Math.max(0, Math.round((Date.now() - call.connectedAtMs) / 1000))
+      : 0;
+
+    await db.query(
+      `UPDATE call_sessions
+       SET status = ?,
+           ended_at = NOW(),
+           duration_seconds = ?,
+           end_reason = ?
+       WHERE id = ?`,
+      [finalStatus, durationSec, String(reason || 'ended').slice(0, 50), sessionId]
+    );
+    await db.query(
+      `UPDATE call_session_participants SET left_at = COALESCE(left_at, NOW())
+       WHERE call_session_id = ?`,
+      [sessionId]
+    );
+  } catch {
+    // Non-blocking analytics persistence
+  }
+};
 
 const activeCallsById = new Map();
 const roomActiveCallId = new Map();
@@ -47,6 +151,8 @@ const destroyCall = (io, call, reason = 'ended', endedBy = null) => {
   if (roomActiveCallId.get(call.roomId) === call.callId) {
     roomActiveCallId.delete(call.roomId);
   }
+
+  recordCallEnd(call, reason).catch(() => {});
 
   const recipientIds = new Set([
     ...call.participants.keys(),
@@ -156,6 +262,9 @@ export const cleanupUserCalls = (io, userId, socketId = null) => {
     const leaving = existingP;
     call.participants.delete(uid);
     call.ringingUserIds.delete(uid);
+    if (wasParticipant) {
+      recordCallParticipantLeft(call, uid).catch(() => {});
+    }
 
     if (wasRinging && !wasParticipant) {
       io.to(`user:${call.caller.id}`).emit('call:rejected', {
@@ -316,9 +425,13 @@ export const registerCallSignalingHandlers = (io, socket, user, verifyActiveRoom
         ]),
         ringingUserIds: new Set(targetIds),
         hasConnected: false,
+        connectedAtMs: null,
+        dbSessionId: null,
         createdAt: Date.now(),
         ringTimer: null,
       };
+
+      recordCallStart(call).catch(() => {});
 
       call.ringTimer = setTimeout(async () => {
         const current = activeCallsById.get(callId);
@@ -427,6 +540,9 @@ export const registerCallSignalingHandlers = (io, socket, user, verifyActiveRoom
 
       call.ringingUserIds.delete(uid);
       call.hasConnected = true;
+      if (!call.connectedAtMs) {
+        call.connectedAtMs = Date.now();
+      }
 
       const participant = {
         id: uid,
@@ -438,6 +554,7 @@ export const registerCallSignalingHandlers = (io, socket, user, verifyActiveRoom
         screenSharing: false,
       };
       call.participants.set(uid, participant);
+      recordCallParticipantJoined(call, uid).catch(() => {});
 
       const allParticipants = Array.from(call.participants.values()).map(serializeParticipant);
 
@@ -580,6 +697,9 @@ export const registerCallSignalingHandlers = (io, socket, user, verifyActiveRoom
         : [];
     call.participants.delete(uid);
     call.ringingUserIds.delete(uid);
+    if (wasParticipant) {
+      recordCallParticipantLeft(call, uid).catch(() => {});
+    }
 
     const shouldEndAll =
       call.participants.size === 0 ||

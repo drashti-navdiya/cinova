@@ -36,6 +36,7 @@ import {
   getRoomActiveCallSummary,
   registerCallSignalingHandlers,
 } from './callSignaling.js';
+import { markScheduledPartyHostJoined } from '../services/scheduleService.js';
 
 const endedAdvanceCooldown = new Map();
 const chatNotifyThrottle = new Map(); // key: `${roomId}:${recipientId}` -> timestamp
@@ -148,6 +149,9 @@ export const registerSocketHandlers = (io) => {
           `UPDATE rooms SET empty_since = NULL, empty_expires_at = NULL WHERE id = ?`,
           [parsedRoomId]
         );
+
+        // Track host arrival for scheduled watch party no-show protection
+        markScheduledPartyHostJoined(parsedRoomId, user.id, io).catch(() => {});
 
         const [members, playbackState, chatReadWatermarks, polls] = await Promise.all([
           getRoomMembersWithStatus(parsedRoomId),

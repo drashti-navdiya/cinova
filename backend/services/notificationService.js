@@ -46,6 +46,22 @@ export const createNotification = async (
   if (!uid || !type || !title || !message) return null;
 
   try {
+    // Prevent duplicate unread notification records for the same (user, type, entity)
+    if (entityId) {
+      const [existing] = await conn.query(
+        `SELECT n.*, u.name AS actor_name, u.avatar AS actor_avatar
+         FROM notifications n
+         LEFT JOIN users u ON u.id = n.actor_id
+         WHERE n.user_id = ? AND n.type = ? AND n.entity_id = ? AND n.is_read = FALSE
+         ORDER BY n.id DESC
+         LIMIT 1`,
+        [uid, String(type).slice(0, 50), Number(entityId)]
+      );
+      if (existing[0]) {
+        return formatNotificationRow(existing[0]);
+      }
+    }
+
     const metaStr = metadata ? JSON.stringify(metadata) : null;
     const [result] = await conn.query(
       `INSERT INTO notifications (
@@ -125,51 +141,83 @@ export const getNotificationsForUser = async (userId, { limit = 50, unreadOnly =
 };
 
 export const markNotificationRead = async (userId, notificationId, io = null, conn = db) => {
-  await conn.query(
+  const uid = Number(userId);
+  const nid = Number(notificationId);
+  const readAtIso = new Date().toISOString();
+
+  const [updateRes] = await conn.query(
     `UPDATE notifications
      SET is_read = TRUE, read_at = COALESCE(read_at, NOW())
      WHERE id = ? AND user_id = ?`,
-    [Number(notificationId), Number(userId)]
+    [nid, uid]
   );
-  const unreadCount = await getUnreadNotificationCount(userId, conn);
-  if (io) {
-    io.to(`user:${Number(userId)}`).emit('notification:unread_count', { unreadCount });
+
+  // Check if notification actually belongs to user even if already read
+  const [existsRows] =
+    updateRes.affectedRows > 0
+      ? [[{ id: nid }]]
+      : await conn.query(
+          `SELECT id, read_at FROM notifications WHERE id = ? AND user_id = ? LIMIT 1`,
+          [nid, uid]
+        );
+
+  const unreadCount = await getUnreadNotificationCount(uid, conn);
+  if (io && existsRows.length > 0) {
+    io.to(`user:${uid}`).emit('notification:read', {
+      notificationId: nid,
+      readAt: existsRows[0]?.read_at || readAtIso,
+      unreadCount,
+    });
+    io.to(`user:${uid}`).emit('notification:unread_count', { unreadCount });
   }
-  return unreadCount;
+  return {
+    found: existsRows.length > 0,
+    notificationId: nid,
+    readAt: existsRows[0]?.read_at || readAtIso,
+    unreadCount,
+  };
 };
 
 export const markAllNotificationsRead = async (userId, io = null, conn = db) => {
+  const uid = Number(userId);
+  const readAtIso = new Date().toISOString();
   await conn.query(
     `UPDATE notifications
      SET is_read = TRUE, read_at = COALESCE(read_at, NOW())
      WHERE user_id = ? AND is_read = FALSE`,
-    [Number(userId)]
+    [uid]
   );
   if (io) {
-    io.to(`user:${Number(userId)}`).emit('notification:unread_count', { unreadCount: 0 });
+    io.to(`user:${uid}`).emit('notification:read_all', { readAt: readAtIso, unreadCount: 0 });
+    io.to(`user:${uid}`).emit('notification:unread_count', { unreadCount: 0 });
   }
   return 0;
 };
 
 export const deleteNotificationById = async (userId, notificationId, io = null, conn = db) => {
+  const uid = Number(userId);
+  const nid = Number(notificationId);
   const [res] = await conn.query(
     `DELETE FROM notifications WHERE id = ? AND user_id = ?`,
-    [Number(notificationId), Number(userId)]
+    [nid, uid]
   );
-  const unreadCount = await getUnreadNotificationCount(userId, conn);
+  const unreadCount = await getUnreadNotificationCount(uid, conn);
   if (io) {
-    io.to(`user:${Number(userId)}`).emit('notification:unread_count', { unreadCount });
+    if (res.affectedRows > 0) {
+      io.to(`user:${uid}`).emit('notification:deleted', { notificationId: nid, unreadCount });
+    }
+    io.to(`user:${uid}`).emit('notification:unread_count', { unreadCount });
   }
   return { deleted: res.affectedRows > 0, unreadCount };
 };
 
 export const clearReadNotifications = async (userId, io = null, conn = db) => {
-  await conn.query(`DELETE FROM notifications WHERE user_id = ? AND is_read = TRUE`, [
-    Number(userId),
-  ]);
-  const unreadCount = await getUnreadNotificationCount(userId, conn);
+  const uid = Number(userId);
+  await conn.query(`DELETE FROM notifications WHERE user_id = ? AND is_read = TRUE`, [uid]);
+  const unreadCount = await getUnreadNotificationCount(uid, conn);
   if (io) {
-    io.to(`user:${Number(userId)}`).emit('notification:unread_count', { unreadCount });
+    io.to(`user:${uid}`).emit('notification:cleared_read', { unreadCount });
+    io.to(`user:${uid}`).emit('notification:unread_count', { unreadCount });
   }
   return unreadCount;
 };
