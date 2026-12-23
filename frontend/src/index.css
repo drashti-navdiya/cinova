@@ -298,13 +298,44 @@ input[type="range"].cinema-slider::-moz-range-thumb {
   .btn-secondary,
   .btn-ghost,
   .surface-card,
-  .input-field {
+  .input-field,
+  .call-window-transition,
+  .call-backdrop-transition,
+  .call-pip-transition {
     transition: none !important;
   }
 
   .btn-primary:hover:not(:disabled) {
     transform: none !important;
   }
+}
+
+/* Video Call Minimize / Maximize Smooth Morph Transitions */
+.call-window-transition {
+  transition:
+    top 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    left 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms ease,
+    box-shadow 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: top, left, width, height, border-radius;
+}
+
+.call-backdrop-transition {
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.call-pip-transition {
+  transition:
+    top 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    right 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    bottom 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    left 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Full-Screen Player Rules */

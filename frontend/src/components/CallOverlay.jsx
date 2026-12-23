@@ -5,10 +5,8 @@ import {
   CornerUpRight,
   GripHorizontal,
   Headphones,
-  Maximize2,
   Mic,
   MicOff,
-  Minimize2,
   MonitorOff,
   MonitorUp,
   Phone,
@@ -84,6 +82,83 @@ const clampFloatingPos = (pos, elWidth, elHeight) => {
     top: Math.round(Math.min(Math.max(topSafe, pos.top), maxTop)),
   };
 };
+
+const getFloatingDimensions = (vw, vh) => {
+  const isMobile = vw < 640;
+  const pad = isMobile ? 8 : 10;
+  const headerH = isMobile ? 42 : 44;
+  const controlsH = isMobile ? 46 : 48;
+  const baseW = isMobile ? Math.min(284, Math.max(220, vw - 16)) : Math.min(340, vw - 24);
+  const maxVideoH = Math.max(96, Math.min(Math.round(vh * 0.36), 210));
+  const idealVideoH = Math.round(((baseW - pad * 2) * 9) / 16);
+  const videoH = Math.min(idealVideoH, maxVideoH);
+  const videoW = Math.min(baseW - pad * 2, Math.round((videoH * 16) / 9));
+  const width = videoW + pad * 2;
+  const height = headerH + videoH + controlsH + pad * 2;
+  return { width, height, headerH, controlsH, pad, videoW, videoH };
+};
+
+const getFloatingCornerPos = (corner, elWidth, elHeight, viewport) => {
+  const { width: vw, height: vh } = viewport || getViewportMetrics();
+  const isMobile = vw < 640;
+  const marginX = isMobile ? 8 : 16;
+  const topSafe = Math.min(72, Math.max(8, vh * 0.08));
+  const bottomSafe = isMobile ? 12 : 16;
+  switch (corner) {
+    case 'bottom-left':
+      return { left: marginX, top: Math.round(Math.max(topSafe, vh - elHeight - bottomSafe)) };
+    case 'top-right':
+      return { left: Math.round(Math.max(marginX, vw - elWidth - marginX)), top: Math.round(topSafe) };
+    case 'top-left':
+      return { left: marginX, top: Math.round(topSafe) };
+    case 'bottom-right':
+    default:
+      return {
+        left: Math.round(Math.max(marginX, vw - elWidth - marginX)),
+        top: Math.round(Math.max(topSafe, vh - elHeight - bottomSafe)),
+      };
+  }
+};
+
+function YouTubeMaximizeIcon({ className = 'h-4 w-4' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9" />
+      <path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9" />
+      <path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15" />
+      <path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
+    </svg>
+  );
+}
+
+function YouTubeMinimizeIcon({ className = 'h-4 w-4' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M9 4v3.5A1.5 1.5 0 0 1 7.5 9H4" />
+      <path d="M15 4v3.5A1.5 1.5 0 0 0 16.5 9H20" />
+      <path d="M20 15h-3.5a1.5 1.5 0 0 0-1.5 1.5V20" />
+      <path d="M4 15h3.5A1.5 1.5 0 0 1 9 16.5V20" />
+    </svg>
+  );
+}
 
 const getCornerPositionClass = (corner) => {
   switch (corner) {
@@ -614,14 +689,13 @@ export default function CallOverlay() {
     retryLastCall,
   } = useCall();
 
-  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
-  const [isViewportMaximized, setIsViewportMaximized] = useState(false);
   const [audioSettingsOpen, setAudioSettingsOpen] = useState(false);
   const [floatingCorner, setFloatingCorner] = useState(() => loadSavedFloatingState().corner);
   const [floatingPos, setFloatingPos] = useState(() => loadSavedFloatingState().customPos);
   const [isDraggingFloating, setIsDraggingFloating] = useState(false);
+  const [viewport, setViewport] = useState(() => getViewportMetrics());
 
-  const videoModalRef = useRef(null);
+  const videoContainerRef = useRef(null);
   const floatingRef = useRef(null);
   const dragStateRef = useRef(null);
   const dragMovedRef = useRef(false);
@@ -631,23 +705,14 @@ export default function CallOverlay() {
   const isOnCallRoom =
     Boolean(activeCallRoomId) && location.pathname === `/room/${activeCallRoomId}`;
 
-  const showTheaterModal =
-    isCallActive &&
-    callType === 'video' &&
-    isOnCallRoom &&
-    !theaterMinimized &&
-    !isRoomFullscreen;
+  const isRoomOverlayHidden = isOnCallRoom && isRoomFullscreen;
+  const showVideoCall = isCallActive && callType === 'video' && !isRoomOverlayHidden;
+  const isVideoMinimized = theaterMinimized || !isOnCallRoom;
+  const showVoiceWidget = isCallActive && callType !== 'video' && !isRoomOverlayHidden;
 
-  const showFloatingWidget =
-    isCallActive && !showTheaterModal && !(isOnCallRoom && isRoomFullscreen);
-
-  const isFullEdgeMode = isNativeFullscreen || isViewportMaximized;
-
-  // Reset modal fullscreen state when call returns to idle
+  // Reset call overlay UI state when call returns to idle
   useEffect(() => {
     if (callState === 'idle') {
-      setIsNativeFullscreen(false);
-      setIsViewportMaximized(false);
       setAudioSettingsOpen(false);
       savedWindowSnapshotRef.current = null;
     }
@@ -655,70 +720,71 @@ export default function CallOverlay() {
 
   useEffect(() => {
     setAudioSettingsOpen(false);
-  }, [theaterMinimized, widgetCollapsed]);
+  }, [theaterMinimized, widgetCollapsed, isOnCallRoom]);
 
-  // Prevent background page scrolling while maximized video call modal is open
+  // Ensure video calls never get stuck in collapsed text-only bar mode
   useEffect(() => {
-    if (!showTheaterModal) return undefined;
+    if (callType === 'video' && widgetCollapsed) {
+      setWidgetCollapsed(false);
+    }
+  }, [callType, widgetCollapsed, setWidgetCollapsed]);
+
+  // Prevent background page scrolling while video call is in full-screen mode
+  useEffect(() => {
+    if (!showVideoCall || isVideoMinimized) return undefined;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [showTheaterModal]);
-
-  // Keep native fullscreen state synced with browser API
-  useEffect(() => {
-    const onFsChange = () => {
-      const fsActive = Boolean(document.fullscreenElement);
-      setIsNativeFullscreen(fsActive);
-      if (!fsActive && !isViewportMaximized) {
-        // user exited via Escape key
-      }
-    };
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, [isViewportMaximized]);
+  }, [showVideoCall, isVideoMinimized]);
 
   // Persist floating window corner & custom position cleanly across pages
   useEffect(() => {
     saveFloatingState(floatingCorner, floatingPos);
   }, [floatingCorner, floatingPos]);
 
-  // Re-clamp dragged floating window on viewport resize, mobile keyboard, or orientation change
+  // Track viewport metrics & re-clamp dragged floating window on resize, keyboard, or orientation change
   useEffect(() => {
-    const reclamp = () => {
+    const handleViewportUpdate = () => {
+      const next = getViewportMetrics();
+      setViewport(next);
       setFloatingPos((prev) => {
-        if (!prev || !floatingRef.current) return prev;
+        if (!prev) return prev;
+        if (callType === 'video') {
+          const dims = getFloatingDimensions(next.width, next.height);
+          return clampFloatingPos(prev, dims.width, dims.height);
+        }
+        if (!floatingRef.current) return prev;
         const rect = floatingRef.current.getBoundingClientRect();
         return clampFloatingPos(prev, rect.width || 300, rect.height || 180);
       });
     };
-    window.addEventListener('resize', reclamp);
-    window.addEventListener('orientationchange', reclamp);
-    window.visualViewport?.addEventListener?.('resize', reclamp);
+    window.addEventListener('resize', handleViewportUpdate);
+    window.addEventListener('orientationchange', handleViewportUpdate);
+    window.visualViewport?.addEventListener?.('resize', handleViewportUpdate);
     return () => {
-      window.removeEventListener('resize', reclamp);
-      window.removeEventListener('orientationchange', reclamp);
-      window.visualViewport?.removeEventListener?.('resize', reclamp);
+      window.removeEventListener('resize', handleViewportUpdate);
+      window.removeEventListener('orientationchange', handleViewportUpdate);
+      window.visualViewport?.removeEventListener?.('resize', handleViewportUpdate);
     };
-  }, []);
+  }, [callType]);
 
-  // Re-clamp whenever floating widget toggles between expanded & mini bar or route changes
+  // Re-clamp whenever voice floating widget toggles between expanded & mini bar or route changes
   useEffect(() => {
-    if (!showFloatingWidget || !floatingPos) return;
+    if (!showVoiceWidget || !floatingPos) return;
     const id = requestAnimationFrame(() => {
       if (!floatingRef.current) return;
       const rect = floatingRef.current.getBoundingClientRect();
       setFloatingPos((prev) => (prev ? clampFloatingPos(prev, rect.width, rect.height) : prev));
     });
     return () => cancelAnimationFrame(id);
-  }, [showFloatingWidget, widgetCollapsed, location.pathname]);
+  }, [showVoiceWidget, widgetCollapsed, location.pathname, floatingPos]);
 
   // Pointer drag handlers supporting both Desktop mouse AND Mobile touch cleanly
   const handleDragPointerDown = useCallback((e) => {
     if (e.target.closest('button, select, input, a')) return;
-    const node = floatingRef.current;
+    const node = floatingRef.current || videoContainerRef.current;
     if (!node) return;
     const rect = node.getBoundingClientRect();
     dragMovedRef.current = false;
@@ -765,9 +831,10 @@ export default function CallOverlay() {
       // ignore
     }
 
+    const node = floatingRef.current || videoContainerRef.current;
     // Snap corner label to nearest screen quadrant if user dragged significantly
-    if (dragMovedRef.current && floatingRef.current) {
-      const rect = floatingRef.current.getBoundingClientRect();
+    if (dragMovedRef.current && node) {
+      const rect = node.getBoundingClientRect();
       const { width, height } = getViewportMetrics();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
@@ -785,7 +852,7 @@ export default function CallOverlay() {
 
   const handleCycleCorner = useCallback((e) => {
     e?.stopPropagation?.();
-    setFloatingPos(null); // snap cleanly using responsive safe-area corner classes
+    setFloatingPos(null); // snap cleanly to corner
     setFloatingCorner((prev) => {
       const idx = CORNER_ORDER.indexOf(prev);
       return CORNER_ORDER[(idx + 1) % CORNER_ORDER.length];
@@ -804,76 +871,34 @@ export default function CallOverlay() {
     }
   };
 
-  const handleMinimizeToFloating = async () => {
-    await exitBrowserFullscreenIfNeeded();
-    setIsNativeFullscreen(false);
-    setIsViewportMaximized(false);
-    setFilterPanelOpen(false);
-    setAudioSettingsOpen(false);
-
-    // Restore the user's previous floating window position & corner if saved
-    if (savedWindowSnapshotRef.current) {
-      setFloatingCorner(savedWindowSnapshotRef.current.corner);
-      setFloatingPos(savedWindowSnapshotRef.current.customPos);
-      setWidgetCollapsed(savedWindowSnapshotRef.current.collapsed);
-    } else {
-      setWidgetCollapsed(false);
-    }
-    setTheaterMinimized(true);
-  };
-
-  const handleMaximizeToTheater = () => {
+  // Single toggle handler switching video call cleanly between Full Screen and Minimized floating window
+  const handleToggleVideoCallSize = async () => {
     if (dragMovedRef.current) return;
-    // Save current floating position so minimizing restores it accurately
-    savedWindowSnapshotRef.current = {
-      corner: floatingCorner,
-      customPos: floatingPos,
-      collapsed: widgetCollapsed,
-    };
-    setAudioSettingsOpen(false);
-    setWidgetCollapsed(false);
-    setTheaterMinimized(false);
-    setIsViewportMaximized(true); // expand cleanly across entire available screen (desktop + mobile)
-    if (activeCallRoomId && location.pathname !== `/room/${activeCallRoomId}`) {
-      navigate(`/room/${activeCallRoomId}`);
-    }
-  };
 
-  const handleToggleFullScreen = async () => {
-    const el = videoModalRef.current;
-    // On desktop browsers supporting Fullscreen API, toggle true full-screen.
-    // On mobile browsers where Fullscreen API is blocked/unsupported, toggle edge-to-edge viewport mode cleanly.
-    if (document.fullscreenElement) {
+    if (!isVideoMinimized) {
+      // Minimize: exit native fullscreen if active, close popovers, shrink into floating video window
       await exitBrowserFullscreenIfNeeded();
-      setIsNativeFullscreen(false);
-      setIsViewportMaximized(false);
-      return;
-    }
-
-    if (isViewportMaximized && !el?.requestFullscreen) {
-      setIsViewportMaximized(false);
-      return;
-    }
-
-    if (isViewportMaximized && isNativeFullscreen) {
-      setIsViewportMaximized(false);
-      return;
-    }
-
-    if (el?.requestFullscreen) {
-      try {
-        setIsViewportMaximized(true);
-        await el.requestFullscreen();
-        setIsNativeFullscreen(true);
-        return;
-      } catch {
-        // Fallback to CSS full-screen viewport mode (e.g. iOS Safari)
-        setIsViewportMaximized((prev) => !prev);
-        return;
+      setFilterPanelOpen(false);
+      setAudioSettingsOpen(false);
+      if (savedWindowSnapshotRef.current) {
+        setFloatingCorner(savedWindowSnapshotRef.current.corner);
+        setFloatingPos(savedWindowSnapshotRef.current.customPos);
+      }
+      setWidgetCollapsed(false);
+      setTheaterMinimized(true);
+    } else {
+      // Maximize: save current floating position and smoothly restore full-screen view
+      savedWindowSnapshotRef.current = {
+        corner: floatingCorner,
+        customPos: floatingPos,
+      };
+      setAudioSettingsOpen(false);
+      setWidgetCollapsed(false);
+      setTheaterMinimized(false);
+      if (activeCallRoomId && location.pathname !== `/room/${activeCallRoomId}`) {
+        navigate(`/room/${activeCallRoomId}`);
       }
     }
-
-    setIsViewportMaximized((prev) => !prev);
   };
 
   const remoteParticipants = participants.filter((p) => Number(p.id) !== Number(user?.id));
@@ -908,6 +933,69 @@ export default function CallOverlay() {
     Boolean(primaryRemoteStream) &&
     primaryRemoteStream.getVideoTracks().some((t) => t.readyState === 'live') &&
     (!primaryRemotePeer?.videoOff || Boolean(primaryRemotePeer?.screenSharing));
+
+  const localHasVideo = Boolean(localStream && (!isVideoOff || isScreenSharing));
+
+  // Concrete pixel dimensions & coordinates for smooth CSS morph between Full Screen and Minimized floating video
+  const floatingDims = getFloatingDimensions(viewport.width, viewport.height);
+  const minPos = floatingPos
+    ? clampFloatingPos(floatingPos, floatingDims.width, floatingDims.height)
+    : getFloatingCornerPos(floatingCorner, floatingDims.width, floatingDims.height, viewport);
+
+  const videoContainerStyle = isVideoMinimized
+    ? {
+        top: `${minPos.top}px`,
+        left: `${minPos.left}px`,
+        width: `${floatingDims.width}px`,
+        height: `${floatingDims.height}px`,
+        borderRadius: '16px',
+        boxShadow: '0 22px 54px -12px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(0, 140, 255, 0.6)',
+      }
+    : {
+        top: '0px',
+        left: '0px',
+        width: `${viewport.width}px`,
+        height: `${viewport.height}px`,
+        borderRadius: '0px',
+        boxShadow: '0 0 0 0 rgba(0, 0, 0, 0)',
+      };
+
+  // Concrete pixel coordinates for smooth local camera PiP transition inside the video stage
+  const isLocalExpandedInMini = isVideoMinimized && !primaryRemoteHasVideo && localHasVideo;
+  const fullPipWidth = viewport.width < 640 ? 100 : viewport.width < 768 ? 160 : 192;
+  const fullPipHeight = Math.round((fullPipWidth * 9) / 16);
+  const fullPipInset = viewport.width < 640 ? 12 : 18;
+  const miniPipWidth = 72;
+  const miniPipHeight = Math.round((miniPipWidth * 9) / 16);
+
+  const localPipStyle = isLocalExpandedInMini
+    ? {
+        top: '0px',
+        right: '0px',
+        width: `${floatingDims.videoW}px`,
+        height: `${floatingDims.videoH}px`,
+        borderRadius: '10px',
+        borderWidth: '0px',
+      }
+    : isVideoMinimized
+    ? {
+        top: '6px',
+        right: '6px',
+        width: `${miniPipWidth}px`,
+        height: `${miniPipHeight}px`,
+        borderRadius: '8px',
+        borderWidth: '1px',
+      }
+    : {
+        top: `${fullPipInset}px`,
+        right: `${fullPipInset}px`,
+        width: `${fullPipWidth}px`,
+        height: `${fullPipHeight}px`,
+        borderRadius: '12px',
+        borderWidth: '1px',
+      };
+
+  const isFloatingInTopHalf = minPos.top + floatingDims.height / 2 < viewport.height / 2;
 
   const floatingStyle = floatingPos
     ? { left: `${floatingPos.left}px`, top: `${floatingPos.top}px`, right: 'auto', bottom: 'auto' }
@@ -988,206 +1076,565 @@ export default function CallOverlay() {
         </div>
       )}
 
-      {/* Maximized / Full-Screen Video Call Layout (uses 100dvh to fit desktop, mobile portrait & landscape cleanly) */}
-      {showTheaterModal && (
-        <div
-          ref={videoModalRef}
-          className={`fixed inset-0 z-[65] flex h-[100dvh] max-h-[100dvh] w-screen flex-col overflow-hidden bg-[#050911] ${
-            isFullEdgeMode
-              ? 'p-0'
-              : 'bg-[#050911]/95 p-2 backdrop-blur-sm sm:p-4 md:p-6'
-          }`}
-        >
+      {/* Unified Video Call Window — NEVER unmounts video streams across Minimize / Maximize */}
+      {showVideoCall && (
+        <>
+          {/* Smoothly fading backdrop behind full-screen video call */}
           <div
-            className={`relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#0B1220] shadow-2xl ${
-              isFullEdgeMode
-                ? 'h-full w-full rounded-none border-0'
-                : 'mx-auto w-full max-w-6xl rounded-2xl border border-[#263449]'
+            aria-hidden="true"
+            className={`call-backdrop-transition fixed inset-0 z-[64] bg-[#050911]/95 backdrop-blur-sm ${
+              isVideoMinimized ? 'pointer-events-none opacity-0' : 'opacity-100'
             }`}
+          />
+
+          <div
+            ref={videoContainerRef}
+            style={videoContainerStyle}
+            className={`fixed z-[65] ${
+              isDraggingFloating ? 'select-none transition-none' : 'call-window-transition'
+            } ${isVideoMinimized ? 'overflow-visible' : 'overflow-hidden'}`}
           >
-            {/* Header Bar */}
+            {/* Inner Rounded Surface */}
             <div
-              className={`flex shrink-0 items-center justify-between gap-2 border-b border-[#1B263B] bg-[#070B14] px-3 py-2.5 sm:px-5 sm:py-3 ${
-                isFullEdgeMode ? 'pt-[max(0.625rem,env(safe-area-inset-top))]' : ''
+              className={`relative flex h-full w-full flex-col overflow-hidden bg-[#0B1220] ${
+                isVideoMinimized
+                  ? 'rounded-2xl border border-[#008CFF]/75 bg-[#101827]/96 backdrop-blur-sm'
+                  : 'rounded-none border-0'
               }`}
             >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#263449] bg-[#101827] text-[#00D4FF]">
-                  <Video className="h-4 w-4" />
-                </span>
-                <div className="min-w-0">
-                  <p className="font-display truncate text-xs font-bold text-white sm:text-sm">
-                    {activeCallRoomTitle || 'Video Call'}
-                  </p>
-                  <p className="flex items-center gap-1.5 truncate text-[11px] text-[#8896AB]">
-                    <span
-                      className={`inline-block h-2 w-2 shrink-0 rounded-full ${
-                        effectiveStatus === 'connected'
-                          ? 'bg-emerald-400'
-                          : effectiveStatus === 'reconnecting'
-                          ? 'animate-ping bg-amber-400'
-                          : 'animate-pulse bg-[#00B7FF]'
-                      }`}
-                    />
-                    <span className="font-mono text-[#B0BAC9]">{statusLabel}</span>
-                    <span className="hidden sm:inline">· {participantCount} in call</span>
-                    {isScreenSharing && (
-                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                        Sharing
+              {/* Single Unified Header Bar (Drag handle when minimized) */}
+              <div
+                onPointerDown={isVideoMinimized ? handleDragPointerDown : undefined}
+                onPointerMove={isVideoMinimized ? handleDragPointerMove : undefined}
+                onPointerUp={isVideoMinimized ? handleDragPointerUp : undefined}
+                onPointerCancel={isVideoMinimized ? handleDragPointerUp : undefined}
+                title={isVideoMinimized ? 'Drag to move call window' : undefined}
+                style={isVideoMinimized ? { height: `${floatingDims.headerH}px` } : undefined}
+                className={`flex shrink-0 items-center justify-between gap-2 border-b border-[#1B263B] bg-[#070B14] transition-colors ${
+                  isVideoMinimized
+                    ? 'cursor-grab touch-none select-none px-2 py-1 active:cursor-grabbing'
+                    : 'px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5 sm:py-3'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+                  {isVideoMinimized ? (
+                    <>
+                      <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[#5B6B84]" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              effectiveStatus === 'connected'
+                                ? 'bg-emerald-400'
+                                : effectiveStatus === 'reconnecting'
+                                ? 'animate-ping bg-amber-400'
+                                : 'animate-pulse bg-[#00B7FF]'
+                            }`}
+                          />
+                          <p className="truncate text-[11px] font-bold text-white">
+                            {remoteParticipants.length > 0
+                              ? remoteParticipants.map((p) => p.name).join(', ')
+                              : activeCallRoomTitle || 'Video Call'}
+                          </p>
+                        </div>
+                        <p className="flex items-center gap-1 truncate font-mono text-[9.5px] leading-tight text-[#00D4FF]">
+                          {effectiveStatus === 'reconnecting' && (
+                            <RefreshCw className="h-2.5 w-2.5 shrink-0 animate-spin text-amber-300" />
+                          )}
+                          <span>{statusLabel}</span>
+                        </p>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#263449] bg-[#101827] text-[#00D4FF]">
+                        <Video className="h-4 w-4" />
                       </span>
+                      <div className="min-w-0">
+                        <p className="font-display truncate text-xs font-bold text-white sm:text-sm">
+                          {activeCallRoomTitle || 'Video Call'}
+                        </p>
+                        <p className="flex items-center gap-1.5 truncate text-[11px] text-[#8896AB]">
+                          <span
+                            className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+                              effectiveStatus === 'connected'
+                                ? 'bg-emerald-400'
+                                : effectiveStatus === 'reconnecting'
+                                ? 'animate-ping bg-amber-400'
+                                : 'animate-pulse bg-[#00B7FF]'
+                            }`}
+                          />
+                          <span className="font-mono text-[#B0BAC9]">{statusLabel}</span>
+                          <span className="hidden sm:inline">· {participantCount} in call</span>
+                          {isScreenSharing && (
+                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                              Sharing
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {isVideoMinimized && (
+                    <button
+                      type="button"
+                      onClick={handleCycleCorner}
+                      title={`Move call window (${CORNER_LABELS[floatingCorner]})`}
+                      aria-label="Move floating call window to another corner"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-white"
+                    >
+                      <CornerUpRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+
+                  {/* ONE Single Minimize / Maximize Toggle Button with YouTube-style Corner Square Icon */}
+                  <button
+                    type="button"
+                    onClick={handleToggleVideoCallSize}
+                    title={isVideoMinimized ? 'Maximize video call' : 'Minimize video call'}
+                    aria-label={isVideoMinimized ? 'Maximize video call' : 'Minimize video call'}
+                    aria-pressed={isVideoMinimized}
+                    className={`group inline-flex items-center justify-center gap-1.5 font-semibold text-white transition-all duration-200 active:scale-95 ${
+                      isVideoMinimized
+                        ? 'h-7 rounded-lg border border-[#008CFF]/70 bg-[#0B1A33] px-2 text-[11px] hover:border-[#00B7FF] hover:bg-[#008CFF]'
+                        : 'min-h-[38px] rounded-xl border border-[#263449] bg-[#101827] px-3 py-1.5 text-xs hover:border-[#008CFF] hover:bg-[#131D2D]'
+                    }`}
+                  >
+                    {isVideoMinimized ? (
+                      <>
+                        <YouTubeMaximizeIcon className="h-3.5 w-3.5 shrink-0 text-[#00D4FF] transition-colors group-hover:text-white" />
+                        <span>Maximize</span>
+                      </>
+                    ) : (
+                      <>
+                        <YouTubeMinimizeIcon className="h-4 w-4 shrink-0 text-[#00D4FF] transition-colors group-hover:text-white" />
+                        <span>Minimize</span>
+                      </>
                     )}
-                  </p>
+                  </button>
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              {!isVideoMinimized && audioBlocked && (
                 <button
                   type="button"
-                  onClick={handleMinimizeToFloating}
-                  title="Minimize video call"
-                  aria-label="Minimize video call"
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#263449] bg-[#101827] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:border-[#008CFF] hover:bg-[#131D2D] sm:px-3"
+                  onClick={unlockAudio}
+                  className="flex shrink-0 items-center justify-center gap-2 border-b border-amber-500/35 bg-[#291b06] px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-[#3a2608]"
                 >
-                  <Minimize2 className="h-4 w-4 text-[#00D4FF]" />
-                  <span className="hidden sm:inline">Minimize</span>
+                  <Volume2 className="h-4 w-4" />
+                  Audio paused by browser — Tap to enable call audio
                 </button>
+              )}
+
+              {!isVideoMinimized && callError && (
+                <div className="flex shrink-0 items-center gap-2 border-b border-red-500/35 bg-[#1c090c] px-4 py-2 text-xs text-red-200">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                  <span className="min-w-0 break-words">{callError}</span>
+                </div>
+              )}
+
+              {/* Video Stage — Same persistent DOM tree in both Full Screen & Minimized */}
+              <div
+                style={isVideoMinimized ? { padding: `${floatingDims.pad}px` } : undefined}
+                className={`relative min-h-0 flex-1 overflow-hidden ${
+                  isVideoMinimized ? 'bg-[#070B14]' : 'p-2 sm:p-3.5'
+                }`}
+              >
+                <div
+                  onClick={isVideoMinimized ? handleToggleVideoCallSize : undefined}
+                  role={isVideoMinimized ? 'presentation' : undefined}
+                  title={isVideoMinimized ? 'Click to maximize video call' : undefined}
+                  className={`group relative h-full w-full overflow-hidden ${
+                    isVideoMinimized
+                      ? 'cursor-pointer rounded-[10px] border border-[#263449] bg-[#050B18]'
+                      : ''
+                  }`}
+                >
+                  {remoteParticipants.length === 0 ? (
+                    <div
+                      className={`flex h-full flex-col items-center justify-center px-4 text-center transition-opacity duration-200 ${
+                        isLocalExpandedInMini ? 'pointer-events-none opacity-0' : 'opacity-100'
+                      }`}
+                    >
+                      <div
+                        className={`relative flex items-center justify-center ${
+                          isVideoMinimized ? 'h-12 w-12' : 'h-20 w-20 sm:h-24 sm:w-24'
+                        }`}
+                      >
+                        <span className="absolute inset-0 animate-ping rounded-full bg-[#008CFF]/25" />
+                        <AvatarBadge
+                          src={user?.avatar}
+                          name={user?.name}
+                          sizeClass={
+                            isVideoMinimized
+                              ? 'relative h-11 w-11 text-sm'
+                              : 'relative h-16 w-16 text-lg sm:h-20 sm:w-20 sm:text-xl'
+                          }
+                        />
+                      </div>
+                      <p
+                        className={`font-display font-bold text-white ${
+                          isVideoMinimized ? 'mt-2 text-[11px]' : 'mt-3 text-sm sm:text-base'
+                        }`}
+                      >
+                        {isVideoMinimized
+                          ? isVideoOff
+                            ? 'Camera off'
+                            : 'Waiting for others...'
+                          : statusNote || 'Waiting for participants to join...'}
+                      </p>
+                      {!isVideoMinimized && (
+                        <p className="mt-1 max-w-xs text-xs text-[#8896AB]">
+                          Minimize anytime to keep watching while staying on the call.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div
+                      className={`grid h-full min-h-0 ${
+                        isVideoMinimized
+                          ? 'grid-cols-1 gap-0'
+                          : remoteParticipants.length === 1
+                          ? 'grid-cols-1 gap-2 sm:gap-3'
+                          : 'grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3'
+                      }`}
+                    >
+                      {remoteParticipants.map((peer) => {
+                        const peerStream = remoteStreams[peer.id];
+                        const hasLiveVideo =
+                          peerStream &&
+                          peerStream.getVideoTracks().some((t) => t.readyState === 'live') &&
+                          (!peer.videoOff || Boolean(peer.screenSharing));
+                        const isPrimary = primaryRemotePeer?.id === peer.id;
+
+                        return (
+                          <div
+                            key={peer.id}
+                            className={`relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden bg-[#050B18] ${
+                              isVideoMinimized
+                                ? isPrimary
+                                  ? `rounded-[10px] border-0 ${
+                                      isLocalExpandedInMini ? 'pointer-events-none opacity-0' : ''
+                                    }`
+                                  : 'hidden'
+                                : 'rounded-xl border border-[#1B263B] sm:rounded-2xl'
+                            }`}
+                          >
+                            {hasLiveVideo ? (
+                              <StreamVideo
+                                stream={peerStream}
+                                muted
+                                className="h-full w-full bg-black object-contain"
+                              />
+                            ) : (
+                              <div className="flex flex-col items-center justify-center p-3 text-center">
+                                <AvatarBadge
+                                  src={peer.avatar}
+                                  name={peer.name}
+                                  sizeClass={
+                                    isVideoMinimized
+                                      ? 'h-11 w-11 text-sm'
+                                      : 'h-16 w-16 text-lg sm:h-20 sm:w-20 sm:text-xl'
+                                  }
+                                />
+                                <p
+                                  className={`font-bold text-white ${
+                                    isVideoMinimized ? 'mt-1.5 text-xs' : 'mt-2.5 text-sm'
+                                  }`}
+                                >
+                                  {peer.name}
+                                </p>
+                                <p
+                                  className={`mt-0.5 text-[#8896AB] ${
+                                    isVideoMinimized ? 'text-[10px]' : 'text-xs'
+                                  }`}
+                                >
+                                  {peer.videoOff ? 'Camera off' : 'Connecting video...'}
+                                </p>
+                              </div>
+                            )}
+
+                            <div
+                              className={`absolute flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-lg border border-white/10 bg-[#070B14]/85 font-medium text-white backdrop-blur-xs ${
+                                isVideoMinimized
+                                  ? 'bottom-1.5 left-1.5 px-1.5 py-0.5 text-[10px]'
+                                  : 'bottom-2.5 left-2.5 px-2.5 py-1 text-[11px] sm:bottom-3 sm:left-3 sm:text-xs'
+                              }`}
+                            >
+                              <span className="truncate">{peer.name}</span>
+                              {peer.screenSharing && (
+                                <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300">
+                                  Screen
+                                </span>
+                              )}
+                              {peer.muted && <MicOff className="h-3 w-3 shrink-0 text-red-400" />}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Single Persistent Local Self-Preview PiP — smoothly morphs size & corner */}
+                  {!(isVideoMinimized && primaryRemoteHasVideo && !localHasVideo) && (
+                    <div
+                      style={localPipStyle}
+                      className={`call-pip-transition absolute z-20 overflow-hidden border-[#008CFF]/80 bg-[#050B18] shadow-xl ${
+                        isVideoMinimized && !primaryRemoteHasVideo && !localHasVideo
+                          ? 'pointer-events-none opacity-0'
+                          : 'opacity-100'
+                      }`}
+                    >
+                      {localHasVideo ? (
+                        <StreamVideo
+                          stream={localStream}
+                          muted
+                          mirrored={!isScreenSharing && facingMode === 'user'}
+                          className={`h-full w-full ${isScreenSharing ? 'object-contain' : 'object-cover'}`}
+                        />
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center bg-[#101827] p-1 text-center">
+                          <AvatarBadge
+                            src={user?.avatar}
+                            name={user?.name}
+                            sizeClass="h-7 w-7 text-[9px] sm:h-9 sm:w-9 sm:text-[11px]"
+                          />
+                          <span className="mt-0.5 hidden text-[9px] font-medium text-[#8896AB] sm:inline">
+                            Cam off
+                          </span>
+                        </div>
+                      )}
+                      <div className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-[#050B18]/85 px-1.5 py-0.5 text-[9px] font-medium text-white sm:text-[10px]">
+                        <span>{isScreenSharing ? 'Screen' : 'You'}</span>
+                        {isMuted && <MicOff className="h-2.5 w-2.5 text-red-400" />}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Compact Audio-Blocked / Error overlays when minimized so video never shrinks */}
+                  {isVideoMinimized && audioBlocked && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        unlockAudio();
+                      }}
+                      className="absolute inset-x-1.5 top-1.5 z-30 flex items-center justify-center gap-1 rounded-lg border border-amber-500/50 bg-[#291b06]/95 px-2 py-1 text-[10px] font-semibold text-amber-200 shadow-lg"
+                    >
+                      <Volume2 className="h-3 w-3 shrink-0" />
+                      <span className="truncate">Tap to enable audio</span>
+                    </button>
+                  )}
+
+                  {/* Subtle hover affordance on minimized video preview */}
+                  {isVideoMinimized && (
+                    <div className="pointer-events-none absolute inset-0 z-[25] flex items-center justify-center bg-black/0 transition-colors duration-200 group-hover:bg-black/25">
+                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#070B14]/80 text-[#00D4FF] opacity-0 shadow-lg backdrop-blur-xs transition-opacity duration-200 group-hover:opacity-100">
+                        <YouTubeMaximizeIcon className="h-4 w-4" />
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Full-screen Audio Settings Popover */}
+                  {!isVideoMinimized && audioSettingsOpen && (
+                    <AudioSettingsPopover
+                      isSpeakerOff={isSpeakerOff}
+                      onToggleSpeaker={onToggleSpeaker}
+                      remoteVolume={remoteVolume}
+                      onVolumeChange={setRemoteVolume}
+                      audioInputDevices={audioInputDevices}
+                      selectedAudioInputId={selectedAudioInputId}
+                      onSelectAudioInput={switchAudioInput}
+                      audioOutputDevices={audioOutputDevices}
+                      selectedAudioOutputId={selectedAudioOutputId}
+                      onSelectAudioOutput={setSelectedAudioOutputId}
+                      audioOutputSupported={audioOutputSupported}
+                      audioProcessingInfo={audioProcessingInfo}
+                      onClose={() => setAudioSettingsOpen(false)}
+                    />
+                  )}
+                </div>
+              </div>
+
+              {!isVideoMinimized && filterPanelOpen && !isScreenSharing && (
+                <FilterPickerPanel
+                  activeFilter={activeFilter}
+                  filterIntensity={filterIntensity}
+                  filterAdjustments={filterAdjustments}
+                  localStream={localStream}
+                  onSelectFilter={(fid) => setVideoFilter(fid, filterIntensity)}
+                  onIntensityChange={setFilterIntensity}
+                  onUpdateAdjustments={updateFilterAdjustments}
+                  onClose={() => setFilterPanelOpen(false)}
+                />
+              )}
+
+              {/* Call Controls Dock — full controls in Full Screen, compact single row in Minimized */}
+              <div
+                style={isVideoMinimized ? { height: `${floatingDims.controlsH}px` } : undefined}
+                className={`flex shrink-0 items-center justify-center border-t border-[#1B263B] bg-[#070B14] ${
+                  isVideoMinimized
+                    ? 'flex-nowrap gap-1 px-2 py-1'
+                    : 'flex-wrap gap-1.5 px-2.5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:gap-2.5 sm:px-4 sm:py-3'
+                }`}
+              >
                 <button
                   type="button"
-                  onClick={handleToggleFullScreen}
-                  title={isFullEdgeMode ? 'Exit full screen' : 'Maximize video call'}
-                  aria-label={isFullEdgeMode ? 'Exit full screen' : 'Maximize video call'}
-                  className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-[#263449] bg-[#101827] p-2 text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white"
+                  onClick={onToggleMute}
+                  title={isMuted ? 'Unmute microphone' : 'Mute microphone'}
+                  aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border font-semibold transition-colors ${
+                    isVideoMinimized
+                      ? 'h-8 flex-1 px-2 text-[11px]'
+                      : 'min-h-[42px] min-w-[42px] px-3 py-2 text-xs'
+                  } ${
+                    isMuted
+                      ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
+                      : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
+                  }`}
                 >
-                  {isFullEdgeMode ? (
-                    <Minimize2 className="h-4 w-4 text-[#00D4FF]" />
-                  ) : (
-                    <Maximize2 className="h-4 w-4 text-[#00D4FF]" />
-                  )}
+                  {isMuted ? <MicOff className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} /> : <Mic className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
+                  {!isVideoMinimized && <span className="hidden sm:inline">{isMuted ? 'Unmute' : 'Mute'}</span>}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleVideo}
+                  title={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
+                  aria-label={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border font-semibold transition-colors ${
+                    isVideoMinimized
+                      ? 'h-8 flex-1 px-2 text-[11px]'
+                      : 'min-h-[42px] min-w-[42px] px-3 py-2 text-xs'
+                  } ${
+                    isVideoOff
+                      ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
+                      : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
+                  }`}
+                >
+                  {isVideoOff ? <VideoOff className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} /> : <Video className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
+                  {!isVideoMinimized && <span className="hidden sm:inline">{isVideoOff ? 'Cam On' : 'Cam Off'}</span>}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleSpeaker}
+                  title={isSpeakerOff ? 'Turn speaker on' : 'Mute speaker'}
+                  aria-label={isSpeakerOff ? 'Turn speaker on' : 'Mute speaker'}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border font-semibold transition-colors ${
+                    isVideoMinimized
+                      ? 'h-8 flex-1 px-2 text-[11px]'
+                      : 'min-h-[42px] min-w-[42px] px-3 py-2 text-xs'
+                  } ${
+                    isSpeakerOff
+                      ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
+                      : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
+                  }`}
+                >
+                  {isSpeakerOff ? <VolumeX className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} /> : <Volume2 className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
+                  {!isVideoMinimized && <span className="hidden sm:inline">{isSpeakerOff ? 'Spk Off' : 'Speaker'}</span>}
+                </button>
+
+                {!isVideoMinimized && (
+                  <button
+                    type="button"
+                    onClick={onToggleScreenShare}
+                    title={isScreenSharing ? 'Stop sharing screen' : 'Share screen'}
+                    aria-label={isScreenSharing ? 'Stop sharing screen' : 'Share screen'}
+                    className={`hidden min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors sm:inline-flex ${
+                      isScreenSharing
+                        ? 'border-emerald-500/50 bg-[#071f17] text-emerald-200'
+                        : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
+                    }`}
+                  >
+                    {isScreenSharing ? <MonitorOff className="h-4 w-4" /> : <MonitorUp className="h-4 w-4" />}
+                    <span className="hidden md:inline">{isScreenSharing ? 'Stop Share' : 'Share'}</span>
+                  </button>
+                )}
+
+                {!isVideoMinimized && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAudioSettingsOpen(false);
+                      setFilterPanelOpen((v) => !v);
+                    }}
+                    disabled={isScreenSharing}
+                    title="Video filters"
+                    aria-label="Video filters"
+                    className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-40 ${
+                      filterPanelOpen || activeFilter !== 'none'
+                        ? 'border-[#00B7FF] bg-[#008CFF] text-white'
+                        : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
+                    }`}
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    <span className="hidden md:inline">Filters</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterPanelOpen(false);
+                    setAudioSettingsOpen((v) => !v);
+                  }}
+                  title="Audio settings"
+                  aria-label="Audio settings"
+                  className={`inline-flex items-center justify-center rounded-xl border font-semibold transition-colors ${
+                    isVideoMinimized
+                      ? 'h-8 w-8 shrink-0'
+                      : 'min-h-[42px] min-w-[42px] px-3 py-2 text-xs'
+                  } ${
+                    audioSettingsOpen
+                      ? 'border-[#00B7FF] bg-[#008CFF] text-white'
+                      : 'border-[#263449] bg-[#101827] text-[#B0BAC9] hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white'
+                  }`}
+                >
+                  <SlidersHorizontal className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+                </button>
+
+                {!isVideoMinimized && canSwitchCamera && !isScreenSharing && (
+                  <button
+                    type="button"
+                    onClick={onSwitchCamera}
+                    title="Switch camera"
+                    aria-label="Switch camera"
+                    className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-[#263449] bg-[#101827] px-3 py-2 text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white"
+                  >
+                    <SwitchCamera className="h-4 w-4" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onEndCall}
+                  title="End call"
+                  aria-label="End call"
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-500/50 bg-red-600 font-bold text-white transition-colors hover:bg-red-500 ${
+                    isVideoMinimized
+                      ? 'h-8 w-8 shrink-0'
+                      : 'min-h-[42px] px-3.5 py-2 text-xs sm:px-4'
+                  }`}
+                >
+                  <PhoneOff className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+                  {!isVideoMinimized && <span className="hidden sm:inline">End</span>}
                 </button>
               </div>
             </div>
 
-            {audioBlocked && (
-              <button
-                type="button"
-                onClick={unlockAudio}
-                className="flex shrink-0 items-center justify-center gap-2 border-b border-amber-500/35 bg-[#291b06] px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-[#3a2608]"
+            {/* Minimized Audio Settings Popover — floats cleanly outside video box so video never clips */}
+            {isVideoMinimized && audioSettingsOpen && (
+              <div
+                className={`absolute right-0 z-50 w-[min(280px,calc(100vw-1rem))] ${
+                  isFloatingInTopHalf ? 'top-full mt-2' : 'bottom-full mb-2'
+                }`}
               >
-                <Volume2 className="h-4 w-4" />
-                Audio paused by browser — Tap to enable call audio
-              </button>
-            )}
-
-            {callError && (
-              <div className="flex shrink-0 items-center gap-2 border-b border-red-500/35 bg-[#1c090c] px-4 py-2 text-xs text-red-200">
-                <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
-                <span className="min-w-0 break-words">{callError}</span>
-              </div>
-            )}
-
-            {/* Video Stage — min-h-0 guarantees bottom controls stay visible on short mobile landscape screens */}
-            <div className="relative min-h-0 flex-1 overflow-hidden p-2 sm:p-3.5">
-              {remoteParticipants.length === 0 ? (
-                <div className="flex h-full flex-col items-center justify-center px-4 text-center">
-                  <div className="relative flex h-20 w-20 items-center justify-center sm:h-24 sm:w-24">
-                    <span className="absolute inset-0 animate-ping rounded-full bg-[#008CFF]/25" />
-                    <AvatarBadge
-                      src={user?.avatar}
-                      name={user?.name}
-                      sizeClass="relative h-16 w-16 text-lg sm:h-20 sm:w-20 sm:text-xl"
-                    />
-                  </div>
-                  <p className="font-display mt-3 text-sm font-bold text-white sm:text-base">
-                    {statusNote || 'Waiting for participants to join...'}
-                  </p>
-                  <p className="mt-1 max-w-xs text-xs text-[#8896AB]">
-                    Minimize anytime to keep browsing CINOVA while waiting.
-                  </p>
-                </div>
-              ) : (
-                <div
-                  className={`grid h-full min-h-0 gap-2 sm:gap-3 ${
-                    remoteParticipants.length === 1
-                      ? 'grid-cols-1'
-                      : 'grid-cols-1 sm:grid-cols-2'
-                  }`}
-                >
-                  {remoteParticipants.map((peer) => {
-                    const peerStream = remoteStreams[peer.id];
-                    const hasLiveVideo =
-                      peerStream &&
-                      peerStream.getVideoTracks().some((t) => t.readyState === 'live') &&
-                      (!peer.videoOff || Boolean(peer.screenSharing));
-
-                    return (
-                      <div
-                        key={peer.id}
-                        className="relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden rounded-xl border border-[#1B263B] bg-[#050B18] sm:rounded-2xl"
-                      >
-                        {hasLiveVideo ? (
-                          <StreamVideo
-                            stream={peerStream}
-                            muted
-                            className="h-full w-full bg-black object-contain"
-                          />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center p-4 text-center">
-                            <AvatarBadge
-                              src={peer.avatar}
-                              name={peer.name}
-                              sizeClass="h-16 w-16 text-lg sm:h-20 sm:w-20 sm:text-xl"
-                            />
-                            <p className="mt-2.5 text-sm font-bold text-white">{peer.name}</p>
-                            <p className="mt-0.5 text-xs text-[#8896AB]">
-                              {peer.videoOff ? 'Camera off' : 'Connecting video...'}
-                            </p>
-                          </div>
-                        )}
-
-                        <div className="absolute bottom-2.5 left-2.5 flex max-w-[calc(100%-1.25rem)] items-center gap-1.5 rounded-lg border border-white/10 bg-[#070B14]/85 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs sm:bottom-3 sm:left-3 sm:text-xs">
-                          <span className="truncate">{peer.name}</span>
-                          {peer.screenSharing && (
-                            <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300">
-                              Screen
-                            </span>
-                          )}
-                          {peer.muted && <MicOff className="h-3.5 w-3.5 shrink-0 text-red-400" />}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Local Self-Preview PiP — responsive sizes for portrait, landscape & desktop */}
-              <div className="absolute right-3.5 top-3.5 z-20 aspect-video w-24 overflow-hidden rounded-xl border border-[#008CFF]/80 bg-[#050B18] shadow-xl sm:right-5 sm:top-5 sm:w-40 md:w-48">
-                {localStream && (!isVideoOff || isScreenSharing) ? (
-                  <StreamVideo
-                    stream={localStream}
-                    muted
-                    mirrored={!isScreenSharing && facingMode === 'user'}
-                    className={`h-full w-full ${isScreenSharing ? 'object-contain' : 'object-cover'}`}
-                  />
-                ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center bg-[#101827] p-1 text-center">
-                    <AvatarBadge
-                      src={user?.avatar}
-                      name={user?.name}
-                      sizeClass="h-7 w-7 text-[9px] sm:h-9 sm:w-9 sm:text-[11px]"
-                    />
-                    <span className="mt-0.5 hidden text-[9px] font-medium text-[#8896AB] sm:inline">
-                      Cam off
-                    </span>
-                  </div>
-                )}
-                <div className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-[#050B18]/85 px-1.5 py-0.5 text-[9px] font-medium text-white sm:text-[10px]">
-                  <span>{isScreenSharing ? 'Screen' : 'You'}</span>
-                  {isMuted && <MicOff className="h-2.5 w-2.5 text-red-400" />}
-                </div>
-              </div>
-
-              {audioSettingsOpen && (
                 <AudioSettingsPopover
+                  compact
                   isSpeakerOff={isSpeakerOff}
                   onToggleSpeaker={onToggleSpeaker}
                   remoteVolume={remoteVolume}
@@ -1202,149 +1649,10 @@ export default function CallOverlay() {
                   audioProcessingInfo={audioProcessingInfo}
                   onClose={() => setAudioSettingsOpen(false)}
                 />
-              )}
-            </div>
-
-            {filterPanelOpen && !isScreenSharing && (
-              <FilterPickerPanel
-                activeFilter={activeFilter}
-                filterIntensity={filterIntensity}
-                filterAdjustments={filterAdjustments}
-                localStream={localStream}
-                onSelectFilter={(fid) => setVideoFilter(fid, filterIntensity)}
-                onIntensityChange={setFilterIntensity}
-                onUpdateAdjustments={updateFilterAdjustments}
-                onClose={() => setFilterPanelOpen(false)}
-              />
+              </div>
             )}
-
-            {/* Essential Call Controls Dock — stays visible in all orientations */}
-            <div
-              className={`flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-t border-[#1B263B] bg-[#070B14] px-2.5 py-2.5 sm:gap-2.5 sm:px-4 sm:py-3 ${
-                isFullEdgeMode ? 'pb-[max(0.625rem,env(safe-area-inset-bottom))]' : ''
-              }`}
-            >
-              <button
-                type="button"
-                onClick={onToggleMute}
-                title={isMuted ? 'Unmute microphone' : 'Mute microphone'}
-                aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
-                className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                  isMuted
-                    ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
-                    : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
-                }`}
-              >
-                {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                <span className="hidden sm:inline">{isMuted ? 'Unmute' : 'Mute'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onToggleVideo}
-                title={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
-                aria-label={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
-                className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                  isVideoOff
-                    ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
-                    : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
-                }`}
-              >
-                {isVideoOff ? <VideoOff className="h-4 w-4" /> : <Video className="h-4 w-4" />}
-                <span className="hidden sm:inline">{isVideoOff ? 'Cam On' : 'Cam Off'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onToggleSpeaker}
-                title={isSpeakerOff ? 'Turn speaker on' : 'Mute speaker'}
-                aria-label={isSpeakerOff ? 'Turn speaker on' : 'Mute speaker'}
-                className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                  isSpeakerOff
-                    ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
-                    : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
-                }`}
-              >
-                {isSpeakerOff ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                <span className="hidden sm:inline">{isSpeakerOff ? 'Spk Off' : 'Speaker'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onToggleScreenShare}
-                title={isScreenSharing ? 'Stop sharing screen' : 'Share screen'}
-                aria-label={isScreenSharing ? 'Stop sharing screen' : 'Share screen'}
-                className={`hidden min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors sm:inline-flex ${
-                  isScreenSharing
-                    ? 'border-emerald-500/50 bg-[#071f17] text-emerald-200'
-                    : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
-                }`}
-              >
-                {isScreenSharing ? <MonitorOff className="h-4 w-4" /> : <MonitorUp className="h-4 w-4" />}
-                <span className="hidden md:inline">{isScreenSharing ? 'Stop Share' : 'Share'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setAudioSettingsOpen(false);
-                  setFilterPanelOpen((v) => !v);
-                }}
-                disabled={isScreenSharing}
-                title="Video filters"
-                aria-label="Video filters"
-                className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-40 ${
-                  filterPanelOpen || activeFilter !== 'none'
-                    ? 'border-[#00B7FF] bg-[#008CFF] text-white'
-                    : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
-                }`}
-              >
-                <Sparkles className="h-4 w-4" />
-                <span className="hidden md:inline">Filters</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setFilterPanelOpen(false);
-                  setAudioSettingsOpen((v) => !v);
-                }}
-                title="Audio settings"
-                aria-label="Audio settings"
-                className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                  audioSettingsOpen
-                    ? 'border-[#00B7FF] bg-[#008CFF] text-white'
-                    : 'border-[#263449] bg-[#101827] text-[#B0BAC9] hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white'
-                }`}
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-              </button>
-
-              {canSwitchCamera && !isScreenSharing && (
-                <button
-                  type="button"
-                  onClick={onSwitchCamera}
-                  title="Switch camera"
-                  aria-label="Switch camera"
-                  className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-[#263449] bg-[#101827] px-3 py-2 text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white"
-                >
-                  <SwitchCamera className="h-4 w-4" />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={onEndCall}
-                title="End call"
-                aria-label="End call"
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-red-500/50 bg-red-600 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-red-500 sm:px-4"
-              >
-                <PhoneOff className="h-4 w-4" />
-                <span className="hidden sm:inline">End</span>
-              </button>
-            </div>
           </div>
-        </div>
+        </>
       )}
 
       {/* Single Error / Ended Status Banner */}
@@ -1398,8 +1706,8 @@ export default function CallOverlay() {
         </div>
       )}
 
-      {/* Persistent Draggable Floating Call Window (Desktop Mouse + Mobile Touch Drag + Corner Snap) */}
-      {showFloatingWidget && (
+      {/* Persistent Draggable Floating Voice Call Window (Desktop Mouse + Mobile Touch Drag + Corner Snap) */}
+      {showVoiceWidget && (
         <div
           ref={floatingRef}
           style={floatingStyle}
@@ -1463,12 +1771,12 @@ export default function CallOverlay() {
                 </button>
                 <button
                   type="button"
-                  onClick={callType === 'video' ? handleMaximizeToTheater : () => setWidgetCollapsed(false)}
-                  title={callType === 'video' ? 'Maximize video call' : 'Expand voice call'}
-                  aria-label={callType === 'video' ? 'Maximize video call' : 'Expand voice call'}
+                  onClick={() => setWidgetCollapsed(false)}
+                  title="Expand voice call"
+                  aria-label="Expand voice call"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#008CFF]/60 bg-[#0B1A33] text-[#00D4FF] hover:bg-[#008CFF] hover:text-white"
                 >
-                  <Maximize2 className="h-3.5 w-3.5" />
+                  <YouTubeMaximizeIcon className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
@@ -1542,25 +1850,14 @@ export default function CallOverlay() {
                   >
                     <CornerUpRight className="h-3.5 w-3.5" />
                   </button>
-                  {callType === 'video' && (
-                    <button
-                      type="button"
-                      onClick={handleMaximizeToTheater}
-                      title="Maximize video call"
-                      aria-label="Maximize video call"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#008CFF]/60 bg-[#0B1A33] text-[#00D4FF] transition-colors hover:bg-[#008CFF] hover:text-white"
-                    >
-                      <Maximize2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={() => setWidgetCollapsed(true)}
-                    title="Minimize video call"
+                    title="Minimize call window"
                     aria-label="Minimize call window to compact bar"
                     className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-white"
                   >
-                    <Minimize2 className="h-3.5 w-3.5" />
+                    <YouTubeMinimizeIcon className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
@@ -1574,62 +1871,6 @@ export default function CallOverlay() {
                   <Volume2 className="h-3.5 w-3.5" />
                   Tap to enable call audio
                 </button>
-              )}
-
-              {/* Floating Video Preview (tap to maximize, never misfires after drag) */}
-              {callType === 'video' && (
-                <div
-                  onClick={handleMaximizeToTheater}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') handleMaximizeToTheater();
-                  }}
-                  title="Maximize video call"
-                  className="group relative mt-2 aspect-video max-h-[30dvh] w-full cursor-pointer overflow-hidden rounded-xl border border-[#263449] bg-[#050B18]"
-                >
-                  {primaryRemoteHasVideo ? (
-                    <StreamVideo
-                      stream={primaryRemoteStream}
-                      muted
-                      className="h-full w-full bg-black object-contain"
-                    />
-                  ) : localStream && (!isVideoOff || isScreenSharing) ? (
-                    <StreamVideo
-                      stream={localStream}
-                      muted
-                      mirrored={!isScreenSharing && facingMode === 'user'}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center p-3 text-center">
-                      <AvatarBadge
-                        src={primaryRemotePeer?.avatar || user?.avatar}
-                        name={primaryRemotePeer?.name || user?.name}
-                        sizeClass="h-11 w-11 text-sm"
-                      />
-                      <span className="mt-1 text-[10px] text-[#8896AB]">Camera off</span>
-                    </div>
-                  )}
-
-                  {primaryRemoteHasVideo && localStream && (!isVideoOff || isScreenSharing) && (
-                    <div className="absolute bottom-1.5 right-1.5 aspect-video w-14 overflow-hidden rounded-md border border-[#008CFF]/80 bg-[#050B18] shadow sm:w-16">
-                      <StreamVideo
-                        stream={localStream}
-                        muted
-                        mirrored={!isScreenSharing && facingMode === 'user'}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  )}
-
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/25">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#070B14]/85 px-2 py-1 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
-                      <Maximize2 className="h-3 w-3 text-[#00D4FF]" />
-                      Maximize
-                    </span>
-                  </div>
-                </div>
               )}
 
               {(callError || (statusNote && effectiveStatus !== 'connected')) && (
