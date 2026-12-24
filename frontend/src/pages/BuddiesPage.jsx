@@ -95,7 +95,7 @@ function RemoveFriendModal({ buddy, removing, onCancel, onConfirm }) {
             type="button"
             disabled={removing}
             onClick={onConfirm}
-            className="min-h-[44px] w-full rounded-xl border border-cinova-danger-border bg-cinova-danger px-4 py-2.5 text-xs font-semibold text-cinova-text transition-colors hover:opacity-90 disabled:opacity-50 sm:w-auto sm:min-w-[128px]"
+            className="min-h-[44px] w-full rounded-xl border border-cinova-danger-border bg-cinova-danger px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:opacity-90 disabled:opacity-50 sm:w-auto sm:min-w-[128px]"
           >
             {removing ? 'Removing...' : 'Remove Friend'}
           </button>

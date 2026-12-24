@@ -29,6 +29,8 @@ export default function SoloWatchPage() {
   const lastSavedAtRef = useRef(0);
   const lastTickTimeRef = useRef(Date.now());
   const appliedInitialSeekRef = useRef(false);
+  const isSeekingRef = useRef(false);
+  const seekPreviewRef = useRef(null);
 
   const [video, setVideo] = useState(null);
   const [signedStreamUrl, setSignedStreamUrl] = useState('');
@@ -266,7 +268,7 @@ export default function SoloWatchPage() {
                 muted={isMuted}
                 onLoadedMetadata={handleLoadedMetadata}
                 onTimeUpdate={() => {
-                  if (videoRef.current) {
+                  if (videoRef.current && !isSeekingRef.current) {
                     setCurrentTime(videoRef.current.currentTime);
                   }
                   saveProgress(false);
@@ -351,11 +353,52 @@ export default function SoloWatchPage() {
                     max={duration || 100}
                     step={0.5}
                     value={Math.min(currentTime, duration || 100)}
+                    onPointerDown={() => {
+                      isSeekingRef.current = true;
+                    }}
+                    onTouchStart={() => {
+                      isSeekingRef.current = true;
+                    }}
                     onChange={(e) => {
                       showControlsTemporarily();
+                      isSeekingRef.current = true;
                       const target = Number(e.target.value);
+                      seekPreviewRef.current = target;
+                      setCurrentTime(target);
+                    }}
+                    onPointerUp={(e) => {
+                      const target = seekPreviewRef.current ?? Number(e.currentTarget.value);
+                      isSeekingRef.current = false;
+                      seekPreviewRef.current = null;
                       setCurrentTime(target);
                       if (videoRef.current) videoRef.current.currentTime = target;
+                      saveProgress(true);
+                    }}
+                    onMouseUp={(e) => {
+                      if (!isSeekingRef.current) return;
+                      const target = seekPreviewRef.current ?? Number(e.currentTarget.value);
+                      isSeekingRef.current = false;
+                      seekPreviewRef.current = null;
+                      setCurrentTime(target);
+                      if (videoRef.current) videoRef.current.currentTime = target;
+                      saveProgress(true);
+                    }}
+                    onTouchEnd={(e) => {
+                      const target = seekPreviewRef.current ?? Number(e.currentTarget.value);
+                      isSeekingRef.current = false;
+                      seekPreviewRef.current = null;
+                      setCurrentTime(target);
+                      if (videoRef.current) videoRef.current.currentTime = target;
+                      saveProgress(true);
+                    }}
+                    onKeyUp={(e) => {
+                      if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
+                        const target = Number(e.currentTarget.value);
+                        isSeekingRef.current = false;
+                        setCurrentTime(target);
+                        if (videoRef.current) videoRef.current.currentTime = target;
+                        saveProgress(true);
+                      }
                     }}
                     aria-label="Seek video position"
                     className="cinema-slider flex-1 cursor-pointer"

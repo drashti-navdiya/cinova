@@ -14,6 +14,7 @@ import VideoUploadForm from './VideoUploadForm';
 export default function StreamingPlatformHub({
   mode = 'room', // 'room' | 'dashboard' | 'showcase'
   isHost = true,
+  youtubeOnly = false,
   activeStream = null,
   onSubmitLink,
   submitting = false,
@@ -26,6 +27,9 @@ export default function StreamingPlatformHub({
   const [titleInput, setTitleInput] = useState('');
   const [validationError, setValidationError] = useState('');
   const [copiedActive, setCopiedActive] = useState(false);
+
+  const canShowUpload = !youtubeOnly && Boolean(uploadState || mode === 'showcase');
+  const effectiveOption = canShowUpload ? activeOption : 'youtube';
 
   const youtubePlatform = PLATFORM_BY_ID.youtube;
   const detectedFromInput = urlInput.trim() ? detectPlatformFromUrl(urlInput) : null;
@@ -111,10 +115,12 @@ export default function StreamingPlatformHub({
             Playback Options
           </p>
           <h2 className="font-display mt-1.5 text-lg font-semibold text-cinova-text sm:text-xl">
-            Choose How You Want to Watch
+            {youtubeOnly ? 'Synchronized YouTube Playback' : 'Choose How You Want to Watch'}
           </h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-cinova-secondary-text sm:text-sm">
-            Watch YouTube videos together or upload your own video file for synchronized playback.
+            {youtubeOnly
+              ? 'Add and watch YouTube videos together in real-time sync. Personal video uploads are disabled in Public Rooms.'
+              : 'Watch YouTube videos together or upload your own video file for synchronized playback.'}
           </p>
         </div>
 
@@ -146,75 +152,78 @@ export default function StreamingPlatformHub({
       <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-cinova-border bg-cinova-secondary px-4 py-3 text-xs leading-relaxed text-cinova-secondary-text">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-cinova-gold-text" strokeWidth={1.75} />
         <span>
-          YouTube links and uploaded video files support synchronized in-room playback inside
-          CINOVA. Other streaming services open directly on their official websites.
+          {youtubeOnly
+            ? 'Public Rooms support synchronized YouTube links only. To upload personal video files, create or join a Private Room.'
+            : 'YouTube links and uploaded video files support synchronized in-room playback inside CINOVA. Other streaming services open directly on their official websites.'}
         </span>
       </div>
 
       {/* Selector Cards */}
-      <div className="mt-5 grid gap-3 md:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => {
-            setActiveOption('youtube');
-            setValidationError('');
-          }}
-          aria-pressed={activeOption === 'youtube'}
-          className={`flex flex-col justify-between gap-3 rounded-xl border p-4 text-left transition-colors ${
-            activeOption === 'youtube'
-              ? 'border-cinova-gold bg-cinova-gold-muted'
-              : 'border-cinova-border bg-cinova-secondary hover:border-cinova-gold/60'
-          }`}
-        >
-          <div className="flex w-full items-start justify-between gap-3">
-            <PlatformLogo platformId="youtube" compact />
-            <span className="badge-success shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
-              Synced
-            </span>
-          </div>
-          <div>
-            <p className="font-display text-sm font-semibold text-cinova-text">In-Room Playback</p>
-            <p className="mt-0.5 text-xs text-cinova-secondary-text">
-              Paste a YouTube URL to watch together with live synchronized controls.
-            </p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveOption('upload');
-            setValidationError('');
-          }}
-          aria-pressed={activeOption === 'upload'}
-          className={`flex flex-col justify-between gap-3 rounded-xl border p-4 text-left transition-colors ${
-            activeOption === 'upload'
-              ? 'border-cinova-gold bg-cinova-gold-muted'
-              : 'border-cinova-border bg-cinova-secondary hover:border-cinova-gold/60'
-          }`}
-        >
-          <div className="flex w-full items-start justify-between gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-cinova-border bg-cinova-card text-cinova-gold-text">
-              <Upload className="h-4 w-4" strokeWidth={1.75} />
+      {canShowUpload && (
+        <div className="mt-5 grid gap-3 md:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveOption('youtube');
+              setValidationError('');
+            }}
+            aria-pressed={effectiveOption === 'youtube'}
+            className={`flex flex-col justify-between gap-3 rounded-xl border p-4 text-left transition-colors ${
+              effectiveOption === 'youtube'
+                ? 'border-cinova-gold bg-cinova-gold-muted'
+                : 'border-cinova-border bg-cinova-secondary hover:border-cinova-gold/60'
+            }`}
+          >
+            <div className="flex w-full items-start justify-between gap-3">
+              <PlatformLogo platformId="youtube" compact />
+              <span className="badge-success shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
+                Synced
+              </span>
             </div>
-            <span className="badge-success shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
-              Synced
-            </span>
-          </div>
-          <div>
-            <p className="font-display text-sm font-semibold text-cinova-text">
-              Upload Your Own Video
-            </p>
-            <p className="mt-0.5 text-xs text-cinova-secondary-text">
-              Upload a video file with instant preview and share it with your room.
-            </p>
-          </div>
-        </button>
-      </div>
+            <div>
+              <p className="font-display text-sm font-semibold text-cinova-text">In-Room Playback</p>
+              <p className="mt-0.5 text-xs text-cinova-secondary-text">
+                Paste a YouTube URL to watch together with live synchronized controls.
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveOption('upload');
+              setValidationError('');
+            }}
+            aria-pressed={effectiveOption === 'upload'}
+            className={`flex flex-col justify-between gap-3 rounded-xl border p-4 text-left transition-colors ${
+              effectiveOption === 'upload'
+                ? 'border-cinova-gold bg-cinova-gold-muted'
+                : 'border-cinova-border bg-cinova-secondary hover:border-cinova-gold/60'
+            }`}
+          >
+            <div className="flex w-full items-start justify-between gap-3">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-cinova-border bg-cinova-card text-cinova-gold-text">
+                <Upload className="h-4 w-4" strokeWidth={1.75} />
+              </div>
+              <span className="badge-success shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
+                Synced
+              </span>
+            </div>
+            <div>
+              <p className="font-display text-sm font-semibold text-cinova-text">
+                Upload Your Own Video
+              </p>
+              <p className="mt-0.5 text-xs text-cinova-secondary-text">
+                Upload a video file with instant preview and share it with your room.
+              </p>
+            </div>
+          </button>
+        </div>
+      )}
 
       {/* Active Panel */}
       <div className="mt-4 rounded-xl border border-cinova-border bg-cinova-secondary p-4 sm:p-5">
-        {activeOption === 'youtube' ? (
+        {effectiveOption === 'youtube' ? (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cinova-border pb-3.5">
               <div className="flex flex-wrap items-center gap-3">
@@ -251,8 +260,9 @@ export default function StreamingPlatformHub({
               <div className="mt-4 flex items-center gap-2 rounded-lg border border-cinova-border bg-cinova-card px-3.5 py-3 text-xs text-cinova-secondary-text">
                 <Lock className="h-4 w-4 shrink-0 text-cinova-gold-text" strokeWidth={1.75} />
                 <span>
-                  Only the room host can load or change the shared YouTube video. Any member can
-                  switch to Upload Your Own Video.
+                  {youtubeOnly
+                    ? 'Only the room host can load or change the YouTube video in this Public Room.'
+                    : 'Only the room host can load or change the shared YouTube video. Any member can switch to Upload Your Own Video.'}
                 </span>
               </div>
             ) : (

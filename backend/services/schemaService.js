@@ -213,12 +213,13 @@ export const ensureUpgradeSchema = async () => {
     ) ENGINE=InnoDB
   `);
 
-  // 7. Chat message reads table (per-room read receipt watermark per user)
+  // 7. Chat message reads table (per-room delivered & read receipt watermarks per user)
   await db.query(`
     CREATE TABLE IF NOT EXISTS chat_message_reads (
       id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
       room_id INT UNSIGNED NOT NULL,
       user_id INT UNSIGNED NOT NULL,
+      last_delivered_message_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
       last_read_message_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       UNIQUE KEY uq_chat_read_room_user (room_id, user_id),
@@ -227,6 +228,20 @@ export const ensureUpgradeSchema = async () => {
       CONSTRAINT fk_chat_read_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB
   `);
+
+  const chatReadCols = await getExistingColumns('chat_message_reads');
+  if (!chatReadCols.has('last_delivered_message_id')) {
+    try {
+      await db.query(
+        `ALTER TABLE chat_message_reads ADD COLUMN last_delivered_message_id BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER user_id`
+      );
+      await db.query(
+        `UPDATE chat_message_reads SET last_delivered_message_id = GREATEST(last_delivered_message_id, last_read_message_id)`
+      );
+    } catch (err) {
+      console.warn('[Schema] Could not add chat_message_reads.last_delivered_message_id:', err.message);
+    }
+  }
 
   // 8. Persistent notifications table
   await db.query(`
@@ -393,10 +408,50 @@ export const ensureUpgradeSchema = async () => {
       poll_id BIGINT UNSIGNED NOT NULL,
       label VARCHAR(180) NOT NULL,
       video_id INT UNSIGNED DEFAULT NULL,
+      source_type ENUM('uploaded', 'youtube') DEFAULT NULL,
+      external_video_id VARCHAR(120) DEFAULT NULL,
+      external_url VARCHAR(1000) DEFAULT NULL,
+      external_title VARCHAR(255) DEFAULT NULL,
       sort_order TINYINT UNSIGNED NOT NULL DEFAULT 0,
       INDEX idx_poll_opts_poll (poll_id),
       CONSTRAINT fk_poll_opts_poll FOREIGN KEY (poll_id) REFERENCES room_polls(id) ON DELETE CASCADE,
       CONSTRAINT fk_poll_opts_video FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB
+  `);
+
+  const pollOptCols = await getExistingColumns('room_poll_options');
+  const pollOptAdditions = [
+    ['source_type', `ALTER TABLE room_poll_options ADD COLUMN source_type ENUM('uploaded', 'youtube') DEFAULT NULL AFTER video_id`],
+    ['external_video_id', `ALTER TABLE room_poll_options ADD COLUMN external_video_id VARCHAR(120) DEFAULT NULL AFTER source_type`],
+    ['external_url', `ALTER TABLE room_poll_options ADD COLUMN external_url VARCHAR(1000) DEFAULT NULL AFTER external_video_id`],
+    ['external_title', `ALTER TABLE room_poll_options ADD COLUMN external_title VARCHAR(255) DEFAULT NULL AFTER external_url`],
+  ];
+  for (const [colName, ddl] of pollOptAdditions) {
+    if (!pollOptCols.has(colName)) {
+      try {
+        await db.query(ddl);
+      } catch (err) {
+        console.warn(`[Schema] Could not add room_poll_options.${colName}:`, err.message);
+      }
+    }
+  }
+
+  // Room external (YouTube) videos list for automatic poll detection & playback history
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS room_external_videos (
+      id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      room_id INT UNSIGNED NOT NULL,
+      added_by INT UNSIGNED DEFAULT NULL,
+      platform_id VARCHAR(32) NOT NULL DEFAULT 'youtube',
+      external_video_id VARCHAR(120) NOT NULL,
+      external_url VARCHAR(1000) NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      thumbnail_url VARCHAR(1000) DEFAULT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_room_ext_video (room_id, platform_id, external_video_id),
+      INDEX idx_rev_room (room_id),
+      CONSTRAINT fk_rev_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+      CONSTRAINT fk_rev_user FOREIGN KEY (added_by) REFERENCES users(id) ON DELETE SET NULL
     ) ENGINE=InnoDB
   `);
 

@@ -118,6 +118,14 @@ export default function YouTubeSyncPlayer({
     });
   };
 
+  const isSeekingRef = useRef(false);
+  const seekPreviewRef = useRef(null);
+  const seekLockUntilRef = useRef(0);
+  const lastCommittedSeekAtRef = useRef(0);
+  const lastYtTimeRef = useRef(0);
+  const lastYtPollTsRef = useRef(Date.now());
+  const lastAppliedVersionRef = useRef(-1);
+
   const [playerReady, setPlayerReady] = useState(false);
   const [embedError, setEmbedError] = useState('');
   const [isBuffering, setIsBuffering] = useState(false);
@@ -132,6 +140,19 @@ export default function YouTubeSyncPlayer({
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    if (!playbackState) {
+      playbackStateRef.current = playbackState;
+      return;
+    }
+    const incomingVer = Number(playbackState.version ?? -1);
+    const isManualSync = playbackState.action === 'sync';
+    // Ignore stale playback echoes older than our latest applied/optimistic state
+    if (!isManualSync && incomingVer >= 0 && lastAppliedVersionRef.current > incomingVer) {
+      return;
+    }
+    if (incomingVer >= 0) {
+      lastAppliedVersionRef.current = incomingVer;
+    }
     playbackStateRef.current = playbackState;
     setSyncPending(false);
     if (!playbackState?.is_playing) {
@@ -142,6 +163,11 @@ export default function YouTubeSyncPlayer({
   const applyPlaybackToYouTube = (state) => {
     const player = playerRef.current;
     if (!player || typeof player.getCurrentTime !== 'function' || !state) return;
+
+    // Never fight the user while they are dragging the seek bar or during an active local seek
+    if (isSeekingRef.current || Date.now() < seekLockUntilRef.current) {
+      return;
+    }
 
     const basePos =
       state.computed_position_seconds !== undefined
@@ -159,9 +185,11 @@ export default function YouTubeSyncPlayer({
 
     suppressLocalEventRef.current = true;
 
-    if (Number.isFinite(clampedTarget) && Math.abs(ytCurrent - clampedTarget) > 1.25) {
+    if (Number.isFinite(clampedTarget) && Math.abs(ytCurrent - clampedTarget) > 1.5) {
       player.seekTo(clampedTarget, true);
       setCurrentTime(clampedTarget);
+      lastYtTimeRef.current = clampedTarget;
+      lastYtPollTsRef.current = Date.now();
     }
 
     const ytState = typeof player.getPlayerState === 'function' ? player.getPlayerState() : -1;
@@ -201,6 +229,11 @@ export default function YouTubeSyncPlayer({
     hasPlayedRef.current = false;
     lastProgressSaveRef.current = 0;
     lastWatchTickRef.current = Date.now();
+    isSeekingRef.current = false;
+    seekPreviewRef.current = null;
+    seekLockUntilRef.current = 0;
+    lastYtTimeRef.current = 0;
+    lastYtPollTsRef.current = Date.now();
 
     loadYouTubeIframeApi()
       .then((YT) => {
@@ -332,19 +365,63 @@ export default function YouTubeSyncPlayer({
   // Keep UI progress bar & periodic drift check updated
   useEffect(() => {
     if (!playerReady) return;
+    lastYtPollTsRef.current = Date.now();
     const timer = setInterval(() => {
       const player = playerRef.current;
       if (!player || typeof player.getCurrentTime !== 'function') return;
 
+      const now = Date.now();
+      const dt = Math.max(0, (now - lastYtPollTsRef.current) / 1000);
       const t = Number(player.getCurrentTime() || 0);
       const d = Number(player.getDuration?.() || 0);
-      setCurrentTime(t);
+      const ytStateNow = typeof player.getPlayerState === 'function' ? player.getPlayerState() : -1;
+
       if (d > 0) setDuration(d);
 
-      const ytStateNow = typeof player.getPlayerState === 'function' ? player.getPlayerState() : -1;
+      // Don't overwrite the slider UI while the user is dragging it
+      if (!isSeekingRef.current) {
+        setCurrentTime(t);
+      }
+
       if (ytStateNow === 1) {
         hasPlayedRef.current = true;
         emitProgress(player, { force: false });
+      }
+
+      // Detect user seeking directly inside the native YouTube iframe scrubber
+      if (
+        !isSeekingRef.current &&
+        !suppressLocalEventRef.current &&
+        now >= seekLockUntilRef.current
+      ) {
+        const expectedLocal = lastYtTimeRef.current + (ytStateNow === 1 ? dt : 0);
+        const jumpDelta = Math.abs(t - expectedLocal);
+        if (lastYtPollTsRef.current > 0 && dt < 2.5 && jumpDelta > 2.0) {
+          const clamped = d > 0 ? Math.min(d, Math.max(0, t)) : Math.max(0, t);
+          lastYtTimeRef.current = clamped;
+          lastYtPollTsRef.current = now;
+          seekLockUntilRef.current = now + 1800;
+          if (playbackStateRef.current) {
+            playbackStateRef.current = {
+              ...playbackStateRef.current,
+              position_seconds: clamped,
+              computed_position_seconds: clamped,
+              server_timestamp: now,
+            };
+          }
+          setIsDriftHigh(false);
+          onPlaybackAction('seek', clamped);
+          return;
+        }
+      }
+
+      lastYtTimeRef.current = t;
+      lastYtPollTsRef.current = now;
+
+      // Skip drift correction while user is seeking or buffering the new seek timestamp
+      if (isSeekingRef.current || now < seekLockUntilRef.current || suppressLocalEventRef.current) {
+        setIsDriftHigh(false);
+        return;
       }
 
       const st = playbackStateRef.current;
@@ -353,35 +430,63 @@ export default function YouTubeSyncPlayer({
           st.computed_position_seconds !== undefined
             ? Number(st.computed_position_seconds)
             : Number(st.position_seconds || 0);
-        const elapsed = Math.max(0, (Date.now() - Number(st.server_timestamp || Date.now())) / 1000);
+        const elapsed = Math.max(0, (now - Number(st.server_timestamp || now)) / 1000);
         const expected = basePos + elapsed;
         const drift = Math.abs(t - expected);
-        setIsDriftHigh(drift > 1.8);
-        if (drift > 1.8) {
+        setIsDriftHigh(drift > 2.2);
+        if (drift > 2.2) {
           suppressLocalEventRef.current = true;
-          player.seekTo(d > 0 ? Math.min(expected, d) : expected, true);
+          const clamped = d > 0 ? Math.min(expected, d) : expected;
+          player.seekTo(clamped, true);
+          lastYtTimeRef.current = clamped;
           setTimeout(() => {
             suppressLocalEventRef.current = false;
             setIsDriftHigh(false);
-          }, 300);
+          }, 350);
         }
       } else {
         setIsDriftHigh(false);
       }
-    }, 500);
+    }, 450);
     return () => clearInterval(timer);
-  }, [playerReady]);
+  }, [playerReady, onPlaybackAction]);
 
   const handleSeekTo = (targetSec) => {
+    const now = Date.now();
+    // Dedupe rapid pointerUp + mouseUp + touchEnd events for the same release
+    if (now - lastCommittedSeekAtRef.current < 120) return;
+    lastCommittedSeekAtRef.current = now;
+
     const player = playerRef.current;
-    const clamped = duration > 0 ? Math.min(duration, Math.max(0, targetSec)) : Math.max(0, targetSec);
+    const ytDur = player?.getDuration ? Number(player.getDuration() || 0) : 0;
+    const effectiveDur = ytDur > 0 ? ytDur : duration;
+    const clamped = effectiveDur > 0 ? Math.min(effectiveDur, Math.max(0, targetSec)) : Math.max(0, targetSec);
+
+    isSeekingRef.current = false;
+    seekPreviewRef.current = null;
+    seekLockUntilRef.current = now + 2200;
+    lastYtTimeRef.current = clamped;
+    lastYtPollTsRef.current = now;
+
+    // Optimistically update local playback reference so the 450ms timer never snaps back
+    if (playbackStateRef.current) {
+      playbackStateRef.current = {
+        ...playbackStateRef.current,
+        position_seconds: clamped,
+        computed_position_seconds: clamped,
+        server_timestamp: now,
+      };
+    }
+
     setCurrentTime(clamped);
+    setIsDriftHigh(false);
+
     if (player && typeof player.seekTo === 'function') {
       suppressLocalEventRef.current = true;
       player.seekTo(clamped, true);
       setTimeout(() => {
         suppressLocalEventRef.current = false;
-      }, 300);
+      }, 450);
     }
     onPlaybackAction('seek', clamped);
   };
@@ -631,12 +736,48 @@ export default function YouTubeSyncPlayer({
               aria-label="Seek video timeline"
               min={0}
               max={duration || 100}
-              step={1}
+              step={0.5}
               disabled={!playerReady}
               value={Math.min(currentTime, duration || 100)}
-              onChange={(e) => setCurrentTime(Number(e.target.value))}
-              onMouseUp={(e) => handleSeekTo(Number(e.currentTarget.value))}
-              onTouchEnd={(e) => handleSeekTo(Number(e.currentTarget.value))}
+              style={{
+                background: `linear-gradient(to right, #C5A45D 0%, #C5A45D ${
+                  duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0
+                }%, #34312A ${
+                  duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0
+                }%, #34312A 100%)`,
+              }}
+              onPointerDown={() => {
+                isSeekingRef.current = true;
+                seekLockUntilRef.current = Date.now() + 5000;
+              }}
+              onTouchStart={() => {
+                isSeekingRef.current = true;
+                seekLockUntilRef.current = Date.now() + 5000;
+              }}
+              onChange={(e) => {
+                isSeekingRef.current = true;
+                seekLockUntilRef.current = Date.now() + 5000;
+                const val = Number(e.target.value);
+                seekPreviewRef.current = val;
+                setCurrentTime(val);
+              }}
+              onPointerUp={(e) => {
+                const target = seekPreviewRef.current ?? Number(e.currentTarget.value);
+                handleSeekTo(target);
+              }}
+              onMouseUp={(e) => {
+                const target = seekPreviewRef.current ?? Number(e.currentTarget.value);
+                handleSeekTo(target);
+              }}
+              onTouchEnd={(e) => {
+                const target = seekPreviewRef.current ?? Number(e.currentTarget.value);
+                handleSeekTo(target);
+              }}
+              onKeyUp={(e) => {
+                if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
+                  handleSeekTo(Number(e.currentTarget.value));
+                }
+              }}
               className="cinema-slider flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             />
             <span className="w-10 font-mono text-[11px] text-cinova-secondary-text sm:w-12 sm:text-xs">

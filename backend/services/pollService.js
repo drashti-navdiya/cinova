@@ -3,6 +3,7 @@ import {
   addSystemMessage,
   getPlaybackReadiness,
   getPlaybackState,
+  getRoomById,
   getRoomMembersWithStatus,
   getRoomVideosByUploadSequence,
 } from './roomService.js';
@@ -34,7 +35,8 @@ export const getPollById = async (pollId, viewerUserId = null) => {
   if (!poll) return null;
 
   const [optionRows] = await db.query(
-    `SELECT o.id, o.poll_id, o.label, o.video_id, o.sort_order,
+    `SELECT o.id, o.poll_id, o.label, o.video_id, o.source_type,
+            o.external_video_id, o.external_url, o.external_title, o.sort_order,
             v.title AS video_title, v.duration_seconds AS video_duration_seconds,
             v.thumbnail_url AS video_thumbnail_url, v.playlist_order AS video_playlist_order,
             COUNT(pv.id) AS vote_count
@@ -42,7 +44,8 @@ export const getPollById = async (pollId, viewerUserId = null) => {
      LEFT JOIN videos v ON v.id = o.video_id AND v.status = 'available'
      LEFT JOIN room_poll_votes pv ON pv.option_id = o.id
      WHERE o.poll_id = ?
-     GROUP BY o.id, o.poll_id, o.label, o.video_id, o.sort_order,
+     GROUP BY o.id, o.poll_id, o.label, o.video_id, o.source_type,
+              o.external_video_id, o.external_url, o.external_title, o.sort_order,
               v.title, v.duration_seconds, v.thumbnail_url, v.playlist_order
      ORDER BY o.sort_order ASC, o.id ASC`,
     [Number(pollId)]
@@ -60,14 +63,22 @@ export const getPollById = async (pollId, viewerUserId = null) => {
   const totalVotes = optionRows.reduce((sum, o) => sum + Number(o.vote_count || 0), 0);
   const options = optionRows.map((o) => {
     const count = Number(o.vote_count || 0);
+    const isYoutube = o.source_type === 'youtube' || Boolean(o.external_video_id);
+    const ytThumb = o.external_video_id
+      ? `https://img.youtube.com/vi/${o.external_video_id}/hqdefault.jpg`
+      : null;
     return {
       id: Number(o.id),
       poll_id: Number(o.poll_id),
       label: o.label,
       video_id: o.video_id ? Number(o.video_id) : null,
-      video_title: o.video_title || null,
+      source_type: isYoutube ? 'youtube' : o.video_id ? 'uploaded' : null,
+      external_video_id: o.external_video_id || null,
+      external_url: o.external_url || null,
+      external_title: o.external_title || null,
+      video_title: o.video_title || o.external_title || null,
       video_duration_seconds: o.video_duration_seconds ? Number(o.video_duration_seconds) : null,
-      video_thumbnail_url: o.video_thumbnail_url || null,
+      video_thumbnail_url: o.video_thumbnail_url || ytThumb || null,
       video_playlist_order: o.video_playlist_order ? Number(o.video_playlist_order) : null,
       sort_order: Number(o.sort_order || 0),
       vote_count: count,
@@ -166,28 +177,60 @@ export const createRoomPoll = async (
     throw Object.assign(new Error('Provide at least 2 poll options.'), { status: 400 });
   }
 
+  const room = await getRoomById(parsedRoomId);
+  const isPublicRoom = room?.visibility === 'public';
+
   const cleanOptions = [];
   for (let i = 0; i < Math.min(10, options.length); i += 1) {
     const raw = options[i];
     const label = String(typeof raw === 'string' ? raw : raw?.label || '').trim().slice(0, 180);
     if (!label) continue;
+
     let videoId =
       typeof raw === 'object' && raw?.videoId ? Number(raw.videoId) : null;
-    if (videoId) {
+    let sourceType = null;
+    let externalVideoId = null;
+    let externalUrl = null;
+    let externalTitle = null;
+
+    if (typeof raw === 'object' && raw?.externalVideoId) {
+      externalVideoId = String(raw.externalVideoId).trim().slice(0, 120) || null;
+      externalUrl = String(raw.externalUrl || '').trim().slice(0, 1000) || (externalVideoId ? `https://www.youtube.com/watch?v=${externalVideoId}` : null);
+      externalTitle = String(raw.externalTitle || label).trim().slice(0, 255) || label;
+      if (externalVideoId) {
+        sourceType = 'youtube';
+        videoId = null;
+      }
+    } else if (videoId && !isPublicRoom) {
       const [vCheck] = await db.query(
         `SELECT id FROM videos WHERE id = ? AND room_id = ? AND status = 'available' LIMIT 1`,
         [videoId, parsedRoomId]
       );
-      if (vCheck.length === 0) videoId = null;
+      if (vCheck.length === 0) {
+        videoId = null;
+      } else {
+        sourceType = 'uploaded';
+      }
+    } else {
+      videoId = null;
     }
-    cleanOptions.push({ label, videoId, sortOrder: i });
+
+    cleanOptions.push({
+      label,
+      videoId,
+      sourceType,
+      externalVideoId,
+      externalUrl,
+      externalTitle,
+      sortOrder: i,
+    });
   }
 
   if (cleanOptions.length < 2) {
     throw Object.assign(new Error('At least 2 non-empty poll options are required.'), { status: 400 });
   }
 
-  const hasVideoLink = cleanOptions.some((o) => Boolean(o.videoId));
+  const hasVideoLink = cleanOptions.some((o) => Boolean(o.videoId) || Boolean(o.externalVideoId));
   const resolvedType =
     pollType === 'tiebreaker'
       ? 'tiebreaker'
@@ -217,9 +260,19 @@ export const createRoomPoll = async (
   const pollId = insertRes.insertId;
   for (const opt of cleanOptions) {
     await db.query(
-      `INSERT INTO room_poll_options (poll_id, label, video_id, sort_order)
-       VALUES (?, ?, ?, ?)`,
-      [pollId, opt.label, opt.videoId, opt.sortOrder]
+      `INSERT INTO room_poll_options (
+         poll_id, label, video_id, source_type, external_video_id, external_url, external_title, sort_order
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        pollId,
+        opt.label,
+        opt.videoId,
+        opt.sourceType,
+        opt.externalVideoId,
+        opt.externalUrl,
+        opt.externalTitle,
+        opt.sortOrder,
+      ]
     );
   }
 
@@ -727,6 +780,7 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
     // Case 3: Clear single winner!
     const winner = leaders[0];
     let startedVideo = null;
+    let startedYouTube = null;
     let winnerQueue = [];
     if (winner.video_id && pollRow.auto_play_winner) {
       const [vRows] = await conn.query(
@@ -756,6 +810,7 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
                is_playing = TRUE,
                position_seconds = 0,
                updated_by = ?,
+               updated_at = CURRENT_TIMESTAMP,
                version = version + 1
            WHERE room_id = ?`,
           [startedVideo.id, pollRow.created_by, pollRow.room_id]
@@ -767,6 +822,42 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
           )
           .catch(() => {});
       }
+    } else if (pollRow.auto_play_winner) {
+      // Check if the winning option links to a YouTube video
+      const [ytOptRows] = await conn.query(
+        `SELECT external_video_id, external_url, external_title, label
+         FROM room_poll_options WHERE id = ? LIMIT 1`,
+        [winner.id]
+      );
+      const ytOpt = ytOptRows[0];
+      if (ytOpt?.external_video_id) {
+        const ytTitle = ytOpt.external_title || ytOpt.label || `YouTube Video (${ytOpt.external_video_id})`;
+        const ytUrl = ytOpt.external_url || `https://www.youtube.com/watch?v=${ytOpt.external_video_id}`;
+        startedYouTube = {
+          external_video_id: ytOpt.external_video_id,
+          external_url: ytUrl,
+          title: ytTitle,
+          source_type: 'youtube',
+        };
+        await conn.query(
+          `UPDATE playback_states
+           SET video_id = NULL,
+               source_type = 'external',
+               platform_id = 'youtube',
+               platform_name = 'YouTube',
+               external_url = ?,
+               external_video_id = ?,
+               external_title = ?,
+               embed_supported = TRUE,
+               is_playing = TRUE,
+               position_seconds = 0,
+               updated_by = ?,
+               updated_at = CURRENT_TIMESTAMP,
+               version = version + 1
+           WHERE room_id = ?`,
+          [ytUrl, ytOpt.external_video_id, ytTitle, pollRow.created_by, pollRow.room_id]
+        );
+      }
     }
 
     await conn.query(
@@ -776,7 +867,7 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
            winning_option_id = ?,
            winner_started_at = IF(? IS NOT NULL, NOW(), NULL)
        WHERE id = ?`,
-      [winner.id, startedVideo ? startedVideo.id : null, parsedPollId]
+      [winner.id, startedVideo ? startedVideo.id : startedYouTube ? 1 : null, parsedPollId]
     );
     await conn.commit();
 
@@ -785,7 +876,9 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
       pollRow.room_id,
       startedVideo
         ? `Poll winner: "${winner.label}" (${topVotes} votes)! Automatically starting "${startedVideo.title}" for everyone.`
-        : `Poll winner: "${winner.label}" (${topVotes} votes)${actorName ? ` — closed by ${actorName}` : ''}!`
+        : startedYouTube
+          ? `Poll winner: "${winner.label}" (${topVotes} votes)! Automatically starting YouTube video "${startedYouTube.title}" for everyone.`
+          : `Poll winner: "${winner.label}" (${topVotes} votes)${actorName ? ` — closed by ${actorName}` : ''}!`
     );
 
     if (io) {
@@ -793,7 +886,7 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
         roomId: Number(pollRow.room_id),
         poll: closedPoll,
         winner: closedPoll.winning_option,
-        autoStartedVideo: startedVideo,
+        autoStartedVideo: startedVideo || startedYouTube,
         autoQueue: winnerQueue,
         reason,
       });
@@ -803,7 +896,7 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
         question: pollRow.question,
         winner: closedPoll.winning_option,
         totalVotes,
-        autoStartedVideo: startedVideo,
+        autoStartedVideo: startedVideo || startedYouTube,
       });
       io.to(`room:${pollRow.room_id}`).emit('chat:message', sysMsg);
 
@@ -814,6 +907,7 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
         ]);
         io.to(`room:${pollRow.room_id}`).emit('playback:sync', {
           ...playbackState,
+          computed_position_seconds: 0,
           action: 'poll_winner_autoplay',
           actorName: 'Poll Winner',
         });
@@ -827,13 +921,21 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
           playlistCompleted: false,
           autoQueue: winnerQueue,
         });
+      } else if (startedYouTube) {
+        const playbackState = await getPlaybackState(pollRow.room_id);
+        io.to(`room:${pollRow.room_id}`).emit('playback:sync', {
+          ...playbackState,
+          computed_position_seconds: 0,
+          action: 'poll_winner_autoplay',
+          actorName: 'Poll Winner',
+        });
       }
     }
 
     return {
       status: 'closed',
       winner: closedPoll.winning_option,
-      autoStartedVideo: startedVideo,
+      autoStartedVideo: startedVideo || startedYouTube,
       autoQueue: winnerQueue,
       poll: closedPoll,
     };
@@ -843,6 +945,152 @@ export const finalizePoll = async (io, pollId, { reason = 'timeout', actorName =
   } finally {
     conn.release();
   }
+};
+
+export const updateRoomPollOptions = async (
+  io,
+  { roomId, pollId, question = null, options = [], autoPlayWinner = null }
+) => {
+  const parsedRoomId = Number(roomId);
+  const parsedPollId = Number(pollId);
+
+  const [pollRows] = await db.query(
+    `SELECT * FROM room_polls WHERE id = ? AND room_id = ? LIMIT 1`,
+    [parsedPollId, parsedRoomId]
+  );
+  const poll = pollRows[0];
+  if (!poll) {
+    throw Object.assign(new Error('Poll not found.'), { status: 404 });
+  }
+  if (poll.status !== 'active') {
+    throw Object.assign(new Error('Only active polls can be edited.'), { status: 409 });
+  }
+
+  const room = await getRoomById(parsedRoomId);
+  const isPublicRoom = room?.visibility === 'public';
+
+  if (!Array.isArray(options) || options.length < 2) {
+    throw Object.assign(new Error('Provide at least 2 poll options.'), { status: 400 });
+  }
+
+  const cleanOptions = [];
+  for (let i = 0; i < Math.min(10, options.length); i += 1) {
+    const raw = options[i];
+    const label = String(typeof raw === 'string' ? raw : raw?.label || '').trim().slice(0, 180);
+    if (!label) continue;
+    const optionId = typeof raw === 'object' && raw?.id ? Number(raw.id) : null;
+    let videoId = typeof raw === 'object' && raw?.videoId ? Number(raw.videoId) : null;
+    let sourceType = null;
+    let externalVideoId = null;
+    let externalUrl = null;
+    let externalTitle = null;
+
+    if (typeof raw === 'object' && raw?.externalVideoId) {
+      externalVideoId = String(raw.externalVideoId).trim().slice(0, 120) || null;
+      externalUrl = String(raw.externalUrl || '').trim().slice(0, 1000) || (externalVideoId ? `https://www.youtube.com/watch?v=${externalVideoId}` : null);
+      externalTitle = String(raw.externalTitle || label).trim().slice(0, 255) || label;
+      if (externalVideoId) {
+        sourceType = 'youtube';
+        videoId = null;
+      }
+    } else if (videoId && !isPublicRoom) {
+      const [vCheck] = await db.query(
+        `SELECT id FROM videos WHERE id = ? AND room_id = ? AND status = 'available' LIMIT 1`,
+        [videoId, parsedRoomId]
+      );
+      if (vCheck.length === 0) {
+        videoId = null;
+      } else {
+        sourceType = 'uploaded';
+      }
+    } else {
+      videoId = null;
+    }
+
+    cleanOptions.push({ id: optionId, label, videoId, sourceType, externalVideoId, externalUrl, externalTitle, sortOrder: i });
+  }
+
+  if (cleanOptions.length < 2) {
+    throw Object.assign(new Error('At least 2 non-empty poll options are required.'), { status: 400 });
+  }
+
+  const [existingRows] = await db.query(
+    `SELECT id FROM room_poll_options WHERE poll_id = ?`,
+    [parsedPollId]
+  );
+  const existingIds = new Set(existingRows.map((r) => Number(r.id)));
+  const keptIds = new Set();
+
+  for (const opt of cleanOptions) {
+    if (opt.id && existingIds.has(opt.id)) {
+      keptIds.add(opt.id);
+      await db.query(
+        `UPDATE room_poll_options
+         SET label = ?, video_id = ?, source_type = ?, external_video_id = ?,
+             external_url = ?, external_title = ?, sort_order = ?
+         WHERE id = ? AND poll_id = ?`,
+        [
+          opt.label,
+          opt.videoId,
+          opt.sourceType,
+          opt.externalVideoId,
+          opt.externalUrl,
+          opt.externalTitle,
+          opt.sortOrder,
+          opt.id,
+          parsedPollId,
+        ]
+      );
+    } else {
+      await db.query(
+        `INSERT INTO room_poll_options (
+           poll_id, label, video_id, source_type, external_video_id, external_url, external_title, sort_order
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          parsedPollId,
+          opt.label,
+          opt.videoId,
+          opt.sourceType,
+          opt.externalVideoId,
+          opt.externalUrl,
+          opt.externalTitle,
+          opt.sortOrder,
+        ]
+      );
+    }
+  }
+
+  for (const oldId of existingIds) {
+    if (!keptIds.has(oldId)) {
+      await db.query(`DELETE FROM room_poll_options WHERE id = ? AND poll_id = ?`, [
+        oldId,
+        parsedPollId,
+      ]);
+    }
+  }
+
+  const nextQuestion =
+    question !== null && String(question).trim()
+      ? String(question).trim().slice(0, 300)
+      : poll.question;
+  const hasVideoLink = cleanOptions.some((o) => Boolean(o.videoId) || Boolean(o.externalVideoId));
+  const nextType = poll.poll_type === 'tiebreaker' ? 'tiebreaker' : hasVideoLink ? 'video' : 'general';
+  const nextAutoPlay = autoPlayWinner !== null ? Boolean(autoPlayWinner) : Boolean(poll.auto_play_winner);
+
+  await db.query(
+    `UPDATE room_polls SET question = ?, poll_type = ?, auto_play_winner = ? WHERE id = ?`,
+    [nextQuestion, nextType, nextAutoPlay, parsedPollId]
+  );
+
+  const updatedPoll = await getPollById(parsedPollId, null);
+  if (io) {
+    io.to(`room:${parsedRoomId}`).emit('poll:updated', {
+      roomId: parsedRoomId,
+      poll: updatedPoll,
+      edited: true,
+    });
+  }
+  return updatedPoll;
 };
 
 export const startPollSweep = (io) => {

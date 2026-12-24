@@ -4,12 +4,14 @@ import { socketAuthMiddleware } from '../middleware/authMiddleware.js';
 import {
   addSystemMessage,
   getActiveMemberCount,
+  getChatDeliveryWatermarks,
   getChatMessageById,
   getChatReactionsMap,
   getChatReadWatermarks,
   getPlaybackReadiness,
   getPlaybackState,
   getRoomById,
+  getRoomExternalVideos,
   getRoomMember,
   getRoomMembersWithStatus,
   getRoomVideos,
@@ -155,12 +157,50 @@ export const registerSocketHandlers = (io) => {
         // Track host arrival for scheduled watch party no-show protection
         markScheduledPartyHostJoined(parsedRoomId, user.id, io).catch(() => {});
 
-        let [members, playbackState, chatReadWatermarks, polls] = await Promise.all([
+        let [
+          members,
+          playbackState,
+          chatReadWatermarks,
+          chatDeliveryWatermarks,
+          externalVideos,
+          polls,
+        ] = await Promise.all([
           getRoomMembersWithStatus(parsedRoomId),
           getPlaybackState(parsedRoomId),
           getChatReadWatermarks(parsedRoomId),
+          getChatDeliveryWatermarks(parsedRoomId),
+          getRoomExternalVideos(parsedRoomId),
           getRoomPolls(parsedRoomId, user.id, 15),
         ]);
+
+        // Auto-mark existing messages as delivered to the joining user
+        try {
+          const [maxRows] = await db.query(
+            `SELECT MAX(id) AS max_id FROM chat_messages WHERE room_id = ?`,
+            [parsedRoomId]
+          );
+          const maxMsgId = Number(maxRows[0]?.max_id || 0);
+          if (maxMsgId > 0) {
+            await db.query(
+              `INSERT INTO chat_message_reads (room_id, user_id, last_delivered_message_id, last_read_message_id)
+               VALUES (?, ?, ?, 0)
+               ON DUPLICATE KEY UPDATE
+                 last_delivered_message_id = GREATEST(last_delivered_message_id, VALUES(last_delivered_message_id))`,
+              [parsedRoomId, user.id, maxMsgId]
+            );
+            chatDeliveryWatermarks[Number(user.id)] = Math.max(
+              Number(chatDeliveryWatermarks[Number(user.id)] || 0),
+              maxMsgId
+            );
+            io.to(`room:${parsedRoomId}`).emit('chat:delivery_receipt', {
+              roomId: parsedRoomId,
+              userId: Number(user.id),
+              lastDeliveredMessageId: maxMsgId,
+            });
+          }
+        } catch {
+          // non-blocking
+        }
 
         // Case 3: No active poll & no selected video yet -> auto-select first uploaded video in sequence
         if (
@@ -213,6 +253,14 @@ export const registerSocketHandlers = (io) => {
           roomId: parsedRoomId,
           watermarks: chatReadWatermarks,
         });
+        socket.emit('chat:delivery_watermarks', {
+          roomId: parsedRoomId,
+          watermarks: chatDeliveryWatermarks,
+        });
+        socket.emit('room:external_videos_updated', {
+          roomId: parsedRoomId,
+          externalVideos,
+        });
         socket.emit('poll:list', {
           roomId: parsedRoomId,
           polls,
@@ -232,8 +280,10 @@ export const registerSocketHandlers = (io) => {
             playbackState,
             readiness,
             polls,
+            externalVideos,
             activeCall,
             chatReadWatermarks,
+            chatDeliveryWatermarks,
           });
         }
       } catch (error) {
@@ -472,7 +522,7 @@ export const registerSocketHandlers = (io) => {
 
         await db.query(
           `UPDATE playback_states
-           SET is_playing = ?, position_seconds = ?, updated_by = ?, version = version + 1
+           SET is_playing = ?, position_seconds = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP, version = version + 1
            WHERE room_id = ?`,
           [nextIsPlaying, pos.toFixed(2), user.id, parsedRoomId]
         );
@@ -480,6 +530,9 @@ export const registerSocketHandlers = (io) => {
         const updatedState = await getPlaybackState(parsedRoomId);
         const payload = {
           ...updatedState,
+          position_seconds: Number(pos.toFixed(2)),
+          computed_position_seconds: Number(pos.toFixed(2)),
+          server_timestamp: Date.now(),
           action,
           actorId: user.id,
           actorName: user.name,
@@ -525,7 +578,20 @@ export const registerSocketHandlers = (io) => {
             return;
           }
 
-          const { playbackState, systemMsg } = await setRoomPlatformStream({
+          if (
+            room.visibility === 'public' &&
+            (validation.platform.id !== 'youtube' || !validation.platform.embedSupported)
+          ) {
+            if (typeof ack === 'function') {
+              ack({
+                success: false,
+                message: 'Public Rooms support YouTube videos only.',
+              });
+            }
+            return;
+          }
+
+          const { playbackState, systemMsg, externalVideos } = await setRoomPlatformStream({
             roomId: parsedRoomId,
             userId: user.id,
             userName: user.name,
@@ -541,11 +607,22 @@ export const registerSocketHandlers = (io) => {
             actorId: user.id,
             actorName: user.name,
           });
+          if (externalVideos) {
+            io.to(`room:${parsedRoomId}`).emit('room:external_videos_updated', {
+              roomId: parsedRoomId,
+              externalVideos,
+            });
+          }
           await db.query(`UPDATE rooms SET auto_queue_json = NULL WHERE id = ?`, [parsedRoomId]).catch(() => {});
           io.to(`room:${parsedRoomId}`).emit('chat:message', systemMsg);
 
           if (typeof ack === 'function') {
-            ack({ success: true, playbackState, platform: validation.platform });
+            ack({
+              success: true,
+              playbackState,
+              externalVideos: externalVideos || undefined,
+              platform: validation.platform,
+            });
           }
         } catch (error) {
           console.error('[Socket] room:set_platform_link error:', error);
@@ -636,6 +713,36 @@ export const registerSocketHandlers = (io) => {
         }
 
         io.to(`room:${parsedRoomId}`).emit('chat:message', chatMessage);
+
+        // Immediately mark message as delivered to every other connected user in this room
+        io.in(`room:${parsedRoomId}`)
+          .fetchSockets()
+          .then(async (socketsInRoom) => {
+            const deliveredUserIds = [
+              ...new Set(
+                socketsInRoom
+                  .map((s) => Number(s.user?.id))
+                  .filter((uid) => uid > 0 && uid !== Number(user.id))
+              ),
+            ];
+            for (const uid of deliveredUserIds) {
+              await db
+                .query(
+                  `INSERT INTO chat_message_reads (room_id, user_id, last_delivered_message_id, last_read_message_id)
+                   VALUES (?, ?, ?, 0)
+                   ON DUPLICATE KEY UPDATE
+                     last_delivered_message_id = GREATEST(last_delivered_message_id, VALUES(last_delivered_message_id))`,
+                  [parsedRoomId, uid, chatMessage.id]
+                )
+                .catch(() => {});
+              io.to(`room:${parsedRoomId}`).emit('chat:delivery_receipt', {
+                roomId: parsedRoomId,
+                userId: uid,
+                lastDeliveredMessageId: Number(chatMessage.id),
+              });
+            }
+          })
+          .catch(() => {});
 
         // Notify room members who are NOT currently inside this room socket channel (throttled & capped for large rooms)
         getRoomMembersWithStatus(parsedRoomId)
@@ -753,6 +860,42 @@ export const registerSocketHandlers = (io) => {
       }
     });
 
+    socket.on('chat:mark_delivered', async ({ roomId, lastDeliveredMessageId }, ack) => {
+      try {
+        const parsedRoomId = Number(roomId);
+        const parsedMsgId = Number(lastDeliveredMessageId);
+        if (!parsedRoomId || !parsedMsgId) {
+          if (typeof ack === 'function') ack({ success: false });
+          return;
+        }
+
+        const access = await verifyActiveRoomAccess(parsedRoomId, user.id);
+        if (access.error) {
+          if (typeof ack === 'function') ack({ success: false });
+          return;
+        }
+
+        await db.query(
+          `INSERT INTO chat_message_reads (room_id, user_id, last_delivered_message_id, last_read_message_id)
+           VALUES (?, ?, ?, 0)
+           ON DUPLICATE KEY UPDATE
+             last_delivered_message_id = GREATEST(last_delivered_message_id, VALUES(last_delivered_message_id))`,
+          [parsedRoomId, user.id, parsedMsgId]
+        );
+
+        io.to(`room:${parsedRoomId}`).emit('chat:delivery_receipt', {
+          roomId: parsedRoomId,
+          userId: Number(user.id),
+          lastDeliveredMessageId: parsedMsgId,
+        });
+
+        if (typeof ack === 'function') ack({ success: true });
+      } catch (error) {
+        console.error('[Socket] chat:mark_delivered error:', error);
+        if (typeof ack === 'function') ack({ success: false });
+      }
+    });
+
     socket.on('chat:mark_read', async ({ roomId, lastReadMessageId }, ack) => {
       try {
         const parsedRoomId = Number(roomId);
@@ -769,13 +912,19 @@ export const registerSocketHandlers = (io) => {
         }
 
         await db.query(
-          `INSERT INTO chat_message_reads (room_id, user_id, last_read_message_id)
-           VALUES (?, ?, ?)
+          `INSERT INTO chat_message_reads (room_id, user_id, last_delivered_message_id, last_read_message_id)
+           VALUES (?, ?, ?, ?)
            ON DUPLICATE KEY UPDATE
+             last_delivered_message_id = GREATEST(last_delivered_message_id, VALUES(last_read_message_id)),
              last_read_message_id = GREATEST(last_read_message_id, VALUES(last_read_message_id))`,
-          [parsedRoomId, user.id, parsedMsgId]
+          [parsedRoomId, user.id, parsedMsgId, parsedMsgId]
         );
 
+        io.to(`room:${parsedRoomId}`).emit('chat:delivery_receipt', {
+          roomId: parsedRoomId,
+          userId: Number(user.id),
+          lastDeliveredMessageId: parsedMsgId,
+        });
         io.to(`room:${parsedRoomId}`).emit('chat:read_receipt', {
           roomId: parsedRoomId,
           userId: Number(user.id),

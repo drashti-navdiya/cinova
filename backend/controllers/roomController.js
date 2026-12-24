@@ -9,6 +9,7 @@ import {
   getRoomById,
   getRoomMember,
   getRoomMembersWithStatus,
+  upsertRoomExternalVideo,
 } from '../services/roomService.js';
 import { areBuddies, expireRoomInvites, expireUserRoomInvite } from '../services/buddyService.js';
 import { setRoomPlatformStream } from '../services/platformService.js';
@@ -64,7 +65,10 @@ export const createRoom = async (req, res) => {
       if (!validation.valid) {
         return res.status(400).json({ success: false, message: validation.error });
       }
-      if (normalizedVisibility === 'public' && !validation.platform.embedSupported) {
+      if (
+        normalizedVisibility === 'public' &&
+        (validation.platform.id !== 'youtube' || !validation.platform.embedSupported)
+      ) {
         return res.status(400).json({
           success: false,
           message: 'Public rooms support synchronized YouTube links only.',
@@ -137,6 +141,17 @@ export const createRoom = async (req, res) => {
     }
 
     await conn.commit();
+
+    if (platformInit?.platform?.id === 'youtube' && platformInit.externalVideoId) {
+      await upsertRoomExternalVideo({
+        roomId,
+        userId: req.user.id,
+        platformId: 'youtube',
+        externalVideoId: platformInit.externalVideoId,
+        externalUrl: platformInit.normalizedUrl,
+        title: String(platformTitle || '').trim() || `YouTube Video (${platformInit.externalVideoId})`,
+      }).catch(() => {});
+    }
 
     const payload = await getFullRoomPayload(roomId, req.user.id);
     trackAnalyticsEvent({
@@ -1290,7 +1305,17 @@ export const setRoomPlatformLink = async (req, res) => {
       return res.status(400).json({ success: false, message: validation.error });
     }
 
-    const { playbackState, systemMsg } = await setRoomPlatformStream({
+    if (
+      room.visibility === 'public' &&
+      (validation.platform.id !== 'youtube' || !validation.platform.embedSupported)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Public Rooms support YouTube videos only.',
+      });
+    }
+
+    const { playbackState, systemMsg, externalVideos } = await setRoomPlatformStream({
       roomId,
       userId: req.user.id,
       userName: req.user.name,
@@ -1308,6 +1333,12 @@ export const setRoomPlatformLink = async (req, res) => {
         actorId: req.user.id,
         actorName: req.user.name,
       });
+      if (externalVideos) {
+        io.to(`room:${roomId}`).emit('room:external_videos_updated', {
+          roomId,
+          externalVideos,
+        });
+      }
       io.to(`room:${roomId}`).emit('chat:message', systemMsg);
     }
 
@@ -1315,6 +1346,7 @@ export const setRoomPlatformLink = async (req, res) => {
       success: true,
       platform: validation.platform,
       playbackState,
+      externalVideos: externalVideos || undefined,
     });
   } catch (error) {
     console.error('[Rooms] Set platform link error:', error);
@@ -1414,6 +1446,7 @@ export const deleteRoom = async (req, res) => {
       [room.title, roomId]
     );
     await conn.query(`DELETE FROM videos WHERE room_id = ?`, [roomId]);
+    await conn.query(`DELETE FROM room_external_videos WHERE room_id = ?`, [roomId]).catch(() => {});
     await conn.query(`DELETE FROM room_invites WHERE room_id = ?`, [roomId]);
     await conn.query(`DELETE FROM room_member_rejoin_requests WHERE room_id = ?`, [roomId]);
     await conn.query(

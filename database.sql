@@ -628,6 +628,7 @@ CREATE TABLE IF NOT EXISTS chat_message_reads (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     room_id INT UNSIGNED NOT NULL,
     user_id INT UNSIGNED NOT NULL,
+    last_delivered_message_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
     last_read_message_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
@@ -878,6 +879,29 @@ CREATE TABLE IF NOT EXISTS analytics_events (
 
     CONSTRAINT fk_ae_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
     CONSTRAINT fk_ae_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+
+-- =====================================================
+-- 22. ROOM EXTERNAL VIDEOS (YOUTUBE VIDEO LIST FOR POLLS)
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS room_external_videos (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    room_id INT UNSIGNED NOT NULL,
+    added_by INT UNSIGNED DEFAULT NULL,
+    platform_id VARCHAR(32) NOT NULL DEFAULT 'youtube',
+    external_video_id VARCHAR(120) NOT NULL,
+    external_url VARCHAR(1000) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    thumbnail_url VARCHAR(1000) DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uq_room_ext_video (room_id, platform_id, external_video_id),
+    INDEX idx_rev_room (room_id),
+
+    CONSTRAINT fk_rev_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+    CONSTRAINT fk_rev_user FOREIGN KEY (added_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 

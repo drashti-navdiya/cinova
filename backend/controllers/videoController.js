@@ -324,6 +324,11 @@ export const listRoomVideos = async (req, res) => {
       });
     }
 
+    const room = await getRoomById(roomId);
+    if (room?.visibility === 'public') {
+      return res.json({ success: true, videos: [] });
+    }
+
     const videos = await getRoomVideos(roomId);
     return res.json({ success: true, videos });
   } catch (error) {
@@ -441,6 +446,14 @@ export const updateVideoDuration = async (req, res) => {
     const video = rows[0];
     if (!video) {
       return res.status(404).json({ success: false, message: 'Video not found.' });
+    }
+
+    const room = await getRoomById(video.room_id);
+    if (room?.visibility === 'public') {
+      return res.status(403).json({
+        success: false,
+        message: 'Uploaded videos are disabled in Public Rooms.',
+      });
     }
 
     const member = await getRoomMember(video.room_id, req.user.id);
@@ -834,6 +847,14 @@ export const uploadVideoThumbnail = async (req, res) => {
     const video = rows[0];
     if (!video) {
       return res.status(404).json({ success: false, message: 'Video not found.' });
+    }
+
+    const room = await getRoomById(video.room_id);
+    if (room?.visibility === 'public') {
+      return res.status(403).json({
+        success: false,
+        message: 'Uploaded video thumbnails are disabled in Public Rooms.',
+      });
     }
 
     const member = await getRoomMember(video.room_id, req.user.id);

@@ -1,5 +1,28 @@
 import db from '../config/db.js';
-import { addSystemMessage, getPlaybackState } from './roomService.js';
+import {
+  addSystemMessage,
+  getPlaybackState,
+  upsertRoomExternalVideo,
+} from './roomService.js';
+
+export const fetchYouTubeTitle = async (externalVideoId) => {
+  if (!externalVideoId) return null;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(
+      `https://www.youtube.com/watch?v=${externalVideoId}`
+    )}&format=json`;
+    const res = await fetch(oembedUrl, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const title = String(data?.title || '').trim();
+    return title ? title.slice(0, 255) : null;
+  } catch {
+    return null;
+  }
+};
 
 const PLAYBACK_PLATFORM_COLUMNS = [
   {
@@ -56,7 +79,10 @@ export const setRoomPlatformStream = async ({
   externalVideoId = null,
   title = '',
 }) => {
-  const cleanTitle = String(title || '').trim().slice(0, 255) || null;
+  let cleanTitle = String(title || '').trim().slice(0, 255) || null;
+  if (!cleanTitle && platform.id === 'youtube' && externalVideoId) {
+    cleanTitle = (await fetchYouTubeTitle(externalVideoId)) || null;
+  }
 
   await db.query(
     `UPDATE playback_states
@@ -71,6 +97,7 @@ export const setRoomPlatformStream = async ({
          is_playing = FALSE,
          position_seconds = 0,
          updated_by = ?,
+         updated_at = CURRENT_TIMESTAMP,
          version = version + 1
      WHERE room_id = ?`,
     [
@@ -85,11 +112,30 @@ export const setRoomPlatformStream = async ({
     ]
   );
 
+  let externalVideos = null;
+  if (platform.id === 'youtube' && externalVideoId) {
+    externalVideos = await upsertRoomExternalVideo({
+      roomId,
+      userId,
+      platformId: platform.id,
+      externalVideoId,
+      externalUrl: normalizedUrl,
+      title: cleanTitle || `YouTube Video (${externalVideoId})`,
+    });
+  }
+
   const label = cleanTitle ? `"${cleanTitle}" on ${platform.name}` : `${platform.name} link`;
   const [playbackState, systemMsg] = await Promise.all([
     getPlaybackState(roomId),
     addSystemMessage(roomId, `${userName} shared ${label}.`),
   ]);
 
-  return { playbackState, systemMsg };
+  return {
+    playbackState: {
+      ...playbackState,
+      computed_position_seconds: 0,
+    },
+    systemMsg,
+    externalVideos,
+  };
 };

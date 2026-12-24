@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeftRight,
+  Check,
+  CheckCheck,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -81,6 +83,8 @@ export default function FullscreenCompanionOverlay({
   unreadChat,
   onClearUnread,
   members,
+  chatReadWatermarks = {},
+  chatDeliveryWatermarks = {},
 }) {
   const { user } = useAuth();
   const {
@@ -447,7 +451,7 @@ export default function FullscreenCompanionOverlay({
                 stopBubble(e);
                 setCallHidden(false);
               }}
-              className={`pointer-events-auto absolute top-20 inline-flex items-center gap-1.5 border border-cinova-gold bg-cinova-card/95 px-2.5 py-2 text-[11px] font-bold text-cinova-on-gold transition-colors hover:bg-cinova-gold ${
+              className={`pointer-events-auto absolute top-20 inline-flex items-center gap-1.5 border border-cinova-gold bg-cinova-card/95 px-2.5 py-2 text-[11px] font-bold text-[#F5F3EE] transition-colors hover:bg-cinova-gold hover:text-cinova-on-gold ${
                 callCorner === 'left'
                   ? 'left-0 rounded-r-xl border-l-0'
                   : 'right-0 rounded-l-xl border-r-0'
@@ -540,6 +544,19 @@ export default function FullscreenCompanionOverlay({
               const isSenderHost = members.some(
                 (m) => m.role === 'host' && Number(m.user_id) === Number(msg.sender_id)
               );
+              let deliveryState = 'sent';
+              if (isMe && msg.id) {
+                const readByAny = Object.entries(chatReadWatermarks).some(
+                  ([uid, lastId]) =>
+                    Number(uid) !== Number(user?.id) && Number(lastId) >= Number(msg.id)
+                );
+                const deliveredToAny = Object.entries(chatDeliveryWatermarks).some(
+                  ([uid, lastId]) =>
+                    Number(uid) !== Number(user?.id) && Number(lastId) >= Number(msg.id)
+                );
+                if (readByAny) deliveryState = 'read';
+                else if (deliveredToAny) deliveryState = 'delivered';
+              }
 
               return (
                 <div
@@ -564,14 +581,25 @@ export default function FullscreenCompanionOverlay({
                       </span>
                     </div>
                     <div
-                      className={`w-full break-words rounded-2xl border px-3 py-2 text-xs leading-relaxed text-[#F5F3EE] ${
+                      className={`w-full break-words rounded-2xl border px-3 py-2 text-xs leading-relaxed ${
                         isMe
-                          ? 'rounded-tr-sm border-cinova-gold/60 bg-cinova-gold'
-                          : 'rounded-tl-sm border-cinova-border bg-cinova-elevated'
+                          ? 'rounded-tr-sm border-cinova-gold/60 bg-cinova-gold text-cinova-on-gold'
+                          : 'rounded-tl-sm border-cinova-border bg-cinova-elevated text-[#F5F3EE]'
                       }`}
                     >
                       {msg.message}
                     </div>
+                    {isMe && (
+                      <div className="mt-0.5 flex items-center justify-end px-0.5" title={deliveryState}>
+                        {deliveryState === 'read' ? (
+                          <CheckCheck className="h-3 w-3 text-[#53bdeb]" />
+                        ) : deliveryState === 'delivered' ? (
+                          <CheckCheck className="h-3 w-3 text-cinova-muted" />
+                        ) : (
+                          <Check className="h-3 w-3 text-cinova-muted" />
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -663,7 +691,7 @@ export default function FullscreenCompanionOverlay({
           }}
           onTouchStart={handleChatTouchStart}
           onTouchEnd={handleChatTouchEnd}
-          className="pointer-events-auto absolute right-0 top-1/2 -translate-y-1/2 inline-flex flex-col items-center gap-1 rounded-l-xl border border-r-0 border-cinova-gold bg-cinova-card/95 px-2.5 py-3 text-[11px] font-bold text-cinova-on-gold transition-colors hover:bg-cinova-gold"
+          className="pointer-events-auto absolute right-0 top-1/2 -translate-y-1/2 inline-flex flex-col items-center gap-1 rounded-l-xl border border-r-0 border-cinova-gold bg-cinova-card/95 px-2.5 py-3 text-[11px] font-bold text-[#F5F3EE] transition-colors hover:bg-cinova-gold hover:text-cinova-on-gold"
           title="Open Chat Dashboard"
           aria-label="Open Chat Dashboard"
         >

@@ -356,7 +356,7 @@ export default function ProfilePage() {
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   copiedId
                     ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
-                    : 'border-cinova-border bg-cinova-secondary text-cinova-on-gold hover:border-cinova-gold hover:bg-cinova-gold'
+                    : 'border-cinova-border bg-cinova-secondary text-cinova-text hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold'
                 }`}
               >
                 {copiedId ? (
@@ -366,7 +366,7 @@ export default function ProfilePage() {
                   </>
                 ) : (
                   <>
-                    <AssetSvgIcon name="copy" className="h-3.5 w-3.5 text-cinova-text" />
+                    <AssetSvgIcon name="copy" className="h-3.5 w-3.5 text-current" />
                     Copy
                   </>
                 )}
@@ -385,9 +385,9 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => setLogoutModalOpen(true)}
-              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-cinova-border bg-cinova-elevated py-2.5 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-cinova-border bg-cinova-elevated py-2.5 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
             >
-              <AssetSvgIcon name="logout" className="h-3.5 w-3.5 text-cinova-text" />
+              <AssetSvgIcon name="logout" className="h-3.5 w-3.5 text-current" />
               Sign Out
             </button>
           </aside>
@@ -531,7 +531,7 @@ export default function ProfilePage() {
                     type="button"
                     disabled={uploadingPhoto}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-cinova-border bg-cinova-elevated px-3 py-1.5 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-cinova-border bg-cinova-elevated px-3 py-1.5 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
                   >
                     <Camera className="h-3.5 w-3.5" />
                     {uploadingPhoto ? 'Uploading...' : 'Upload Photo'}

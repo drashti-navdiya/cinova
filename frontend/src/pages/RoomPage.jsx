@@ -150,10 +150,10 @@ function RoomActionConfirmModal({
             type="button"
             onClick={onConfirm}
             disabled={submitting}
-            className={`min-h-[40px] w-full rounded-xl px-4 py-2 text-xs font-bold text-cinova-text transition-colors disabled:opacity-60 sm:w-auto ${
+            className={`min-h-[40px] w-full rounded-xl px-4 py-2 text-xs font-bold transition-colors disabled:opacity-60 sm:w-auto ${
               danger
-                ? 'border border-cinova-danger-border bg-cinova-danger hover:opacity-90'
-                : 'bg-cinova-gold hover:bg-cinova-gold'
+                ? 'border border-cinova-danger-border bg-cinova-danger text-white hover:opacity-90'
+                : 'bg-cinova-gold text-cinova-on-gold hover:bg-cinova-gold-hover'
             }`}
           >
             {submitting ? submittingLabel : confirmLabel}
@@ -192,16 +192,23 @@ export default function RoomPage({ getFallbackBackRoute }) {
   const lastWatchTickRef = useRef(Date.now());
   const hasWatchedCurrentVideoRef = useRef(false);
   const endedEmittedKeyRef = useRef('');
+  const isSeekingRef = useRef(false);
+  const seekPreviewRef = useRef(null);
+  const seekLockUntilRef = useRef(0);
+  const lastCommittedSeekAtRef = useRef(0);
+  const lastAppliedPlaybackVerRef = useRef(-1);
 
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
   const [room, setRoom] = useState(null);
   const [members, setMembers] = useState([]);
   const [videos, setVideos] = useState([]);
+  const [externalVideos, setExternalVideos] = useState([]);
   const [playbackState, setPlaybackState] = useState(null);
   const [readiness, setReadiness] = useState([]);
   const [chatMessages, setChatMessages] = useState([]);
   const [chatReadWatermarks, setChatReadWatermarks] = useState({});
+  const [chatDeliveryWatermarks, setChatDeliveryWatermarks] = useState({});
   const [rejoinRequests, setRejoinRequests] = useState([]);
   const [isCreator, setIsCreator] = useState(false);
   const [polls, setPolls] = useState([]);
@@ -404,6 +411,15 @@ export default function RoomPage({ getFallbackBackRoute }) {
   const applySyncedState = useCallback(
     (incoming) => {
       if (!incoming) return;
+      const incomingVer = Number(incoming.version ?? -1);
+      const isManualSync = incoming.action === 'sync';
+      if (!isManualSync && incomingVer >= 0 && lastAppliedPlaybackVerRef.current > incomingVer) {
+        return;
+      }
+      if (incomingVer >= 0) {
+        lastAppliedPlaybackVerRef.current = incomingVer;
+      }
+
       const prevVideoId = playbackStateRef.current?.video_id;
       playbackStateRef.current = incoming;
       setPlaybackState(incoming);
@@ -472,11 +488,15 @@ export default function RoomPage({ getFallbackBackRoute }) {
       const networkLag = incoming.is_playing ? Math.max(0, (Date.now() - serverTs) / 1000) : 0;
       const targetPos = basePos + networkLag;
 
-      if (Number.isFinite(targetPos) && Math.abs(el.currentTime - targetPos) > 0.75) {
+      // Never yank the timeline while the user is actively dragging or just committed a seek
+      const seekLocked = isSeekingRef.current || Date.now() < seekLockUntilRef.current;
+      if (!seekLocked && Number.isFinite(targetPos) && Math.abs(el.currentTime - targetPos) > 0.9) {
         el.currentTime = Math.min(targetPos, el.duration || targetPos);
         setCurrentTime(el.currentTime);
       }
-      setPlaybackDriftHigh(false);
+      if (!seekLocked) {
+        setPlaybackDriftHigh(false);
+      }
 
       if (incoming.is_playing) {
         hasWatchedCurrentVideoRef.current = true;
@@ -507,10 +527,12 @@ export default function RoomPage({ getFallbackBackRoute }) {
         setPlaylistCompleted(Boolean(data.room?.playlist_completed));
         setAutoPlayNext(data.room?.auto_play_next !== false);
         setMembers(data.members || []);
-        setVideos(data.videos || []);
+        setVideos(data.room?.visibility === 'public' ? [] : (data.videos || []));
+        setExternalVideos(data.externalVideos || []);
         setReadiness(data.readiness || []);
         setChatMessages(data.chatMessages || []);
         setChatReadWatermarks(data.chatReadWatermarks || {});
+        setChatDeliveryWatermarks(data.chatDeliveryWatermarks || {});
         setRejoinRequests(data.rejoinRequests || []);
         setIsCreator(Boolean(data.isCreator));
         playbackStateRef.current = data.playbackState;
@@ -572,8 +594,10 @@ export default function RoomPage({ getFallbackBackRoute }) {
           if (ack.members) setMembers(ack.members);
           if (ack.readiness) setReadiness(ack.readiness);
           if (ack.polls) setPolls(ack.polls);
+          if (ack.externalVideos) setExternalVideos(ack.externalVideos);
           if (ack.playbackState) applySyncedState(ack.playbackState);
           if (ack.chatReadWatermarks) setChatReadWatermarks(ack.chatReadWatermarks);
+          if (ack.chatDeliveryWatermarks) setChatDeliveryWatermarks(ack.chatDeliveryWatermarks);
           if (ack.activeCall !== undefined) setRoomActiveCall(roomId, ack.activeCall);
         } else {
           setSocketConnected(false);
@@ -596,7 +620,13 @@ export default function RoomPage({ getFallbackBackRoute }) {
 
     const handleVideosUpdated = (payload) => {
       if (Number(payload.roomId) === Number(roomId)) {
-        setVideos(payload.videos || []);
+        setVideos(room?.visibility === 'public' ? [] : (payload.videos || []));
+      }
+    };
+
+    const handleExternalVideosUpdated = (payload) => {
+      if (Number(payload.roomId) === Number(roomId) && Array.isArray(payload.externalVideos)) {
+        setExternalVideos(payload.externalVideos);
       }
     };
 
@@ -617,13 +647,25 @@ export default function RoomPage({ getFallbackBackRoute }) {
         setChatMessages((prev) =>
           prev.some((item) => Number(item.id) === Number(msg.id)) ? prev : [...prev, msg]
         );
-        if (
-          activeTabRef.current !== 'chat' &&
-          !(isFullscreenRef.current && fullscreenChatOpenRef.current)
-        ) {
+        const isFromOther = Number(msg.sender_id) !== Number(user?.id);
+        const isViewingChat =
+          activeTabRef.current === 'chat' ||
+          (isFullscreenRef.current && fullscreenChatOpenRef.current);
+        const isPageVisible =
+          typeof document === 'undefined' || document.visibilityState === 'visible';
+
+        if (isFromOther && msg.id && msg.message_type !== 'system') {
+          // Always acknowledge delivery when socket receives the message
+          socket.emit('chat:mark_delivered', {
+            roomId: Number(roomId),
+            lastDeliveredMessageId: Number(msg.id),
+          });
+        }
+
+        if (!isViewingChat) {
           setUnreadChat((c) => c + 1);
-        } else if (Number(msg.sender_id) !== Number(user?.id) && msg.id) {
-          // Mark latest message read when actively viewing chat
+        } else if (isFromOther && msg.id && isPageVisible) {
+          // Mark latest message read ONLY when actively viewing chat on a visible tab
           socket.emit('chat:mark_read', {
             roomId: Number(roomId),
             lastReadMessageId: Number(msg.id),
@@ -641,11 +683,38 @@ export default function RoomPage({ getFallbackBackRoute }) {
       );
     };
 
+    const handleDeliveryReceipt = ({ roomId: rId, userId: peerId, lastDeliveredMessageId }) => {
+      if (Number(rId) !== Number(roomId)) return;
+      setChatDeliveryWatermarks((prev) => ({
+        ...prev,
+        [Number(peerId)]: Math.max(
+          Number(prev[Number(peerId)] || 0),
+          Number(lastDeliveredMessageId || 0)
+        ),
+      }));
+    };
+
+    const handleDeliveryWatermarks = ({ roomId: rId, watermarks }) => {
+      if (Number(rId) !== Number(roomId) || !watermarks) return;
+      setChatDeliveryWatermarks((prev) => {
+        const next = { ...prev };
+        for (const [uid, msgId] of Object.entries(watermarks)) {
+          next[Number(uid)] = Math.max(Number(next[Number(uid)] || 0), Number(msgId || 0));
+        }
+        return next;
+      });
+    };
+
     const handleReadReceipt = ({ roomId: rId, userId: readerId, lastReadMessageId }) => {
       if (Number(rId) !== Number(roomId)) return;
+      const numericMsgId = Number(lastReadMessageId || 0);
       setChatReadWatermarks((prev) => ({
         ...prev,
-        [Number(readerId)]: Math.max(Number(prev[Number(readerId)] || 0), Number(lastReadMessageId || 0)),
+        [Number(readerId)]: Math.max(Number(prev[Number(readerId)] || 0), numericMsgId),
+      }));
+      setChatDeliveryWatermarks((prev) => ({
+        ...prev,
+        [Number(readerId)]: Math.max(Number(prev[Number(readerId)] || 0), numericMsgId),
       }));
     };
 
@@ -777,10 +846,13 @@ export default function RoomPage({ getFallbackBackRoute }) {
     socket.on('disconnect', handleDisconnect);
     socket.on('room:members_updated', handleMembersUpdated);
     socket.on('room:videos_updated', handleVideosUpdated);
+    socket.on('room:external_videos_updated', handleExternalVideosUpdated);
     socket.on('playback:sync', handlePlaybackSync);
     socket.on('readiness:updated', handleReadinessUpdated);
     socket.on('chat:message', handleChatMessage);
     socket.on('chat:reaction_updated', handleReactionUpdated);
+    socket.on('chat:delivery_receipt', handleDeliveryReceipt);
+    socket.on('chat:delivery_watermarks', handleDeliveryWatermarks);
     socket.on('chat:read_receipt', handleReadReceipt);
     socket.on('chat:read_watermarks', handleReadWatermarks);
     socket.on('room:member_removed', handleMemberRemoved);
@@ -812,10 +884,13 @@ export default function RoomPage({ getFallbackBackRoute }) {
       socket.off('disconnect', handleDisconnect);
       socket.off('room:members_updated', handleMembersUpdated);
       socket.off('room:videos_updated', handleVideosUpdated);
+      socket.off('room:external_videos_updated', handleExternalVideosUpdated);
       socket.off('playback:sync', handlePlaybackSync);
       socket.off('readiness:updated', handleReadinessUpdated);
       socket.off('chat:message', handleChatMessage);
       socket.off('chat:reaction_updated', handleReactionUpdated);
+      socket.off('chat:delivery_receipt', handleDeliveryReceipt);
+      socket.off('chat:delivery_watermarks', handleDeliveryWatermarks);
       socket.off('chat:read_receipt', handleReadReceipt);
       socket.off('chat:read_watermarks', handleReadWatermarks);
       socket.off('room:member_removed', handleMemberRemoved);
@@ -869,17 +944,31 @@ export default function RoomPage({ getFallbackBackRoute }) {
     }, 2000);
   }, []);
 
-  // Mark latest message read when viewing chat tab
+  // Mark latest message read when viewing chat tab (or fullscreen chat) while tab is visible
   useEffect(() => {
-    if (activeTab !== 'chat' || chatMessages.length === 0 || !socketConnected) return;
-    const lastMsg = chatMessages[chatMessages.length - 1];
-    if (lastMsg?.id) {
-      getSocket()?.emit('chat:mark_read', {
-        roomId: Number(roomId),
-        lastReadMessageId: Number(lastMsg.id),
-      });
-    }
-  }, [activeTab, chatMessages.length, roomId, socketConnected]);
+    if (!socketConnected || chatMessages.length === 0) return undefined;
+    const isViewingChat = activeTab === 'chat' || (isFullscreen && fullscreenChatOpen);
+    if (!isViewingChat) return undefined;
+
+    const markLatestRead = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      const lastMsg = chatMessages[chatMessages.length - 1];
+      if (lastMsg?.id) {
+        getSocket()?.emit('chat:mark_read', {
+          roomId: Number(roomId),
+          lastReadMessageId: Number(lastMsg.id),
+        });
+      }
+    };
+
+    markLatestRead();
+    document.addEventListener('visibilitychange', markLatestRead);
+    window.addEventListener('focus', markLatestRead);
+    return () => {
+      document.removeEventListener('visibilitychange', markLatestRead);
+      window.removeEventListener('focus', markLatestRead);
+    };
+  }, [activeTab, isFullscreen, fullscreenChatOpen, chatMessages.length, roomId, socketConnected, chatMessages]);
 
   // Smart independent chat auto-scroll:
   // ONLY scrolls the chat container (NEVER the window/video player),
@@ -924,6 +1013,11 @@ export default function RoomPage({ getFallbackBackRoute }) {
         setPlaybackDriftHigh(false);
         return;
       }
+      // Never fight the user while dragging or right after seeking
+      if (isSeekingRef.current || Date.now() < seekLockUntilRef.current) {
+        setPlaybackDriftHigh(false);
+        return;
+      }
 
       const basePos =
         st.computed_position_seconds !== undefined
@@ -932,8 +1026,8 @@ export default function RoomPage({ getFallbackBackRoute }) {
       const elapsed = Math.max(0, (Date.now() - Number(st.server_timestamp || Date.now())) / 1000);
       const expected = basePos + elapsed;
       const drift = Math.abs(el.currentTime - expected);
-      setPlaybackDriftHigh(drift > 1.5);
-      if (drift > 1.5 && Number.isFinite(el.duration)) {
+      setPlaybackDriftHigh(drift > 1.8);
+      if (drift > 1.8 && Number.isFinite(el.duration)) {
         el.currentTime = Math.min(expected, el.duration);
         setPlaybackDriftHigh(false);
       }
@@ -1045,7 +1139,33 @@ export default function RoomPage({ getFallbackBackRoute }) {
     if (!socket || !playbackState?.video_id) return;
 
     hasWatchedCurrentVideoRef.current = true;
-    const pos = customPosition !== undefined ? customPosition : el?.currentTime || 0;
+    const rawPos = customPosition !== undefined ? Number(customPosition) : el?.currentTime || 0;
+    const maxDur =
+      el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : duration || 0;
+    const pos = maxDur > 0 ? Math.min(maxDur, Math.max(0, rawPos)) : Math.max(0, rawPos);
+
+    if (action === 'seek') {
+      const now = Date.now();
+      isSeekingRef.current = false;
+      seekPreviewRef.current = null;
+      seekLockUntilRef.current = now + 2200;
+      if (el && Number.isFinite(pos)) {
+        el.currentTime = pos;
+      }
+      setCurrentTime(pos);
+      setPlaybackDriftHigh(false);
+      if (maxDur > 0 && pos < maxDur - 2) {
+        endedEmittedKeyRef.current = '';
+      }
+      if (playbackStateRef.current) {
+        playbackStateRef.current = {
+          ...playbackStateRef.current,
+          position_seconds: pos,
+          computed_position_seconds: pos,
+          server_timestamp: now,
+        };
+      }
+    }
 
     if (action === 'play' && el && el.paused) {
       el.play()
@@ -1058,6 +1178,13 @@ export default function RoomPage({ getFallbackBackRoute }) {
       action,
       positionSeconds: pos,
     });
+  };
+
+  const commitUploadedSeek = (targetSec) => {
+    const now = Date.now();
+    if (now - lastCommittedSeekAtRef.current < 120) return;
+    lastCommittedSeekAtRef.current = now;
+    handlePlaybackAction('seek', targetSec);
   };
 
   const handleExternalPlaybackAction = useCallback(
@@ -1088,6 +1215,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
             setPlatformSubmitting(false);
             if (ack?.success) {
               if (ack.playbackState) applySyncedState(ack.playbackState);
+              if (Array.isArray(ack.externalVideos)) setExternalVideos(ack.externalVideos);
               setPlatformSuccess(
                 `${ack.platform?.name || 'Platform'} link shared with everyone in the room.`
               );
@@ -1109,6 +1237,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
         title,
       });
       if (data.playbackState) applySyncedState(data.playbackState);
+      if (Array.isArray(data.externalVideos)) setExternalVideos(data.externalVideos);
       setPlatformSuccess(
         `${data.platform?.name || 'Platform'} link shared with everyone in the room.`
       );
@@ -1166,6 +1295,10 @@ export default function RoomPage({ getFallbackBackRoute }) {
 
   const handleUploadVideo = async (e) => {
     e.preventDefault();
+    if (room?.visibility === 'public') {
+      setUploadError('Personal video uploads are disabled in Public Rooms. Use YouTube links instead.');
+      return;
+    }
     if (videos.length >= (room?.max_videos_per_group || 5)) {
       setUploadError(
         `Maximum group limit of ${room?.max_videos_per_group || 5} uploaded videos reached. Please remove an existing video before uploading a replacement.`
@@ -1854,7 +1987,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                   onClick={handleBackNavigation}
                   aria-label="Back to previous page"
                   title="Back"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cinova-border bg-cinova-elevated text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cinova-border bg-cinova-elevated text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
                 >
                   <ArrowLeft className="h-4 w-4 text-cinova-gold" />
                 </button>
@@ -1915,11 +2048,11 @@ export default function RoomPage({ getFallbackBackRoute }) {
                   <span>
                     {members.length} joined
                   </span>
-                  <span className="text-[#34312A]">•</span>
+                  <span className="text-cinova-muted">•</span>
                   <span className="font-semibold text-cinova-success">
                     {connectedMemberCount} online
                   </span>
-                  <span className="hidden text-[#34312A] sm:inline">•</span>
+                  <span className="hidden text-cinova-muted sm:inline">•</span>
                   <span className="hidden text-cinova-muted sm:inline">
                     ∞ Unlimited
                   </span>
@@ -1964,7 +2097,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                 }}
                 className="btn-primary inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
               >
-                <AssetSvgIcon name="addfriend" className="h-3.5 w-3.5 text-cinova-text" />
+                <AssetSvgIcon name="addfriend" className="h-3.5 w-3.5 text-cinova-on-gold" />
                 Invite Friend
               </button>
 
@@ -1980,7 +2113,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
               <button
                 type="button"
                 onClick={handleCopyInvite}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-3.5 py-2 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-3.5 py-2 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
               >
                 {copiedInvite ? (
                   <Check className="h-3.5 w-3.5 text-cinova-success" />
@@ -2118,7 +2251,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                           <button
                             type="button"
                             onClick={() => handleCopyExternalUrl(playbackState.external_url)}
-                            className="inline-flex items-center gap-2 rounded-xl border border-cinova-border bg-cinova-elevated px-5 py-3 text-xs font-bold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
+                            className="inline-flex items-center gap-2 rounded-xl border border-cinova-border bg-cinova-elevated px-5 py-3 text-xs font-bold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
                           >
                             {copiedExternalUrl ? (
                               <Check className="h-4 w-4 text-cinova-success" />
@@ -2244,9 +2377,18 @@ export default function RoomPage({ getFallbackBackRoute }) {
                       onTimeUpdate={() => {
                         const el = videoRef.current;
                         if (el) {
-                          setCurrentTime(el.currentTime);
+                          // Never snap the slider back while the user is dragging it
+                          if (!isSeekingRef.current) {
+                            setCurrentTime(el.currentTime);
+                          }
                           const st = playbackStateRef.current;
-                          if (st?.is_playing && st.video_id && !el.paused) {
+                          if (
+                            !isSeekingRef.current &&
+                            Date.now() >= seekLockUntilRef.current &&
+                            st?.is_playing &&
+                            st.video_id &&
+                            !el.paused
+                          ) {
                             const basePos =
                               st.computed_position_seconds !== undefined
                                 ? Number(st.computed_position_seconds)
@@ -2256,7 +2398,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                               (Date.now() - Number(st.server_timestamp || Date.now())) / 1000
                             );
                             const expected = basePos + elapsed;
-                            setPlaybackDriftHigh(Math.abs(el.currentTime - expected) > 1.5);
+                            setPlaybackDriftHigh(Math.abs(el.currentTime - expected) > 1.8);
                           } else {
                             setPlaybackDriftHigh(false);
                           }
@@ -2331,7 +2473,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
                               fullscreenChatOpen
                                 ? 'border-cinova-gold bg-cinova-gold text-cinova-on-gold'
-                                : 'border-cinova-border bg-cinova-elevated text-cinova-on-gold hover:border-cinova-gold hover:bg-cinova-gold'
+                                : 'border-cinova-border bg-cinova-elevated text-[#F5F3EE] hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold'
                             }`}
                           >
                             <AssetSvgIcon name="chat" className="h-3.5 w-3.5 text-cinova-gold" />
@@ -2345,7 +2487,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                           <button
                             type="button"
                             onClick={toggleFullscreen}
-                            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-3 py-1.5 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-3 py-1.5 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
                           >
                             <Minimize className="h-3.5 w-3.5" />
                             <span>Exit Full Screen</span>
@@ -2405,7 +2547,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                           <button
                             type="button"
                             onClick={() => jumpToMediaTab('queue')}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-4 py-2.5 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-4 py-2.5 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
                           >
                             <AssetSvgIcon name="movie" className="h-3.5 w-3.5 text-cinova-gold" />
                             Choose Another Video
@@ -2485,18 +2627,39 @@ export default function RoomPage({ getFallbackBackRoute }) {
                                 style={{
                                   background: `linear-gradient(to right, #C5A45D 0%, #C5A45D ${playedPct}%, #475569 ${playedPct}%, #475569 ${safeBufPct}%, #282621 ${safeBufPct}%, #282621 100%)`,
                                 }}
+                                onPointerDown={() => {
+                                  isSeekingRef.current = true;
+                                  seekLockUntilRef.current = Date.now() + 5000;
+                                }}
+                                onTouchStart={() => {
+                                  isSeekingRef.current = true;
+                                  seekLockUntilRef.current = Date.now() + 5000;
+                                }}
                                 onChange={(e) => {
                                   showControlsTemporarily();
+                                  isSeekingRef.current = true;
+                                  seekLockUntilRef.current = Date.now() + 5000;
                                   const target = Number(e.target.value);
+                                  seekPreviewRef.current = target;
                                   setCurrentTime(target);
-                                  if (videoRef.current) videoRef.current.currentTime = target;
                                 }}
-                                onMouseUp={(e) =>
-                                  handlePlaybackAction('seek', Number(e.currentTarget.value))
-                                }
-                                onTouchEnd={(e) =>
-                                  handlePlaybackAction('seek', Number(e.currentTarget.value))
-                                }
+                                onPointerUp={(e) => {
+                                  const target = seekPreviewRef.current ?? Number(e.currentTarget.value);
+                                  commitUploadedSeek(target);
+                                }}
+                                onMouseUp={(e) => {
+                                  const target = seekPreviewRef.current ?? Number(e.currentTarget.value);
+                                  commitUploadedSeek(target);
+                                }}
+                                onTouchEnd={(e) => {
+                                  const target = seekPreviewRef.current ?? Number(e.currentTarget.value);
+                                  commitUploadedSeek(target);
+                                }}
+                                onKeyUp={(e) => {
+                                  if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
+                                    commitUploadedSeek(Number(e.currentTarget.value));
+                                  }
+                                }}
                                 className="cinema-slider flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                               />
                               <span className="w-10 font-mono text-[11px] text-cinova-secondary-text sm:w-12 sm:text-xs">
@@ -2541,7 +2704,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                               }}
                               title="Backward 10 seconds for all"
                               aria-label="Rewind 10 seconds"
-                              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1 rounded-xl border border-cinova-border bg-cinova-elevated px-2 py-1.5 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:px-2.5 sm:py-2"
+                              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1 rounded-xl border border-cinova-border bg-cinova-elevated px-2 py-1.5 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:px-2.5 sm:py-2"
                             >
                               <AssetSvgIcon name="backword" className="h-4 w-4 text-cinova-gold" />
                               <span className="hidden sm:inline">-10s</span>
@@ -2556,7 +2719,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                               }}
                               title="Forward 10 seconds for all"
                               aria-label="Forward 10 seconds"
-                              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1 rounded-xl border border-cinova-border bg-cinova-elevated px-2 py-1.5 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:px-2.5 sm:py-2"
+                              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1 rounded-xl border border-cinova-border bg-cinova-elevated px-2 py-1.5 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:px-2.5 sm:py-2"
                             >
                               <span className="hidden sm:inline">+10s</span>
                               <AssetSvgIcon name="forword" className="h-4 w-4 text-cinova-gold" />
@@ -2575,7 +2738,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                                   : 'Waiting for room socket connection'
                               }
                               aria-label="Resync with room"
-                              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-2 py-1.5 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:px-3 sm:py-2"
+                              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-2 py-1.5 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:px-3 sm:py-2"
                             >
                               <AssetSvgIcon
                                 name="sync"
@@ -2634,7 +2797,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                               className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors sm:min-h-[38px] sm:px-3.5 sm:py-2 ${
                                 myReadiness?.is_ready
                                   ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
-                                  : 'border-cinova-border bg-cinova-elevated text-cinova-on-gold hover:border-cinova-gold hover:bg-cinova-gold'
+                                  : 'border-cinova-border bg-cinova-elevated text-cinova-text hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold'
                               }`}
                             >
                               <AssetSvgIcon name="done" className="h-3.5 w-3.5" />
@@ -2649,7 +2812,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                             <button
                               type="button"
                               onClick={toggleFullscreen}
-                              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-cinova-border bg-cinova-elevated p-2 text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold sm:min-h-[38px]"
+                              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-cinova-border bg-cinova-elevated p-2 text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold sm:min-h-[38px]"
                               title={isFullscreen ? 'Exit Full Screen (Esc)' : 'Full Screen'}
                               aria-label={isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}
                             >
@@ -2681,24 +2844,36 @@ export default function RoomPage({ getFallbackBackRoute }) {
                       Theater Screen Ready — Pick Something to Watch
                     </h2>
                     <p className="mt-1.5 max-w-md text-xs leading-relaxed text-cinova-secondary-text">
-                      Upload a video file from your device or paste a YouTube link below to start
-                      synchronized playback together.
+                      {room.visibility === 'public'
+                        ? 'Paste a YouTube link below to start synchronized playback together.'
+                        : 'Upload a video file from your device or paste a YouTube link below to start synchronized playback together.'}
                     </p>
                     <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => jumpToMediaTab('queue')}
-                        className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold"
-                      >
-                        <AssetSvgIcon name="upload" className="h-3.5 w-3.5 text-cinova-text" />
-                        Upload Video
-                      </button>
+                      {room.visibility !== 'public' && (
+                        <button
+                          type="button"
+                          onClick={() => jumpToMediaTab('queue')}
+                          className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold"
+                        >
+                          <AssetSvgIcon name="upload" className="h-3.5 w-3.5 text-cinova-on-gold" />
+                          Upload Video
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => jumpToMediaTab('platforms')}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-4 py-2.5 text-xs font-bold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
+                        className={`${
+                          room.visibility === 'public'
+                            ? 'btn-primary'
+                            : 'border border-cinova-border bg-cinova-elevated text-cinova-text hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold'
+                        } inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition-colors`}
                       >
-                        <AssetSvgIcon name="tv" className="h-3.5 w-3.5 text-cinova-gold" />
+                        <AssetSvgIcon
+                          name="tv"
+                          className={`h-3.5 w-3.5 ${
+                            room.visibility === 'public' ? 'text-cinova-on-gold' : 'text-cinova-gold'
+                          }`}
+                        />
                         Watch YouTube
                       </button>
                     </div>
@@ -2723,6 +2898,8 @@ export default function RoomPage({ getFallbackBackRoute }) {
                 unreadChat={unreadChat}
                 onClearUnread={() => setUnreadChat(0)}
                 members={members}
+                chatReadWatermarks={chatReadWatermarks}
+                chatDeliveryWatermarks={chatDeliveryWatermarks}
               />
             </div>
 
@@ -2871,27 +3048,32 @@ export default function RoomPage({ getFallbackBackRoute }) {
                 <StreamingPlatformHub
                   mode="room"
                   isHost={isCreator}
+                  youtubeOnly={room.visibility === 'public'}
                   activeStream={playbackState}
                   onSubmitLink={handleSharePlatformLink}
                   submitting={platformSubmitting}
                   serverError={platformError}
                   serverSuccess={platformSuccess}
-                  uploadState={{
-                    onSubmit: handleUploadVideo,
-                    title: uploadTitle,
-                    onTitleChange: setUploadTitle,
-                    file: uploadFile,
-                    onFileSelect: (selectedFile) => {
-                      setUploadError('');
-                      setUploadSuccess('');
-                      setUploadFile(selectedFile);
-                    },
-                    uploading,
-                    uploadProgress,
-                    error: uploadError,
-                    success: uploadSuccess,
-                    onDismissSuccess: () => setUploadSuccess(''),
-                  }}
+                  uploadState={
+                    room.visibility === 'public'
+                      ? null
+                      : {
+                          onSubmit: handleUploadVideo,
+                          title: uploadTitle,
+                          onTitleChange: setUploadTitle,
+                          file: uploadFile,
+                          onFileSelect: (selectedFile) => {
+                            setUploadError('');
+                            setUploadSuccess('');
+                            setUploadFile(selectedFile);
+                          },
+                          uploading,
+                          uploadProgress,
+                          error: uploadError,
+                          success: uploadSuccess,
+                          onDismissSuccess: () => setUploadSuccess(''),
+                        }
+                  }
                 />
               )}
           </div>
@@ -2951,7 +3133,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                       }
                       disabled={callBusy}
                       title="Start Video Call with room participants"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-2.5 py-1.5 text-[11px] font-bold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold disabled:cursor-not-allowed disabled:opacity-45"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-2.5 py-1.5 text-[11px] font-bold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <AssetSvgIcon name="vcall" className="h-3.5 w-3.5 text-cinova-gold" />
                       <span>Video Call</span>
@@ -2977,7 +3159,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                       <button
                         type="button"
                         onClick={() => joinActiveCall(roomId)}
-                        className="shrink-0 rounded-xl bg-cinova-success px-3 py-1.5 text-[11px] font-bold text-cinova-text transition-colors hover:opacity-90"
+                        className="shrink-0 rounded-xl bg-cinova-success px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:opacity-90"
                       >
                         Join Call
                       </button>
@@ -3001,7 +3183,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                     <AssetSvgIcon
                       name="chat"
                       className={`h-3.5 w-3.5 ${
-                        activeTab === 'chat' ? 'text-cinova-text' : 'text-cinova-gold'
+                        activeTab === 'chat' ? 'text-cinova-on-gold' : 'text-cinova-gold-text'
                       }`}
                     />
                     <span>Chat</span>
@@ -3023,12 +3205,12 @@ export default function RoomPage({ getFallbackBackRoute }) {
                   >
                     <BarChart3
                       className={`h-3.5 w-3.5 ${
-                        activeTab === 'polls' ? 'text-cinova-text' : 'text-cinova-gold'
+                        activeTab === 'polls' ? 'text-cinova-on-gold' : 'text-cinova-gold-text'
                       }`}
                     />
                     <span>Polls</span>
                     {polls.filter((p) => p.status === 'active').length > 0 && (
-                      <span className="rounded-full bg-cinova-success px-1.5 py-0.5 font-mono text-[9px] font-bold text-cinova-on-gold">
+                      <span className="rounded-full bg-cinova-success px-1.5 py-0.5 font-mono text-[9px] font-bold text-white">
                         {polls.filter((p) => p.status === 'active').length}
                       </span>
                     )}
@@ -3046,7 +3228,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                     <AssetSvgIcon
                       name="twopeople"
                       className={`h-3.5 w-3.5 ${
-                        activeTab === 'members' ? 'text-cinova-text' : 'text-cinova-gold'
+                        activeTab === 'members' ? 'text-cinova-on-gold' : 'text-cinova-gold-text'
                       }`}
                     />
                     <span>People</span>
@@ -3071,7 +3253,9 @@ export default function RoomPage({ getFallbackBackRoute }) {
                   <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-cinova-card p-4">
                     <LivePollsPanel
                       roomId={roomId}
-                      videos={videos}
+                      videos={room.visibility === 'public' ? [] : videos}
+                      externalVideos={externalVideos}
+                      isPublicRoom={room.visibility === 'public'}
                       polls={polls}
                       onPollsChange={setPolls}
                       canCreate={room.visibility !== 'public' || isCreator}
@@ -3126,20 +3310,54 @@ export default function RoomPage({ getFallbackBackRoute }) {
                             const reactions = Array.isArray(msg.reactions) ? msg.reactions : [];
                             const isPickerOpen = Number(reactionPickerMsgId) === Number(msg.id);
 
-                            // Calculate delivery/read status for own messages
+                            // Calculate WhatsApp-style delivery/read status for own messages (supports group chats)
                             let deliveryState = 'sent';
+                            let receiptTitle = 'Sent';
                             if (isMe && msg.id) {
-                              const otherReaders = Object.entries(chatReadWatermarks).filter(
-                                ([uid]) => Number(uid) !== Number(user?.id)
+                              const otherMembers = members.filter(
+                                (m) => Number(m.user_id) !== Number(user?.id)
                               );
-                              const readByAnyone = otherReaders.some(
-                                ([, lastId]) => Number(lastId) >= Number(msg.id)
+                              const memberNameById = new Map(
+                                otherMembers.map((m) => [Number(m.user_id), m.name || 'Member'])
                               );
-                              const anyPeerOnline = members.some(
-                                (m) => Number(m.user_id) !== Number(user?.id) && m.is_connected
-                              );
-                              if (readByAnyone) deliveryState = 'read';
-                              else if (anyPeerOnline) deliveryState = 'delivered';
+                              const readIds = Object.entries(chatReadWatermarks)
+                                .filter(
+                                  ([uid, lastId]) =>
+                                    Number(uid) !== Number(user?.id) &&
+                                    Number(lastId) >= Number(msg.id)
+                                )
+                                .map(([uid]) => Number(uid));
+                              const deliveredIds = new Set([
+                                ...readIds,
+                                ...Object.entries(chatDeliveryWatermarks)
+                                  .filter(
+                                    ([uid, lastId]) =>
+                                      Number(uid) !== Number(user?.id) &&
+                                      Number(lastId) >= Number(msg.id)
+                                  )
+                                  .map(([uid]) => Number(uid)),
+                              ]);
+
+                              const totalPeers = otherMembers.length;
+                              if (readIds.length > 0) {
+                                deliveryState = 'read';
+                                const names = readIds
+                                  .map((id) => memberNameById.get(id))
+                                  .filter(Boolean);
+                                receiptTitle =
+                                  totalPeers > 1
+                                    ? `Read by ${readIds.length}/${totalPeers}${names.length ? ` (${names.join(', ')})` : ''}`
+                                    : 'Read';
+                              } else if (deliveredIds.size > 0) {
+                                deliveryState = 'delivered';
+                                const names = [...deliveredIds]
+                                  .map((id) => memberNameById.get(id))
+                                  .filter(Boolean);
+                                receiptTitle =
+                                  totalPeers > 1
+                                    ? `Delivered to ${deliveredIds.size}/${totalPeers}${names.length ? ` (${names.join(', ')})` : ''}`
+                                    : 'Delivered';
+                              }
                             }
 
                             return (
@@ -3187,10 +3405,10 @@ export default function RoomPage({ getFallbackBackRoute }) {
                                     }`}
                                   >
                                     <div
-                                      className={`max-w-full break-words rounded-2xl border px-3.5 py-2 text-xs leading-relaxed text-cinova-text ${
+                                      className={`max-w-full break-words rounded-2xl border px-3.5 py-2 text-xs leading-relaxed ${
                                         isMe
-                                          ? 'rounded-tr-sm border-cinova-gold bg-cinova-gold'
-                                          : 'rounded-tl-sm border-cinova-border bg-cinova-elevated'
+                                          ? 'rounded-tr-sm border-cinova-gold bg-cinova-gold text-cinova-on-gold'
+                                          : 'rounded-tl-sm border-cinova-border bg-cinova-elevated text-cinova-text'
                                       }`}
                                     >
                                       {/* Quoted Reply Preview (click jumps & highlights original message) */}
@@ -3200,45 +3418,31 @@ export default function RoomPage({ getFallbackBackRoute }) {
                                           onClick={() => jumpToMessage(msg.reply_to.id)}
                                           className={`mb-2 block w-full rounded-lg border-l-2 px-2.5 py-1.5 text-left text-[11px] transition-colors ${
                                             isMe
-                                              ? 'border-cinova-gold bg-black/30 hover:bg-black/45'
+                                              ? 'border-white/70 bg-black/15 hover:bg-black/25 dark:border-cinova-on-gold/60 dark:bg-black/20 dark:hover:bg-black/30'
                                               : 'border-cinova-gold bg-cinova-secondary hover:bg-cinova-elevated'
                                           }`}
                                           title="Jump to original message"
                                         >
-                                          <p className="font-semibold text-cinova-gold">
+                                          <p
+                                            className={`font-semibold ${
+                                              isMe ? 'text-cinova-on-gold' : 'text-cinova-gold-text'
+                                            }`}
+                                          >
                                             {Number(msg.reply_to.sender_id) === Number(user?.id)
                                               ? 'You'
                                               : msg.reply_to.sender_name || 'Member'}
                                           </p>
-                                          <p className="line-clamp-2 text-[10px] text-cinova-text/75">
+                                          <p
+                                            className={`line-clamp-2 text-[10px] ${
+                                              isMe ? 'text-cinova-on-gold/85' : 'text-cinova-secondary-text'
+                                            }`}
+                                          >
                                             {msg.reply_to.message}
                                           </p>
                                         </button>
                                       )}
 
                                       <p className="whitespace-pre-wrap break-words">{msg.message}</p>
-
-                                      {/* Timestamp + Delivery / Read Receipt */}
-                                      {isMe && (
-                                        <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-cinova-text/70">
-                                          {deliveryState === 'read' ? (
-                                            <span
-                                              className="inline-flex items-center gap-0.5 text-cinova-gold-text"
-                                              title="Read"
-                                            >
-                                              <CheckCheck className="h-3 w-3" />
-                                            </span>
-                                          ) : deliveryState === 'delivered' ? (
-                                            <span title="Delivered">
-                                              <CheckCheck className="h-3 w-3 text-cinova-text/70" />
-                                            </span>
-                                          ) : (
-                                            <span title="Sent">
-                                              <Check className="h-3 w-3 text-cinova-text/60" />
-                                            </span>
-                                          )}
-                                        </div>
-                                      )}
                                     </div>
 
                                     {/* Quick Reply & React Actions */}
@@ -3304,6 +3508,23 @@ export default function RoomPage({ getFallbackBackRoute }) {
                                       </div>
                                     )}
                                   </div>
+
+                                  {/* WhatsApp-style Delivery / Read Receipt (high contrast in Light & Dark Mode) */}
+                                  {isMe && (
+                                    <div
+                                      className="mt-0.5 flex items-center justify-end gap-1 px-1"
+                                      title={receiptTitle}
+                                      aria-label={receiptTitle}
+                                    >
+                                      {deliveryState === 'read' ? (
+                                        <CheckCheck className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#53bdeb]" />
+                                      ) : deliveryState === 'delivered' ? (
+                                        <CheckCheck className="h-3.5 w-3.5 text-cinova-muted" />
+                                      ) : (
+                                        <Check className="h-3.5 w-3.5 text-cinova-muted" />
+                                      )}
+                                    </div>
+                                  )}
 
                                   {/* Displayed Reactions Below Message */}
                                   {reactions.length > 0 && (
@@ -3383,7 +3604,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                                   replyToId: failedMessage.replyToId,
                                 })
                               }
-                              className="rounded-md border border-cinova-danger-border bg-cinova-danger-bg px-2 py-0.5 font-semibold text-white hover:opacity-90"
+                              className="rounded-md border border-cinova-danger-border bg-cinova-danger-bg px-2 py-0.5 font-semibold text-cinova-danger hover:opacity-90"
                             >
                               Retry
                             </button>
@@ -3482,7 +3703,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                         {sendingChat ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                          <AssetSvgIcon name="send" className="h-4 w-4 text-cinova-text" />
+                          <AssetSvgIcon name="send" className="h-4 w-4 text-cinova-on-gold" />
                         )}
                       </button>
                     </form>
@@ -3657,7 +3878,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                                   onClick={() => handleMemberBuddyAction(m.user_id, rel)}
                                   disabled={buddyBusy}
                                   title="Send buddy request"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-cinova-border bg-cinova-elevated px-2 py-1.5 text-[11px] font-medium text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold disabled:opacity-50"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-cinova-border bg-cinova-elevated px-2 py-1.5 text-[11px] font-medium text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold disabled:opacity-50"
                                 >
                                   <AssetSvgIcon name="addfriend" className="h-3.5 w-3.5 text-cinova-gold" />
                                   <span className="hidden sm:inline">Add Buddy</span>
@@ -3714,7 +3935,7 @@ export default function RoomPage({ getFallbackBackRoute }) {
                             setInviteBuddyFeedback({ type: '', text: '' });
                             setInviteModalOpen(true);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-cinova-border bg-cinova-elevated px-2.5 py-1.5 text-[11px] font-bold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
+                          className="inline-flex items-center gap-1 rounded-lg border border-cinova-border bg-cinova-elevated px-2.5 py-1.5 text-[11px] font-bold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
                         >
                           <AssetSvgIcon name="addfriend" className="h-3 w-3 text-cinova-gold" />
                           Invite Buddy

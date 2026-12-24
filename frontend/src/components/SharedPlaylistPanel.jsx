@@ -180,7 +180,7 @@ export default function SharedPlaylistPanel({
                     ) : null}
                     {isPlayingThis && (
                       <span className="absolute inset-0 flex items-center justify-center bg-black/40">
-                        <Play className="h-5 w-5 fill-white text-cinova-text" />
+                        <Play className="h-5 w-5 fill-white text-white" />
                       </span>
                     )}
                   </button>

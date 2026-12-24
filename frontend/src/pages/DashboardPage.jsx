@@ -501,13 +501,13 @@ export default function DashboardPage() {
               onClick={() =>
                 setActiveDropdown((prev) => (prev === 'create' ? null : 'create'))
               }
-              className={`font-display inline-flex w-full items-center justify-center gap-2 rounded-xl border px-3.5 py-3.5 text-sm font-bold tracking-tight text-cinova-text transition-colors sm:gap-2.5 sm:px-5 sm:py-4 sm:text-base ${
+              className={`font-display inline-flex w-full items-center justify-center gap-2 rounded-xl border px-3.5 py-3.5 text-sm font-bold tracking-tight text-cinova-on-gold transition-colors sm:gap-2.5 sm:px-5 sm:py-4 sm:text-base ${
                 activeDropdown === 'create'
                   ? 'border-cinova-gold bg-cinova-gold'
                   : 'border-cinova-gold bg-cinova-gold hover:brightness-110'
               }`}
             >
-              <AssetSvgIcon name="add" className="h-4 w-4 text-cinova-text sm:h-5 sm:w-5" />
+              <AssetSvgIcon name="add" className="h-4 w-4 text-cinova-on-gold sm:h-5 sm:w-5" />
               <span>Create Watch Room</span>
               <ChevronDown
                 className={`h-4 w-4 shrink-0 transition-transform duration-150 sm:h-5 sm:w-5 ${
@@ -711,7 +711,7 @@ export default function DashboardPage() {
                   disabled={creating}
                   className="btn-primary font-display inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold tracking-tight disabled:opacity-60 sm:text-base"
                 >
-                  <AssetSvgIcon name="add" className="h-4 w-4 text-cinova-text sm:h-5 sm:w-5" />
+                  <AssetSvgIcon name="add" className="h-4 w-4 text-cinova-on-gold sm:h-5 sm:w-5" />
                   {creating
                     ? 'Creating Room...'
                     : visibility === 'public'
@@ -764,7 +764,7 @@ export default function DashboardPage() {
                     <button
                       type="button"
                       onClick={handleSendRejoinRequest}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-cinova-border bg-cinova-card px-3.5 py-2 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-cinova-border bg-cinova-card px-3.5 py-2 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
                     >
                       <Send className="h-3.5 w-3.5" />
                       Request Host Approval
@@ -802,9 +802,9 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={handlePasteJoin}
-                        className="absolute right-3 inline-flex items-center gap-1.5 rounded-lg border border-cinova-border bg-cinova-card px-3 py-1.5 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
+                        className="absolute right-3 inline-flex items-center gap-1.5 rounded-lg border border-cinova-border bg-cinova-card px-3 py-1.5 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
                       >
-                        <AssetSvgIcon name="paste" className="h-3.5 w-3.5 text-cinova-text" />
+                        <AssetSvgIcon name="paste" className="h-3.5 w-3.5 text-current" />
                         Paste
                       </button>
                     )}
@@ -820,7 +820,7 @@ export default function DashboardPage() {
                   disabled={joining}
                   className="btn-primary font-display inline-flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold tracking-tight disabled:opacity-60 sm:text-base"
                 >
-                  <AssetSvgIcon name="joinroom" className="h-4 w-4 text-cinova-text sm:h-5 sm:w-5" />
+                  <AssetSvgIcon name="joinroom" className="h-4 w-4 text-cinova-on-gold sm:h-5 sm:w-5" />
                   {joining ? 'Joining...' : 'Join Private Room'}
                 </button>
               </form>

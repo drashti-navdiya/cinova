@@ -269,6 +269,133 @@ export const getChatReadWatermarks = async (roomId, conn = db) => {
   }
 };
 
+export const getChatDeliveryWatermarks = async (roomId, conn = db) => {
+  try {
+    const [rows] = await conn.query(
+      `SELECT user_id, GREATEST(COALESCE(last_delivered_message_id, 0), COALESCE(last_read_message_id, 0)) AS delivered_id
+       FROM chat_message_reads WHERE room_id = ?`,
+      [Number(roomId)]
+    );
+    const watermarks = {};
+    for (const r of rows) {
+      watermarks[Number(r.user_id)] = Number(r.delivered_id || 0);
+    }
+    return watermarks;
+  } catch {
+    return {};
+  }
+};
+
+export const upsertRoomExternalVideo = async (
+  { roomId, userId = null, platformId = 'youtube', externalVideoId, externalUrl, title },
+  conn = db
+) => {
+  if (!roomId || !externalVideoId || !externalUrl) return null;
+  const cleanTitle = String(title || '').trim().slice(0, 255) || `YouTube Video (${externalVideoId})`;
+  const thumbUrl =
+    platformId === 'youtube'
+      ? `https://img.youtube.com/vi/${externalVideoId}/hqdefault.jpg`
+      : null;
+
+  try {
+    await conn.query(
+      `INSERT INTO room_external_videos (
+         room_id, added_by, platform_id, external_video_id, external_url, title, thumbnail_url
+       ) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         external_url = VALUES(external_url),
+         title = IF(VALUES(title) != '' AND VALUES(title) NOT LIKE 'YouTube Video (%', VALUES(title), title),
+         thumbnail_url = COALESCE(VALUES(thumbnail_url), thumbnail_url)`,
+      [
+        Number(roomId),
+        userId ? Number(userId) : null,
+        String(platformId || 'youtube'),
+        String(externalVideoId),
+        String(externalUrl),
+        cleanTitle,
+        thumbUrl,
+      ]
+    );
+  } catch (err) {
+    console.warn('[RoomService] Could not upsert room_external_videos:', err.message);
+  }
+  return getRoomExternalVideos(roomId, conn);
+};
+
+export const getRoomExternalVideos = async (roomId, conn = db) => {
+  const parsedRoomId = Number(roomId);
+  const results = [];
+  const seen = new Set();
+
+  try {
+    const [rows] = await conn.query(
+      `SELECT rev.id, rev.room_id, rev.added_by, rev.platform_id,
+              rev.external_video_id, rev.external_url, rev.title, rev.thumbnail_url,
+              rev.created_at, u.name AS added_by_name
+       FROM room_external_videos rev
+       LEFT JOIN users u ON u.id = rev.added_by
+       WHERE rev.room_id = ? AND rev.platform_id = 'youtube'
+       ORDER BY rev.created_at ASC, rev.id ASC`,
+      [parsedRoomId]
+    );
+    for (const r of rows) {
+      const key = `${r.platform_id}:${r.external_video_id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push({
+        id: Number(r.id),
+        room_id: Number(r.room_id),
+        added_by: r.added_by ? Number(r.added_by) : null,
+        added_by_name: r.added_by_name || null,
+        source_type: 'youtube',
+        platform_id: r.platform_id,
+        external_video_id: r.external_video_id,
+        external_url: r.external_url,
+        title: r.title || `YouTube Video (${r.external_video_id})`,
+        thumbnail_url:
+          r.thumbnail_url || `https://img.youtube.com/vi/${r.external_video_id}/hqdefault.jpg`,
+        created_at: r.created_at,
+      });
+    }
+  } catch {
+    // Table may not exist yet before first migration
+  }
+
+  // Fallback: ensure the currently active YouTube video in playback_states is always included
+  try {
+    const [psRows] = await conn.query(
+      `SELECT platform_id, external_video_id, external_url, external_title, updated_by, updated_at
+       FROM playback_states
+       WHERE room_id = ? AND source_type = 'external' AND platform_id = 'youtube' AND external_video_id IS NOT NULL
+       LIMIT 1`,
+      [parsedRoomId]
+    );
+    const ps = psRows[0];
+    if (ps) {
+      const key = `youtube:${ps.external_video_id}`;
+      if (!seen.has(key)) {
+        results.push({
+          id: null,
+          room_id: parsedRoomId,
+          added_by: ps.updated_by ? Number(ps.updated_by) : null,
+          added_by_name: null,
+          source_type: 'youtube',
+          platform_id: 'youtube',
+          external_video_id: ps.external_video_id,
+          external_url: ps.external_url || `https://www.youtube.com/watch?v=${ps.external_video_id}`,
+          title: ps.external_title || `YouTube Video (${ps.external_video_id})`,
+          thumbnail_url: `https://img.youtube.com/vi/${ps.external_video_id}/hqdefault.jpg`,
+          created_at: ps.updated_at,
+        });
+      }
+    }
+  } catch {
+    // non-blocking
+  }
+
+  return results;
+};
+
 export const getChatMessages = async (roomId, limit = 150, conn = db) => {
   const [rows] = await conn.query(
     `SELECT
@@ -426,7 +553,7 @@ export const getPlaybackState = async (roomId, conn = db) => {
   const [rows] = await conn.query(
     `SELECT
        ps.*,
-       UNIX_TIMESTAMP(ps.updated_at) * 1000 AS updated_at_ms
+       GREATEST(0, TIMESTAMPDIFF(MICROSECOND, ps.updated_at, NOW(3)) / 1000000) AS elapsed_seconds
      FROM playback_states ps
      WHERE ps.room_id = ?
      LIMIT 1`,
@@ -438,9 +565,8 @@ export const getPlaybackState = async (roomId, conn = db) => {
 
   const basePos = Number(state.position_seconds || 0);
   const isPlaying = Boolean(state.is_playing);
-  const updatedAtMs = Number(state.updated_at_ms || Date.now());
   const nowMs = Date.now();
-  const elapsedSec = isPlaying ? Math.max(0, (nowMs - updatedAtMs) / 1000) : 0;
+  const elapsedSec = isPlaying ? Math.max(0, Number(state.elapsed_seconds || 0)) : 0;
 
   return {
     room_id: state.room_id,
@@ -491,13 +617,25 @@ export const getFullRoomPayload = async (roomId, userId, conn = db) => {
   const room = await getRoomById(roomId, conn);
   if (!room) return null;
 
-  const [members, videos, playbackState, chatMessages, chatReadWatermarks] = await Promise.all([
+  const [
+    members,
+    rawVideos,
+    externalVideos,
+    playbackState,
+    chatMessages,
+    chatReadWatermarks,
+    chatDeliveryWatermarks,
+  ] = await Promise.all([
     getRoomMembersWithStatus(roomId, conn),
-    getRoomVideos(roomId, conn),
+    room.visibility === 'public' ? Promise.resolve([]) : getRoomVideos(roomId, conn),
+    getRoomExternalVideos(roomId, conn),
     getPlaybackState(roomId, conn),
     getChatMessages(roomId, 150, conn),
     getChatReadWatermarks(roomId, conn),
+    getChatDeliveryWatermarks(roomId, conn),
   ]);
+
+  const videos = room.visibility === 'public' ? [] : rawVideos;
 
   const readiness = playbackState?.video_id
     ? await getPlaybackReadiness(roomId, playbackState.video_id, conn)
@@ -518,10 +656,12 @@ export const getFullRoomPayload = async (roomId, userId, conn = db) => {
     members,
     connectedCount: members.filter((m) => m.is_connected).length,
     videos,
+    externalVideos,
     playbackState,
     readiness,
     chatMessages,
     chatReadWatermarks,
+    chatDeliveryWatermarks,
     rejoinRequests,
     isCreator,
   };

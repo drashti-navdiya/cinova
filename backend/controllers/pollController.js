@@ -4,6 +4,7 @@ import {
   createRoomPoll,
   finalizePoll,
   getRoomPolls,
+  updateRoomPollOptions,
 } from '../services/pollService.js';
 import { trackAnalyticsEvent } from '../services/analyticsService.js';
 
@@ -128,6 +129,44 @@ export const voteOnPoll = async (req, res) => {
     return res.status(status).json({
       success: false,
       message: error.message || 'Failed to cast vote.',
+    });
+  }
+};
+
+export const updatePoll = async (req, res) => {
+  try {
+    const roomId = Number(req.params.roomId);
+    const pollId = Number(req.params.pollId);
+    const access = await verifyAccess(roomId, req.user.id);
+    if (access.error) {
+      return res.status(access.status).json({ success: false, message: access.error });
+    }
+
+    const isHost =
+      access.member.role === 'host' || Number(access.room.creator_id) === Number(req.user.id);
+    if (!isHost) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the room host can edit poll options.',
+      });
+    }
+
+    const { question = null, options, autoPlayWinner = null } = req.body || {};
+    const io = req.app.get('io');
+    const poll = await updateRoomPollOptions(io, {
+      roomId,
+      pollId,
+      question,
+      options,
+      autoPlayWinner,
+    });
+
+    return res.json({ success: true, poll });
+  } catch (error) {
+    const status = error.status || 500;
+    return res.status(status).json({
+      success: false,
+      message: error.message || 'Failed to update poll.',
     });
   }
 };

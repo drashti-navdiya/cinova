@@ -58,12 +58,12 @@ export default function VideoOverlayControls({
               onTogglePlay();
             }}
             aria-label={isPlaying ? 'Pause video' : 'Play video'}
-            className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full border border-cinova-border bg-cinova-card text-cinova-on-gold transition-colors duration-150 hover:border-cinova-gold hover:bg-cinova-gold sm:h-16 sm:w-16"
+            className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full border border-cinova-border bg-cinova-card text-[#F5F3EE] transition-colors duration-150 hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold sm:h-16 sm:w-16"
           >
             {isPlaying ? (
-              <Pause className="h-5 w-5 fill-current text-[#F5F3EE] sm:h-7 sm:w-7" />
+              <Pause className="h-5 w-5 fill-current sm:h-7 sm:w-7" />
             ) : (
-              <Play className="ml-0.5 h-5 w-5 fill-current text-[#F5F3EE] sm:ml-1 sm:h-7 sm:w-7" />
+              <Play className="ml-0.5 h-5 w-5 fill-current sm:ml-1 sm:h-7 sm:w-7" />
             )}
           </button>
         </div>

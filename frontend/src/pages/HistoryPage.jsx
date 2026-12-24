@@ -512,7 +512,7 @@ export default function HistoryPage() {
             <button
               type="button"
               onClick={loadHistory}
-              className="rounded-lg border border-cinova-border bg-cinova-elevated px-3 py-1.5 text-xs font-semibold text-cinova-on-gold hover:bg-cinova-gold"
+              className="rounded-lg border border-cinova-border bg-cinova-elevated px-3 py-1.5 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
             >
               Retry
             </button>
