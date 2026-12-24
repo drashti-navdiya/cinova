@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Bell, Check, Clapperboard, UserPlus, Users, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useBuddies } from '../context/BuddyContext';
@@ -8,7 +8,6 @@ import { getInitials } from '../utils/format';
 
 export default function BuddyToastOverlay() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const {
     visiblePopupInvites,
     toasts,

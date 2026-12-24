@@ -840,7 +840,7 @@ export const closeRoom = async (req, res) => {
 
     return res.json({
       success: true,
-      message: 'Room closed. 7-day video retention period has started.',
+      message: `Room closed. ${env.retentionDays}-day video retention period has started.`,
       room: updatedRoom,
     });
   } catch (error) {

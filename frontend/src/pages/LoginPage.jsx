@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, LogIn, Zap } from 'lucide-react';
+import { Eye, EyeOff, LogIn } from 'lucide-react';
 import AssetSvgIcon from '../components/AssetSvgIcon';
 import { useAuth } from '../context/AuthContext';
 import { CINEMA_IMAGES } from '../assets/images';

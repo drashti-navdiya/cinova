@@ -1662,21 +1662,21 @@ export default function CallOverlay() {
             role="alert"
             className={`flex items-start justify-between gap-3 rounded-2xl border p-4 shadow-2xl ${
               callState === 'error'
-                ? 'border-cinova-danger-border bg-cinova-danger-bg text-red-100'
-                : 'border-cinova-border bg-cinova-card text-white'
+                ? 'border-cinova-danger-border bg-cinova-card text-cinova-danger'
+                : 'border-cinova-border bg-cinova-card text-cinova-text'
             }`}
           >
             <div className="flex min-w-0 items-start gap-2.5">
               {callState === 'error' ? (
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-cinova-danger" />
               ) : (
-                <PhoneOff className="mt-0.5 h-4 w-4 shrink-0 text-cinova-gold" />
+                <PhoneOff className="mt-0.5 h-4 w-4 shrink-0 text-cinova-gold-text" />
               )}
               <div className="min-w-0">
-                <p className="text-xs font-bold text-white">
+                <p className="text-xs font-bold text-cinova-text">
                   {callState === 'error' ? 'Call Could Not Connect' : 'Call Ended'}
                 </p>
-                <p className="mt-0.5 break-words text-[11px] leading-relaxed opacity-90">
+                <p className="mt-0.5 break-words text-[11px] leading-relaxed text-cinova-secondary-text">
                   {callError || statusNote}
                 </p>
                 {callState === 'error' && (
@@ -1686,7 +1686,7 @@ export default function CallOverlay() {
                       onDismissBanner();
                       retryLastCall?.();
                     }}
-                    className="mt-2 inline-flex items-center gap-1 rounded-lg border border-red-400/50 bg-red-900/40 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-red-800/60"
+                    className="mt-2 inline-flex items-center gap-1 rounded-lg border border-cinova-danger-border bg-cinova-danger-bg px-2.5 py-1 text-[10px] font-bold text-cinova-danger hover:opacity-85"
                   >
                     <RefreshCw className="h-3 w-3" />
                     Try Again
@@ -1698,7 +1698,7 @@ export default function CallOverlay() {
               type="button"
               onClick={onDismissBanner}
               aria-label="Dismiss call notice"
-              className="rounded-lg p-1 text-[#AAA69C] hover:bg-white/10 hover:text-[#F5F3EE]"
+              className="rounded-lg p-1 text-cinova-secondary-text hover:bg-cinova-elevated hover:text-cinova-text"
             >
               <X className="h-4 w-4" />
             </button>

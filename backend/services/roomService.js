@@ -43,7 +43,6 @@ export const getRoomMembersWithStatus = async (roomId, conn = db) => {
          rm.joined_at,
          u.name,
          u.username,
-         u.email,
          u.avatar,
          u.presence_status,
          u.last_seen_at,
@@ -73,7 +72,6 @@ export const getRoomMembersWithStatus = async (roomId, conn = db) => {
          rm.joined_at,
          u.name,
          u.username,
-         u.email,
          u.avatar,
          u.last_seen_at,
          CASE

@@ -216,7 +216,7 @@ export default function SharedPlaylistPanel({
                         Playing
                       </span>
                     ) : isUpNext ? (
-                      <span className="rounded-full border border-purple-500/40 bg-purple-500/15 px-2.5 py-1 text-[10px] font-bold text-purple-200">
+                      <span className="rounded-full border border-purple-500/35 bg-purple-500/12 px-2.5 py-1 text-[10px] font-bold text-purple-800 dark:text-purple-200">
                         Up Next
                       </span>
                     ) : (

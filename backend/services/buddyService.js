@@ -1,6 +1,17 @@
 import db from '../config/db.js';
 import { isUserTrulyOnline } from './presenceService.js';
 
+const maskEmail = (email) => {
+  const value = String(email || '').trim();
+  const atIdx = value.indexOf('@');
+  if (atIdx <= 0) return '';
+  const local = value.slice(0, atIdx);
+  const domain = value.slice(atIdx + 1);
+  if (!domain) return '';
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+};
+
 export const getPairIds = (userA, userB) => {
   const a = Number(userA);
   const b = Number(userB);
@@ -141,7 +152,7 @@ export const getBuddyOverview = async (userId, io = null, conn = db) => {
     return String(a.name).localeCompare(String(b.name));
   });
 
-  const [incomingRequests] = await conn.query(
+  const [incomingRequestRows] = await conn.query(
     `SELECT
        f.id AS friendship_id,
        f.created_at,
@@ -158,7 +169,12 @@ export const getBuddyOverview = async (userId, io = null, conn = db) => {
     [uid]
   );
 
-  const [outgoingRequests] = await conn.query(
+  const incomingRequests = incomingRequestRows.map((row) => ({
+    ...row,
+    email: maskEmail(row.email),
+  }));
+
+  const [outgoingRequestRows] = await conn.query(
     `SELECT
        f.id AS friendship_id,
        f.created_at,
@@ -174,6 +190,11 @@ export const getBuddyOverview = async (userId, io = null, conn = db) => {
      ORDER BY f.created_at DESC`,
     [uid]
   );
+
+  const outgoingRequests = outgoingRequestRows.map((row) => ({
+    ...row,
+    email: maskEmail(row.email),
+  }));
 
   const roomInvites = await getPendingRoomInvites(uid, conn);
 
@@ -239,7 +260,7 @@ export const searchUsersForBuddy = async (currentUserId, query, io = null, conn 
       id: row.id,
       name: row.name,
       username: row.username || null,
-      email: row.email,
+      email: relationship === 'accepted' ? row.email : maskEmail(row.email),
       avatar: row.avatar,
       is_online: isUserOnline(io, row.id),
       last_seen_at: row.last_seen_at || null,

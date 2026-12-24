@@ -76,7 +76,7 @@ export const register = async (req, res) => {
     );
 
     const [rows] = await db.query(
-      'SELECT id, name, email, avatar, is_active, token_version, created_at FROM users WHERE id = ?',
+      'SELECT id, name, username, email, avatar, bio, presence_status, is_active, token_version, last_seen_at, created_at FROM users WHERE id = ?',
       [result.insertId]
     );
     const user = rows[0];
@@ -295,7 +295,7 @@ export const updateProfile = async (req, res) => {
     }
 
     const [updatedRows] = await conn.query(
-      'SELECT id, name, username, email, avatar, bio, is_active, token_version, last_seen_at, created_at FROM users WHERE id = ?',
+      'SELECT id, name, username, email, avatar, bio, presence_status, is_active, token_version, last_seen_at, created_at FROM users WHERE id = ?',
       [req.user.id]
     );
 
@@ -411,7 +411,7 @@ export const uploadAvatar = async (req, res) => {
     await db.query('UPDATE users SET avatar = ? WHERE id = ?', [publicUrl, req.user.id]);
 
     const [rows] = await db.query(
-      'SELECT id, name, username, email, avatar, bio, is_active, last_seen_at, created_at FROM users WHERE id = ?',
+      'SELECT id, name, username, email, avatar, bio, presence_status, is_active, token_version, last_seen_at, created_at FROM users WHERE id = ?',
       [req.user.id]
     );
 

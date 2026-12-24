@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import api, { clearAuthToken, getAuthToken, setAuthToken } from '../services/api';
+import api, { clearAuthToken, getAuthToken, onUnauthorized, setAuthToken } from '../services/api';
 import { disconnectSocket, getSocket } from '../services/socket';
 
 const AuthContext = createContext(null);
@@ -30,6 +30,14 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     loadUser();
   }, [loadUser]);
+
+  useEffect(() => {
+    return onUnauthorized(() => {
+      clearAuthToken();
+      disconnectSocket();
+      setUser(null);
+    });
+  }, []);
 
   const login = async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });

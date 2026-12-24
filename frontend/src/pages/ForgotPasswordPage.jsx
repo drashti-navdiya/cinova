@@ -68,7 +68,7 @@ export default function ForgotPasswordPage() {
             className={`mb-4 flex items-start gap-2.5 rounded-xl border p-3.5 text-xs sm:text-sm ${
               result.emailConfigured
                 ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
-                : 'border-cinova-warning-border bg-cinova-warning-bg text-amber-100'
+                : 'border-cinova-warning-border bg-cinova-warning-bg text-cinova-warning'
             }`}
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />

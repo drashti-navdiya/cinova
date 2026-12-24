@@ -157,7 +157,7 @@ export default function InviteJoinPage() {
                   disabled={joining}
                   className="btn-primary inline-flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold disabled:opacity-60"
                 >
-                  <Zap className="h-4 w-4 fill-current text-cinova-text" />
+                  <Zap className="h-4 w-4 fill-current text-cinova-on-gold" />
                   {!user
                     ? 'Sign In to Join Room'
                     : joining

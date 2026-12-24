@@ -46,6 +46,23 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+const unauthorizedListeners = new Set();
+
+export const onUnauthorized = (handler) => {
+  unauthorizedListeners.add(handler);
+  return () => unauthorizedListeners.delete(handler);
+};
+
+const notifyUnauthorized = () => {
+  unauthorizedListeners.forEach((handler) => {
+    try {
+      handler();
+    } catch {
+      // ignore listener errors
+    }
+  });
+};
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -57,7 +74,11 @@ api.interceptors.response.use(
         url.includes('/auth/forgot-password') ||
         url.includes('/auth/reset-password');
       if (!isAuthRoute) {
+        const hadToken = Boolean(getAuthToken());
         clearAuthToken();
+        if (hadToken) {
+          notifyUnauthorized();
+        }
       }
     }
     return Promise.reject(error);

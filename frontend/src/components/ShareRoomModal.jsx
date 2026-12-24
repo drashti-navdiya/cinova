@@ -69,7 +69,7 @@ export default function ShareRoomModal({ open, room, onClose }) {
       >
         <div className="flex items-center justify-between gap-3 border-b border-cinova-border bg-cinova-secondary px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-cinova-gold bg-cinova-gold-muted text-cinova-gold">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-cinova-gold bg-cinova-gold-muted text-cinova-gold-text">
               <Share2 className="h-4 w-4" />
             </span>
             <div>
@@ -96,7 +96,7 @@ export default function ShareRoomModal({ open, room, onClose }) {
               Unique Room Code
             </p>
             <div className="mt-2 flex items-center justify-between gap-3">
-              <span className="font-mono text-2xl font-bold tracking-widest text-cinova-gold">
+              <span className="font-mono text-2xl font-bold tracking-widest text-cinova-gold-text">
                 {room.room_code}
               </span>
               <button

@@ -447,7 +447,7 @@ export default function RegisterPage() {
                 </>
               ) : (
                 <>
-                  <AssetSvgIcon name="addfriend" className="h-4 w-4 text-cinova-text" />
+                  <AssetSvgIcon name="addfriend" className="h-4 w-4 text-cinova-on-gold" />
                   <span>Create Account</span>
                 </>
               )}

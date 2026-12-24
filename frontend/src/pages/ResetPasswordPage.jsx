@@ -89,7 +89,7 @@ export default function ResetPasswordPage() {
           </div>
         ) : !token ? (
           <div className="space-y-4">
-            <p className="rounded-xl border border-cinova-warning-border bg-cinova-warning-bg p-3.5 text-xs text-amber-100 sm:text-sm">
+            <p className="rounded-xl border border-cinova-warning-border bg-cinova-warning-bg p-3.5 text-xs text-cinova-warning sm:text-sm">
               No reset token was found in this URL. Request a fresh link from the Forgot Password
               page.
             </p>
