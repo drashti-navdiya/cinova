@@ -17,7 +17,7 @@ export const BACKGROUND_PRESETS = [
   { id: 'cyber', label: 'Cyber Studio', colors: ['#0f172a', '#1d4ed8', '#7c3aed'] },
   { id: 'sunset', label: 'Sunset Glow', colors: ['#1e1b4b', '#be185d', '#f97316'] },
   { id: 'aurora', label: 'Aurora Sky', colors: ['#022c22', '#0d9488', '#38bdf8'] },
-  { id: 'cinema', label: 'Theater Lounge', colors: ['#050b18', '#0b1a33', '#0066ff'] },
+  { id: 'cinema', label: 'Theater Lounge', colors: ['#181818', '#1E1B14', '#A88B4A'] },
   { id: 'lavender', label: 'Soft Loft', colors: ['#1e1b4b', '#4c1d95', '#ec4899'] },
 ];
 
@@ -362,7 +362,7 @@ const drawCyberVisorAR = (ctx, cx, cy, faceW, faceH, timeMs) => {
   const y = cy - faceH * 0.1;
 
   ctx.save();
-  ctx.shadowColor = '#00d4ff';
+  ctx.shadowColor = '#C5A45D';
   ctx.shadowBlur = 16;
   const grad = ctx.createLinearGradient(x, y, x + vw, y + vh);
   grad.addColorStop(0, 'rgba(0, 102, 255, 0.85)');

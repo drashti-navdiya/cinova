@@ -5,30 +5,30 @@ import { getSocket } from '../services/socket';
 export const PRESENCE_META = {
   online: {
     label: 'Online',
-    dotClass: 'bg-emerald-400',
+    dotClass: 'bg-cinova-success',
     ringClass: 'ring-emerald-400/35',
-    badgeClass: 'border-emerald-500/40 bg-[#071f17] text-emerald-300',
+    badgeClass: 'border-cinova-success-border bg-cinova-success-bg text-cinova-success',
     pulse: true,
   },
   watching: {
     label: 'Watching',
-    dotClass: 'bg-purple-400',
+    dotClass: 'bg-cinova-gold',
     ringClass: 'ring-purple-400/40',
-    badgeClass: 'border-purple-500/45 bg-[#1a0b2e] text-purple-200',
+    badgeClass: 'badge-gold',
     pulse: true,
   },
   busy: {
     label: 'Busy',
-    dotClass: 'bg-red-500',
+    dotClass: 'bg-cinova-danger',
     ringClass: 'ring-red-500/35',
-    badgeClass: 'border-red-500/40 bg-[#1f0a0c] text-red-300',
+    badgeClass: 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger',
     pulse: false,
   },
   offline: {
     label: 'Offline',
-    dotClass: 'bg-slate-500',
+    dotClass: 'bg-cinova-muted',
     ringClass: 'ring-slate-500/20',
-    badgeClass: 'border-[#263449] bg-[#101827] text-[#8896AB]',
+    badgeClass: 'border-cinova-border bg-cinova-card text-cinova-muted',
     pulse: false,
   },
 };
@@ -77,7 +77,7 @@ export function PresenceToggleControl({ currentStatus = 'online', onChange }) {
   };
 
   return (
-    <div className="inline-flex items-center gap-1 rounded-xl border border-[#263449] bg-[#050B18] p-0.5">
+    <div className="inline-flex items-center gap-1 rounded-xl border border-cinova-border bg-cinova-secondary p-0.5">
       {['online', 'busy'].map((st) => {
         const active = currentStatus === st;
         const meta = PRESENCE_META[st];
@@ -90,9 +90,9 @@ export function PresenceToggleControl({ currentStatus = 'online', onChange }) {
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
               active
                 ? st === 'online'
-                  ? 'bg-[#071f17] text-emerald-300 border border-emerald-500/40'
-                  : 'bg-[#1f0a0c] text-red-300 border border-red-500/40'
-                : 'text-[#8896AB] border border-transparent hover:text-white'
+                  ? 'bg-cinova-success-bg text-cinova-success border border-cinova-success-border'
+                  : 'bg-cinova-danger-bg text-cinova-danger border border-cinova-danger-border'
+                : 'text-cinova-muted border border-transparent hover:text-cinova-text'
             }`}
           >
             <PresenceDot status={st} size="h-2 w-2" />

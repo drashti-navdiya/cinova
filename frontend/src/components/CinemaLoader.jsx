@@ -1,71 +1,50 @@
 import { CINEMA_IMAGES } from '../assets/images';
 
 export default function CinemaLoader({
-  label = 'Charging your CINOVA theater...',
+  label = 'Loading CINOVA...',
   minHeight = 'min-h-[70vh]',
 }) {
   return (
     <div className={`flex ${minHeight} items-center justify-center px-4`}>
-      <div className="surface-panel animate-scale-pop flex flex-col items-center gap-5 rounded-3xl px-10 py-9 text-center">
-        <div className="relative flex h-24 w-24 items-center justify-center">
-          {/* Outer spinning Electric Blue arc */}
+      <div className="surface-card animate-scale-pop flex flex-col items-center gap-5 rounded-2xl px-10 py-9 text-center">
+        <div className="relative flex h-20 w-20 items-center justify-center">
           <svg
-            viewBox="0 0 96 96"
+            viewBox="0 0 80 80"
             className="animate-reel-spin absolute inset-0 h-full w-full"
             fill="none"
           >
             <circle
-              cx="48"
-              cy="48"
-              r="44"
-              stroke="url(#electricBlueLoaderRing)"
-              strokeWidth="2.5"
-              strokeDasharray="54 20 14 20"
+              cx="40"
+              cy="40"
+              r="36"
+              stroke="var(--cinova-border)"
+              strokeWidth="2"
+            />
+            <circle
+              cx="40"
+              cy="40"
+              r="36"
+              stroke="var(--cinova-gold)"
+              strokeWidth="2"
+              strokeDasharray="60 170"
               strokeLinecap="round"
             />
-            <defs>
-              <linearGradient
-                id="electricBlueLoaderRing"
-                x1="0"
-                y1="0"
-                x2="96"
-                y2="96"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop stopColor="#00D4FF" />
-                <stop offset="0.5" stopColor="#008CFF" />
-                <stop offset="1" stopColor="#0066FF" />
-              </linearGradient>
-            </defs>
           </svg>
 
-          {/* Counter-spinning dashed orbital */}
-          <svg
-            viewBox="0 0 72 72"
-            className="animate-reel-spin-reverse absolute h-[76px] w-[76px]"
-            fill="none"
-          >
-            <circle
-              cx="36"
-              cy="36"
-              r="32"
-              stroke="rgba(0, 183, 255, 0.35)"
-              strokeWidth="1.5"
-              strokeDasharray="6 6"
+          <span className="relative flex h-13 w-13 items-center justify-center rounded-full border border-cinova-border bg-[#141414]">
+            <img
+              src={CINEMA_IMAGES.cinovaLogo}
+              alt="CINOVA"
+              className="h-11 w-11 rounded-full object-contain"
             />
-          </svg>
-
-          {/* CINOVA Logo Core */}
-          <img
-            src={CINEMA_IMAGES.cinovaLogo}
-            alt="CINOVA"
-            className="relative h-14 w-14 rounded-full object-contain"
-          />
+          </span>
         </div>
 
         <div className="space-y-1">
-          <p className="font-display text-sm font-bold tracking-wide text-white">{label}</p>
-          <p className="text-xs text-[#A1AAB8]">Locking real-time sync channels</p>
+          <p className="font-display text-sm font-semibold tracking-wide text-cinova-text">
+            {label}
+          </p>
+          <p className="text-xs text-cinova-secondary-text">Preparing synchronized screening</p>
         </div>
       </div>
     </div>

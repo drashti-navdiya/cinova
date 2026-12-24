@@ -2,6 +2,7 @@ import fs from 'fs';
 import fsp from 'fs/promises';
 import path from 'path';
 import db from '../config/db.js';
+import { trackAnalyticsEvent } from '../services/analyticsService.js';
 import { env } from '../config/env.js';
 import { fileExists, safeDeleteFile, signStreamToken } from '../utils/helpers.js';
 import {
@@ -288,6 +289,14 @@ export const uploadRoomVideo = async (req, res) => {
         });
       }
     }
+
+    trackAnalyticsEvent({
+      eventType: 'playlist_add',
+      userId: req.user.id,
+      roomId,
+      entityId: video?.id,
+      dedupKey: video?.id ? `playlist_add:${video.id}` : null,
+    });
 
     return res.status(201).json({
       success: true,
@@ -714,6 +723,14 @@ export const deleteRoomVideo = async (req, res) => {
       }
     }
 
+    trackAnalyticsEvent({
+      eventType: 'playlist_remove',
+      userId: req.user.id,
+      roomId,
+      entityId: videoId,
+      dedupKey: `playlist_remove:${videoId}`,
+    });
+
     return res.json({
       success: true,
       message: `"${video.title}" removed. You can now upload a replacement.`,
@@ -783,6 +800,14 @@ export const reorderRoomVideos = async (req, res) => {
         autoPlayNext: room.auto_play_next !== undefined ? Boolean(room.auto_play_next) : true,
       });
     }
+
+    trackAnalyticsEvent({
+      eventType: 'playlist_reorder',
+      userId: req.user.id,
+      roomId,
+      entityId: roomId,
+      metadata: { count: cleaned.length },
+    });
 
     return res.json({ success: true, message: 'Playlist order updated.', videos });
   } catch (error) {

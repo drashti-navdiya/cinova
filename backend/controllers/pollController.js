@@ -5,6 +5,7 @@ import {
   finalizePoll,
   getRoomPolls,
 } from '../services/pollService.js';
+import { trackAnalyticsEvent } from '../services/analyticsService.js';
 
 const verifyAccess = async (roomId, userId) => {
   const room = await getRoomById(roomId);
@@ -65,6 +66,15 @@ export const createPoll = async (req, res) => {
       autoPlayWinner,
     });
 
+    trackAnalyticsEvent({
+      eventType: 'poll_create',
+      userId: req.user.id,
+      roomId,
+      entityId: poll?.id,
+      dedupKey: poll?.id ? `poll_create:${poll.id}` : null,
+      metadata: { pollType },
+    });
+
     return res.status(201).json({ success: true, poll });
   } catch (error) {
     const status = error.status || 500;
@@ -96,6 +106,15 @@ export const voteOnPoll = async (req, res) => {
       pollId,
       optionId,
       userId: req.user.id,
+    });
+
+    trackAnalyticsEvent({
+      eventType: 'poll_vote',
+      userId: req.user.id,
+      roomId,
+      entityId: `${pollId}:${optionId}`,
+      dedupKey: `poll_vote:${pollId}:${req.user.id}:${optionId}`,
+      metadata: { pollId, optionId, action: poll.vote_action || 'voted' },
     });
 
     return res.json({
@@ -132,6 +151,14 @@ export const closePollEarly = async (req, res) => {
     if (!result) {
       return res.status(409).json({ success: false, message: 'Poll is already closed.' });
     }
+
+    trackAnalyticsEvent({
+      eventType: 'poll_close',
+      userId: req.user.id,
+      roomId,
+      entityId: pollId,
+      dedupKey: `poll_close:${pollId}`,
+    });
 
     return res.json({ success: true, ...result });
   } catch (error) {

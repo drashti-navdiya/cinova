@@ -168,27 +168,27 @@ export default function LivePollsPanel({
     <div className="space-y-3">
       {/* Winner Celebration Banner */}
       {winnerBanner && (
-        <div className="animate-scale-pop relative overflow-hidden rounded-2xl border border-[#00D4FF]/60 bg-gradient-to-br from-[#0B1A33] via-[#101827] to-[#1d1035] p-3.5 shadow-[0_0_28px_-8px_rgba(0,183,255,0.65)]">
+        <div className="animate-scale-pop relative overflow-hidden rounded-2xl border border-cinova-gold/60 bg-gradient-to-br from-[#1E1B14] via-[#202020] to-[#1d1035] p-3.5 ">
           <button
             type="button"
             onClick={onDismissWinner}
             aria-label="Dismiss winner banner"
-            className="absolute right-2.5 top-2.5 rounded-lg p-1 text-[#8896AB] hover:bg-white/10 hover:text-white"
+            className="absolute right-2.5 top-2.5 rounded-lg p-1 text-cinova-muted hover-tint hover:text-cinova-text"
           >
             <X className="h-3.5 w-3.5" />
           </button>
           <div className="flex items-start gap-2.5 pr-6">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/50 bg-amber-500/20 text-amber-300">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cinova-warning-border bg-cinova-warning-bg text-cinova-warning">
               <Trophy className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#00D4FF]">
+              <p className="text-[10px] font-extrabold uppercase tracking-widest text-cinova-gold">
                 {winnerBanner.resolvedByUploadOrder ? 'Tie Resolved by Upload Order' : 'Poll Winner Selected!'}
               </p>
-              <p className="mt-0.5 truncate text-sm font-bold text-white">
+              <p className="mt-0.5 truncate text-sm font-bold text-cinova-text">
                 {winnerBanner.autoStartedVideo?.title || winnerBanner.winner?.label}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#B0BAC9]">
+              <p className="mt-0.5 text-[11px] text-cinova-secondary-text">
                 {winnerBanner.resolvedByUploadOrder
                   ? `Playing ${(winnerBanner.tieQueue || []).map((v) => v.title).join(' → ')} in sync`
                   : `${winnerBanner.winner?.vote_count || 0} votes${
@@ -205,9 +205,9 @@ export default function LivePollsPanel({
       {/* Header + Create Button */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <BarChart3 className="h-4 w-4 text-[#00D4FF]" />
-          <h3 className="font-display text-sm font-bold text-white">Live Room Polls</h3>
-          <span className="rounded-full border border-[#263449] bg-[#050B18] px-2 py-0.5 text-[10px] font-bold text-[#00D4FF]">
+          <BarChart3 className="h-4 w-4 text-cinova-gold" />
+          <h3 className="font-display text-sm font-bold text-cinova-text">Live Room Polls</h3>
+          <span className="rounded-full border border-cinova-border bg-cinova-secondary px-2 py-0.5 text-[10px] font-bold text-cinova-gold">
             {polls.filter((p) => p.status === 'active').length} live
           </span>
         </div>
@@ -231,7 +231,7 @@ export default function LivePollsPanel({
               key={tpl.label}
               type="button"
               onClick={() => applyTemplate(tpl)}
-              className="rounded-full border border-[#263449] bg-[#050B18] px-2.5 py-1 text-[10px] font-semibold text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:text-white"
+              className="rounded-full border border-cinova-border bg-cinova-secondary px-2.5 py-1 text-[10px] font-semibold text-cinova-secondary-text transition-colors hover:border-cinova-gold hover:text-cinova-text"
             >
               + {tpl.label}
             </button>
@@ -240,13 +240,13 @@ export default function LivePollsPanel({
       )}
 
       {error && (
-        <div className="rounded-xl border border-red-500/40 bg-[#1c090c] px-3 py-2 text-[11px] text-red-200">
+        <div className="rounded-xl border border-cinova-danger-border bg-cinova-danger-bg px-3 py-2 text-[11px] text-cinova-danger">
           {error}
         </div>
       )}
 
       {successMsg && !error && (
-        <div className="rounded-xl border border-emerald-500/40 bg-[#071f17] px-3 py-2 text-[11px] font-semibold text-emerald-200">
+        <div className="rounded-xl border border-cinova-success-border bg-cinova-success-bg px-3 py-2 text-[11px] font-semibold text-cinova-success">
           {successMsg}
         </div>
       )}
@@ -255,10 +255,10 @@ export default function LivePollsPanel({
       {showCreate && (
         <form
           onSubmit={handleCreatePoll}
-          className="animate-scale-pop space-y-3 rounded-2xl border border-[#008CFF]/60 bg-[#050B18] p-3.5"
+          className="animate-scale-pop space-y-3 rounded-2xl border border-cinova-gold/60 bg-cinova-secondary p-3.5"
         >
           <div>
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#8896AB]">
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-cinova-muted">
               Poll Question
             </label>
             <input
@@ -272,7 +272,7 @@ export default function LivePollsPanel({
           </div>
 
           <div className="space-y-2">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#8896AB]">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-cinova-muted">
               Options (link to uploaded videos for auto-play)
             </label>
             {options.map((opt, idx) => (
@@ -304,7 +304,7 @@ export default function LivePollsPanel({
                   <button
                     type="button"
                     onClick={() => setOptions((prev) => prev.filter((_, i) => i !== idx))}
-                    className="rounded-xl border border-[#263449] px-2 text-[#8896AB] hover:border-red-500/40 hover:text-red-300"
+                    className="rounded-xl border border-cinova-border px-2 text-cinova-muted hover:border-cinova-danger-border hover:text-cinova-danger"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -315,16 +315,16 @@ export default function LivePollsPanel({
               <button
                 type="button"
                 onClick={() => setOptions((prev) => [...prev, { label: '', videoId: '' }])}
-                className="text-[11px] font-semibold text-[#00D4FF] hover:underline"
+                className="text-[11px] font-semibold text-cinova-gold hover:underline"
               >
                 + Add option
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1B263B] pt-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cinova-border-subtle pt-2.5">
             <div className="flex items-center gap-2">
-              <Clock className="h-3.5 w-3.5 text-[#00B7FF]" />
+              <Clock className="h-3.5 w-3.5 text-cinova-gold" />
               <select
                 value={durationSeconds}
                 onChange={(e) => setDurationSeconds(Number(e.target.value))}
@@ -338,12 +338,12 @@ export default function LivePollsPanel({
                 <option value={600}>10 min</option>
               </select>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[#B0BAC9]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-cinova-secondary-text">
               <input
                 type="checkbox"
                 checked={autoPlayWinner}
                 onChange={(e) => setAutoPlayWinner(e.target.checked)}
-                className="accent-[#008CFF]"
+                className="accent-[#C5A45D]"
               />
               Auto-play winner
             </label>
@@ -362,10 +362,10 @@ export default function LivePollsPanel({
 
       {/* Poll List */}
       {polls.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#263449] bg-[#050B18] p-5 text-center">
-          <BarChart3 className="mx-auto h-6 w-6 text-[#8896AB]" />
-          <p className="mt-2 text-xs font-semibold text-white">No polls yet</p>
-          <p className="mt-1 text-[11px] text-[#8896AB]">
+        <div className="rounded-2xl border border-dashed border-cinova-border bg-cinova-secondary p-5 text-center">
+          <BarChart3 className="mx-auto h-6 w-6 text-cinova-muted" />
+          <p className="mt-2 text-xs font-semibold text-cinova-text">No polls yet</p>
+          <p className="mt-1 text-[11px] text-cinova-muted">
             Create a poll and let everyone vote — the winning video starts automatically!
           </p>
         </div>
@@ -381,27 +381,27 @@ export default function LivePollsPanel({
                 key={poll.id}
                 className={`rounded-2xl border p-3.5 transition-colors ${
                   isActive
-                    ? 'border-[#008CFF]/60 bg-[#0B1A33]/60'
+                    ? 'border-cinova-gold/60 bg-cinova-gold-muted/60'
                     : poll.status === 'tied'
-                      ? 'border-amber-500/45 bg-[#1a1506]'
-                      : 'border-[#263449] bg-[#050B18]'
+                      ? 'border-cinova-warning-border bg-cinova-warning-bg'
+                      : 'border-cinova-border bg-cinova-secondary'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {poll.poll_type === 'tiebreaker' && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[9px] font-bold uppercase text-amber-200">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-cinova-warning-border bg-cinova-warning-bg px-2 py-0.5 text-[9px] font-bold uppercase text-cinova-warning">
                           <Scale className="h-2.5 w-2.5" /> Tie-Breaker
                         </span>
                       )}
                       {poll.auto_play_winner && poll.poll_type === 'video' && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#00B7FF]/40 bg-[#008CFF]/15 px-2 py-0.5 text-[9px] font-bold uppercase text-[#00D4FF]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-cinova-gold/40 bg-cinova-gold/15 px-2 py-0.5 text-[9px] font-bold uppercase text-cinova-gold">
                           <Play className="h-2.5 w-2.5" /> Auto-Play
                         </span>
                       )}
                     </div>
-                    <h4 className="mt-1 text-xs font-bold leading-snug text-white">
+                    <h4 className="mt-1 text-xs font-bold leading-snug text-cinova-text">
                       {poll.question}
                     </h4>
                   </div>
@@ -409,10 +409,10 @@ export default function LivePollsPanel({
                   <span
                     className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
                       isActive
-                        ? 'border-emerald-500/45 bg-[#071f17] text-emerald-300'
+                        ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
                         : poll.status === 'tied'
-                          ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
-                          : 'border-[#263449] bg-[#131D2D] text-[#8896AB]'
+                          ? 'border-cinova-warning-border bg-cinova-warning-bg text-cinova-warning'
+                          : 'border-cinova-border bg-cinova-elevated text-cinova-muted'
                     }`}
                   >
                     <Clock className="h-2.5 w-2.5" />
@@ -444,34 +444,34 @@ export default function LivePollsPanel({
                         }
                         className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left transition-all ${
                           isWinner
-                            ? 'border-[#00D4FF] bg-[#0B1A33]'
+                            ? 'border-cinova-gold bg-cinova-gold-muted'
                             : isMine
-                              ? 'cursor-default border-emerald-500/60 bg-[#071f17]/70'
+                              ? 'cursor-default border-emerald-500/60 bg-cinova-success-bg/70'
                               : isActive
-                                ? 'cursor-pointer border-[#263449] bg-[#101827] hover:border-[#008CFF]'
-                                : 'cursor-default border-[#1B263B] bg-[#101827]/70'
+                                ? 'cursor-pointer border-cinova-border bg-cinova-card hover:border-cinova-gold'
+                                : 'cursor-default border-cinova-border-subtle bg-cinova-card/70'
                         }`}
                       >
                         <div
                           className={`absolute inset-y-0 left-0 transition-all duration-500 ease-out ${
                             isWinner
-                              ? 'bg-gradient-to-r from-[#0066FF]/45 to-[#00D4FF]/30'
+                              ? 'bg-gradient-to-r from-cinova-gold/45 to-cinova-gold/30'
                               : isMine
                                 ? 'bg-emerald-500/20'
-                                : 'bg-[#008CFF]/18'
+                                : 'bg-cinova-gold/18'
                           }`}
                           style={{ width: `${opt.percentage || 0}%` }}
                         />
                         <div className="relative flex items-center justify-between gap-2 text-xs">
-                          <span className="flex min-w-0 items-center gap-1.5 font-semibold text-white">
-                            {isWinner && <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-300" />}
-                            {isMine && !isWinner && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />}
-                            {isVotingThis && <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#00D4FF]" />}
-                            {opt.video_id && <Film className="h-3 w-3 shrink-0 text-[#00B7FF]" />}
+                          <span className="flex min-w-0 items-center gap-1.5 font-semibold text-cinova-text">
+                            {isWinner && <Trophy className="h-3.5 w-3.5 shrink-0 text-cinova-warning" />}
+                            {isMine && !isWinner && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-cinova-success" />}
+                            {isVotingThis && <Loader2 className="h-3 w-3 shrink-0 animate-spin text-cinova-gold" />}
+                            {opt.video_id && <Film className="h-3 w-3 shrink-0 text-cinova-gold" />}
                             <span className="truncate">{opt.label}</span>
                           </span>
-                          <span className="shrink-0 font-mono text-[11px] font-bold text-[#B0BAC9]">
-                            {opt.vote_count} <span className="text-[#8896AB]">({opt.percentage}%)</span>
+                          <span className="shrink-0 font-mono text-[11px] font-bold text-cinova-secondary-text">
+                            {opt.vote_count} <span className="text-cinova-muted">({opt.percentage}%)</span>
                           </span>
                         </div>
                       </button>
@@ -480,7 +480,7 @@ export default function LivePollsPanel({
                 </div>
 
                 {/* Footer */}
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#8896AB]">
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-cinova-muted">
                   <span>
                     {poll.total_votes} {poll.total_votes === 1 ? 'vote' : 'votes'} · by {poll.creator_name}
                     {isActive && hasVoted && ' · Tap another option to change vote'}
@@ -494,7 +494,7 @@ export default function LivePollsPanel({
                     <button
                       type="button"
                       onClick={() => handleCloseEarly(poll.id)}
-                      className="font-bold text-[#00D4FF] hover:underline"
+                      className="font-bold text-cinova-gold hover:underline"
                     >
                       Close now
                     </button>

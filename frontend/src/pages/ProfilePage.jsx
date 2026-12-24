@@ -34,7 +34,7 @@ function PasswordInput({
     <div>
       <label
         htmlFor={id}
-        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
       >
         {label}
       </label>
@@ -46,22 +46,22 @@ function PasswordInput({
           onChange={onChange}
           placeholder={placeholder}
           autoComplete={autoComplete}
-          className={`w-full rounded-xl border bg-[#050B18] py-2.5 pl-4 pr-11 text-sm text-[#FFFFFF] placeholder:text-[#718096] transition-colors focus:outline-none ${
+          className={`w-full rounded-xl border bg-cinova-secondary py-2.5 pl-4 pr-11 text-sm text-cinova-text placeholder:text-cinova-muted transition-colors focus:outline-none ${
             errorText
-              ? 'border-red-500/60 focus:border-red-400'
-              : 'border-[#263449] focus:border-[#00B7FF]'
+              ? 'border-cinova-danger-border focus:border-cinova-danger'
+              : 'border-cinova-border focus:border-cinova-gold'
           }`}
         />
         <button
           type="button"
           onClick={onToggleVisible}
           aria-label={visible ? `Hide ${label}` : `Show ${label}`}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#A1AAB8] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF]"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text"
         >
           {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
       </div>
-      {errorText && <p className="mt-1.5 text-xs text-red-300">{errorText}</p>}
+      {errorText && <p className="mt-1.5 text-xs text-cinova-danger">{errorText}</p>}
     </div>
   );
 }
@@ -271,20 +271,20 @@ export default function ProfilePage() {
   const previewInitials = getInitials(name || user?.name);
 
   return (
-    <div className="min-h-full overflow-x-clip bg-[#070B14] text-[#FFFFFF]">
+    <div className="min-h-full overflow-x-clip bg-cinova-bg text-cinova-text">
       <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
         {/* Page Header */}
-        <header className="mb-7 rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6">
+        <header className="mb-7 rounded-2xl border border-cinova-border bg-cinova-card p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#131D2D] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#00B7FF]">
-                <AssetSvgIcon name="shield" className="h-3.5 w-3.5 text-[#00B7FF]" />
+              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-cinova-border bg-cinova-elevated px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-cinova-gold-text">
+                <AssetSvgIcon name="shield" className="h-3.5 w-3.5 text-cinova-gold-text" />
                 Account Identity &amp; Security Center
               </div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-[#FFFFFF] sm:text-3xl">
-                Identity &amp; <span className="text-[#00D4FF]">Security</span>
+              <h1 className="font-display text-2xl font-bold tracking-tight text-cinova-text sm:text-3xl">
+                Identity &amp; <span className="text-cinova-gold-text">Security</span>
               </h1>
-              <p className="mt-1 text-sm text-[#A1AAB8]">
+              <p className="mt-1 text-sm text-cinova-secondary-text">
                 Edit your name, username, bio, or picture anytime — no password required.
               </p>
             </div>
@@ -293,9 +293,9 @@ export default function ProfilePage() {
 
         <div className="grid gap-6 md:grid-cols-12 md:items-start">
           {/* Profile Summary Card (Left Column) */}
-          <aside className="rounded-2xl border border-[#263449] bg-[#101827] p-6 text-center md:col-span-5 lg:col-span-4">
+          <aside className="rounded-2xl border border-cinova-border bg-cinova-card p-6 text-center md:col-span-5 lg:col-span-4">
             <div className="relative mx-auto h-28 w-28">
-              <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-[#00B7FF] bg-[#131D2D] text-2xl font-bold text-[#FFFFFF]">
+              <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-cinova-gold bg-cinova-elevated text-2xl font-bold text-cinova-text">
                 {previewAvatar ? (
                   <img
                     src={previewAvatar}
@@ -313,7 +313,7 @@ export default function ProfilePage() {
                 onClick={() => fileInputRef.current?.click()}
                 title="Upload profile picture"
                 aria-label="Upload profile picture"
-                className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#101827] bg-[#008CFF] text-white transition-colors hover:bg-[#00B7FF] disabled:opacity-60"
+                className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-cinova-card bg-cinova-gold text-cinova-on-gold transition-colors hover:bg-cinova-gold disabled:opacity-60"
               >
                 {uploadingPhoto ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -330,33 +330,33 @@ export default function ProfilePage() {
               />
             </div>
 
-            <h2 className="font-display mt-4 truncate text-xl font-bold text-[#FFFFFF]">
+            <h2 className="font-display mt-4 truncate text-xl font-bold text-cinova-text">
               {user?.name}
             </h2>
             {user?.username && (
-              <p className="mt-0.5 text-xs font-semibold text-[#00D4FF]">@{user.username}</p>
+              <p className="mt-0.5 text-xs font-semibold text-cinova-gold-text">@{user.username}</p>
             )}
-            <p className="mt-0.5 break-all text-xs text-[#A1AAB8]">{user?.email}</p>
+            <p className="mt-0.5 break-all text-xs text-cinova-secondary-text">{user?.email}</p>
             {user?.bio && (
-              <p className="mt-2.5 rounded-xl border border-[#1B263B] bg-[#050B18] px-3 py-2 text-xs leading-relaxed text-[#E2E8F0]">
+              <p className="mt-2.5 rounded-xl border border-cinova-border-subtle bg-cinova-secondary px-3 py-2 text-xs leading-relaxed text-[#E2E8F0]">
                 {user.bio}
               </p>
             )}
 
-            <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-[#263449] bg-[#131D2D] px-4 py-3 text-left">
+            <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-cinova-border bg-cinova-elevated px-4 py-3 text-left">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A1AAB8]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-cinova-secondary-text">
                   Your Buddy ID
                 </p>
-                <p className="font-mono mt-0.5 text-sm font-bold text-[#FFFFFF]">#{user?.id}</p>
+                <p className="font-mono mt-0.5 text-sm font-bold text-cinova-text">#{user?.id}</p>
               </div>
               <button
                 type="button"
                 onClick={handleCopyBuddyId}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   copiedId
-                    ? 'border-emerald-500/40 bg-[#071f17] text-emerald-300'
-                    : 'border-[#263449] bg-[#050B18] text-[#FFFFFF] hover:border-[#008CFF] hover:bg-[#008CFF]'
+                    ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
+                    : 'border-cinova-border bg-cinova-secondary text-cinova-on-gold hover:border-cinova-gold hover:bg-cinova-gold'
                 }`}
               >
                 {copiedId ? (
@@ -366,18 +366,18 @@ export default function ProfilePage() {
                   </>
                 ) : (
                   <>
-                    <AssetSvgIcon name="copy" className="h-3.5 w-3.5 text-[#FFFFFF]" />
+                    <AssetSvgIcon name="copy" className="h-3.5 w-3.5 text-cinova-text" />
                     Copy
                   </>
                 )}
               </button>
             </div>
 
-            <div className="mt-3 rounded-xl border border-[#263449] bg-[#050B18] px-4 py-3 text-left">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A1AAB8]">
+            <div className="mt-3 rounded-xl border border-cinova-border bg-cinova-secondary px-4 py-3 text-left">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-cinova-secondary-text">
                 Member Since
               </p>
-              <p className="mt-1 text-xs font-semibold text-[#FFFFFF]">
+              <p className="mt-1 text-xs font-semibold text-cinova-text">
                 {formatDateTime(user?.created_at)}
               </p>
             </div>
@@ -385,9 +385,9 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => setLogoutModalOpen(true)}
-              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#263449] bg-[#131D2D] py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:border-[#008CFF] hover:bg-[#008CFF]"
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-cinova-border bg-cinova-elevated py-2.5 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
             >
-              <AssetSvgIcon name="logout" className="h-3.5 w-3.5 text-[#FFFFFF]" />
+              <AssetSvgIcon name="logout" className="h-3.5 w-3.5 text-cinova-text" />
               Sign Out
             </button>
           </aside>
@@ -397,19 +397,19 @@ export default function ProfilePage() {
             {/* FORM 1: Profile Information (NO password required!) */}
             <form
               onSubmit={handleSaveProfile}
-              className="space-y-5 rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6"
+              className="space-y-5 rounded-2xl border border-cinova-border bg-cinova-card p-5 sm:p-6"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#263449] pb-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cinova-border pb-3.5">
                 <div>
-                  <h3 className="font-display flex items-center gap-2 text-base font-bold text-[#FFFFFF]">
-                    <AssetSvgIcon name="personsingle" className="h-4 w-4 text-[#00B7FF]" />
+                  <h3 className="font-display flex items-center gap-2 text-base font-bold text-cinova-text">
+                    <AssetSvgIcon name="personsingle" className="h-4 w-4 text-cinova-gold-text" />
                     Profile Information
                   </h3>
-                  <p className="mt-0.5 text-xs text-[#A1AAB8]">
+                  <p className="mt-0.5 text-xs text-cinova-secondary-text">
                     Update your display name, username, bio, or avatar without entering your password.
                   </p>
                 </div>
-                <span className="rounded-full border border-emerald-500/35 bg-[#071f17] px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                <span className="rounded-full border border-cinova-success-border bg-cinova-success-bg px-2.5 py-0.5 text-[10px] font-semibold text-cinova-success">
                   No password needed
                 </span>
               </div>
@@ -417,9 +417,9 @@ export default function ProfilePage() {
               {profileStatus && (
                 <div
                   role="status"
-                  className="flex items-center gap-2.5 rounded-xl border border-emerald-500/40 bg-[#071f17] p-3.5 text-xs text-emerald-200 sm:text-sm"
+                  className="flex items-center gap-2.5 rounded-xl border border-cinova-success-border bg-cinova-success-bg p-3.5 text-xs text-cinova-success sm:text-sm"
                 >
-                  <Check className="h-4 w-4 shrink-0 text-emerald-400" />
+                  <Check className="h-4 w-4 shrink-0 text-cinova-success" />
                   <span>{profileStatus}</span>
                 </div>
               )}
@@ -427,9 +427,9 @@ export default function ProfilePage() {
               {profileError && (
                 <div
                   role="alert"
-                  className="flex items-center gap-2.5 rounded-xl border border-red-500/45 bg-[#1c090c] p-3.5 text-xs text-red-200 sm:text-sm"
+                  className="flex items-center gap-2.5 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg p-3.5 text-xs text-cinova-danger sm:text-sm"
                 >
-                  <AssetSvgIcon name="info" className="h-4 w-4 shrink-0 text-red-400" />
+                  <AssetSvgIcon name="info" className="h-4 w-4 shrink-0 text-cinova-danger" />
                   <span>{profileError}</span>
                 </div>
               )}
@@ -439,11 +439,11 @@ export default function ProfilePage() {
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <label
                       htmlFor="profile-display-name"
-                      className="block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                      className="block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
                     >
                       Display Name
                     </label>
-                    <span className="font-mono text-[10px] text-[#718096]">{name.length}/100</span>
+                    <span className="font-mono text-[10px] text-cinova-muted">{name.length}/100</span>
                   </div>
                   <input
                     id="profile-display-name"
@@ -456,10 +456,10 @@ export default function ProfilePage() {
                       if (profileError) setProfileError('');
                     }}
                     placeholder="Your full or display name"
-                    className={`w-full rounded-xl border bg-[#050B18] px-4 py-2.5 text-sm text-[#FFFFFF] placeholder:text-[#718096] focus:outline-none ${
+                    className={`w-full rounded-xl border bg-cinova-secondary px-4 py-2.5 text-sm text-cinova-text placeholder:text-cinova-muted focus:outline-none ${
                       isNameEmpty
-                        ? 'border-red-500/60 focus:border-red-400'
-                        : 'border-[#263449] focus:border-[#00B7FF]'
+                        ? 'border-cinova-danger-border focus:border-cinova-danger'
+                        : 'border-cinova-border focus:border-cinova-gold'
                     }`}
                   />
                 </div>
@@ -467,12 +467,12 @@ export default function ProfilePage() {
                 <div>
                   <label
                     htmlFor="profile-username"
-                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
                   >
                     Username (Optional)
                   </label>
                   <div className="relative">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#718096]">
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-cinova-muted">
                       @
                     </span>
                     <input
@@ -485,15 +485,15 @@ export default function ProfilePage() {
                         if (profileError) setProfileError('');
                       }}
                       placeholder="your_username"
-                      className={`w-full rounded-xl border bg-[#050B18] py-2.5 pl-8 pr-4 text-sm text-[#FFFFFF] placeholder:text-[#718096] focus:outline-none ${
+                      className={`w-full rounded-xl border bg-cinova-secondary py-2.5 pl-8 pr-4 text-sm text-cinova-text placeholder:text-cinova-muted focus:outline-none ${
                         usernameInvalid
-                          ? 'border-red-500/60 focus:border-red-400'
-                          : 'border-[#263449] focus:border-[#00B7FF]'
+                          ? 'border-cinova-danger-border focus:border-cinova-danger'
+                          : 'border-cinova-border focus:border-cinova-gold'
                       }`}
                     />
                   </div>
                   {usernameInvalid && (
-                    <p className="mt-1 text-[11px] text-red-300">
+                    <p className="mt-1 text-[11px] text-cinova-danger">
                       3–32 chars: letters, numbers, _, ., or -
                     </p>
                   )}
@@ -504,11 +504,11 @@ export default function ProfilePage() {
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label
                     htmlFor="profile-bio"
-                    className="block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                    className="block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
                   >
                     Bio (Optional)
                   </label>
-                  <span className="font-mono text-[10px] text-[#718096]">{bio.length}/280</span>
+                  <span className="font-mono text-[10px] text-cinova-muted">{bio.length}/280</span>
                 </div>
                 <textarea
                   id="profile-bio"
@@ -517,21 +517,21 @@ export default function ProfilePage() {
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="Tell your squad what genres or movies you love..."
-                  className="w-full resize-none rounded-xl border border-[#263449] bg-[#050B18] px-4 py-2.5 text-sm text-[#FFFFFF] placeholder:text-[#718096] focus:border-[#00B7FF] focus:outline-none"
+                  className="w-full resize-none rounded-xl border border-cinova-border bg-cinova-secondary px-4 py-2.5 text-sm text-cinova-text placeholder:text-cinova-muted focus:border-cinova-gold focus:outline-none"
                 />
               </div>
 
               <div>
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]">
-                    <Sparkles className="h-3.5 w-3.5 text-[#00B7FF]" />
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text">
+                    <Sparkles className="h-3.5 w-3.5 text-cinova-gold-text" />
                     Profile Avatar
                   </label>
                   <button
                     type="button"
                     disabled={uploadingPhoto}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#263449] bg-[#131D2D] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-[#008CFF] hover:bg-[#008CFF]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-cinova-border bg-cinova-elevated px-3 py-1.5 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
                   >
                     <Camera className="h-3.5 w-3.5" />
                     {uploadingPhoto ? 'Uploading...' : 'Upload Photo'}
@@ -540,8 +540,8 @@ export default function ProfilePage() {
                 <AvatarPicker value={avatar} onChange={setAvatar} />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1B263B] pt-4">
-                <p className="text-xs text-[#A1AAB8]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cinova-border-subtle pt-4">
+                <p className="text-xs text-cinova-secondary-text">
                   {hasProfileChanges
                     ? 'You have unsaved profile changes.'
                     : 'Your profile is up to date.'}
@@ -558,28 +558,28 @@ export default function ProfilePage() {
             </form>
 
             {/* FORM 2: Completely Separate Change Password Section */}
-            <section className="overflow-hidden rounded-2xl border border-[#263449] bg-[#101827]">
+            <section className="overflow-hidden rounded-2xl border border-cinova-border bg-cinova-card">
               <button
                 type="button"
                 onClick={() => setPasswordSectionOpen((v) => !v)}
                 aria-expanded={passwordSectionOpen}
-                className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-[#131D2D] sm:px-6"
+                className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-cinova-elevated sm:px-6"
               >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-cinova-border bg-cinova-elevated text-cinova-gold-text">
                     <Lock className="h-4 w-4" />
                   </span>
                   <div>
-                    <h3 className="font-display text-base font-bold text-white">
+                    <h3 className="font-display text-base font-bold text-cinova-text">
                       Change Password
                     </h3>
-                    <p className="text-xs text-[#A1AAB8]">
+                    <p className="text-xs text-cinova-secondary-text">
                       Separate security section — only open this if you want to update your password.
                     </p>
                   </div>
                 </div>
                 <ChevronDown
-                  className={`h-5 w-5 shrink-0 text-[#A1AAB8] transition-transform duration-200 ${
+                  className={`h-5 w-5 shrink-0 text-cinova-secondary-text transition-transform duration-200 ${
                     passwordSectionOpen ? 'rotate-180' : ''
                   }`}
                 />
@@ -589,14 +589,14 @@ export default function ProfilePage() {
                 <form
                   onSubmit={handleChangePassword}
                   autoComplete="off"
-                  className="space-y-4 border-t border-[#1B263B] px-5 py-5 sm:px-6"
+                  className="space-y-4 border-t border-cinova-border-subtle px-5 py-5 sm:px-6"
                 >
                   {passwordStatus && (
                     <div
                       role="status"
-                      className="flex items-center gap-2.5 rounded-xl border border-emerald-500/40 bg-[#071f17] p-3.5 text-xs text-emerald-200 sm:text-sm"
+                      className="flex items-center gap-2.5 rounded-xl border border-cinova-success-border bg-cinova-success-bg p-3.5 text-xs text-cinova-success sm:text-sm"
                     >
-                      <Check className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <Check className="h-4 w-4 shrink-0 text-cinova-success" />
                       <span>{passwordStatus}</span>
                     </div>
                   )}
@@ -604,9 +604,9 @@ export default function ProfilePage() {
                   {passwordError && (
                     <div
                       role="alert"
-                      className="flex items-center gap-2.5 rounded-xl border border-red-500/45 bg-[#1c090c] p-3.5 text-xs text-red-200 sm:text-sm"
+                      className="flex items-center gap-2.5 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg p-3.5 text-xs text-cinova-danger sm:text-sm"
                     >
-                      <AssetSvgIcon name="info" className="h-4 w-4 shrink-0 text-red-400" />
+                      <AssetSvgIcon name="info" className="h-4 w-4 shrink-0 text-cinova-danger" />
                       <span>{passwordError}</span>
                     </div>
                   )}
@@ -659,7 +659,7 @@ export default function ProfilePage() {
                     />
                   </div>
 
-                  <div className="flex justify-end border-t border-[#1B263B] pt-4">
+                  <div className="flex justify-end border-t border-cinova-border-subtle pt-4">
                     <button
                       type="submit"
                       disabled={!canSubmitPassword || savingPassword}

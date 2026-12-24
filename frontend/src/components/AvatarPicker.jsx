@@ -38,7 +38,7 @@ export default function AvatarPicker({
         <div
           role="tablist"
           aria-label="Avatar categories"
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#263449] bg-[#050B18] p-1 text-xs"
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-cinova-border bg-cinova-secondary p-1 text-xs"
         >
           {[
             { id: 'all', label: `All (${GENZ_AVATARS.length})` },
@@ -53,8 +53,8 @@ export default function AvatarPicker({
               onClick={() => setTab(item.id)}
               className={`min-h-[38px] rounded-lg px-3 py-1.5 font-semibold transition-colors ${
                 tab === item.id
-                  ? 'bg-[#0073E6] text-[#FFFFFF]'
-                  : 'text-[#B0BAC9] hover:text-[#FFFFFF]'
+                  ? 'bg-cinova-gold text-cinova-on-gold'
+                  : 'text-cinova-secondary-text hover:text-cinova-text'
               }`}
             >
               {item.label}
@@ -66,16 +66,16 @@ export default function AvatarPicker({
           <button
             type="button"
             onClick={handleRandom}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:border-[#008CFF] hover:bg-[#0B1A33]"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-3 py-1.5 text-xs font-semibold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold-muted"
           >
-            <Shuffle className="h-3.5 w-3.5 text-[#00B7FF]" />
+            <Shuffle className="h-3.5 w-3.5 text-cinova-gold" />
             Surprise Me
           </button>
           {value && (
             <button
               type="button"
               onClick={() => onChange?.('')}
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[#263449] bg-transparent px-3 py-1.5 text-xs font-medium text-[#B0BAC9] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF]"
+              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-cinova-border bg-transparent px-3 py-1.5 text-xs font-medium text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text"
               title="Clear selection"
             >
               <X className="h-3.5 w-3.5" />
@@ -102,21 +102,21 @@ export default function AvatarPicker({
               type="button"
               onClick={() => onChange?.(avatar.url)}
               aria-pressed={isSelected}
-              className={`group relative flex flex-col items-center rounded-2xl border p-2.5 text-center transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00B7FF] ${
+              className={`group relative flex flex-col items-center rounded-2xl border p-2.5 text-center transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A45D] ${
                 isSelected
-                  ? 'border-[#00B7FF] bg-[#131D2D]'
-                  : 'border-[#263449] bg-[#050B18] hover:border-[#008CFF] hover:bg-[#131D2D]'
+                  ? 'border-cinova-gold bg-cinova-elevated'
+                  : 'border-cinova-border bg-cinova-secondary hover:border-cinova-gold hover:bg-cinova-elevated'
               }`}
             >
               {isSelected && (
-                <span className="absolute right-2 top-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-[#0073E6] text-[#FFFFFF]">
+                <span className="absolute right-2 top-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-cinova-gold text-cinova-on-gold">
                   <Check className="h-3 w-3 stroke-[3]" />
                 </span>
               )}
 
               <div
-                className={`relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border bg-[#131D2D] text-sm font-bold text-white sm:h-16 sm:w-16 ${
-                  isSelected ? 'border-[#00B7FF]' : 'border-[#263449]'
+                className={`relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border bg-cinova-elevated text-sm font-bold text-cinova-text sm:h-16 sm:w-16 ${
+                  isSelected ? 'border-cinova-gold' : 'border-cinova-border'
                 }`}
               >
                 {imgFailed ? (
@@ -133,11 +133,11 @@ export default function AvatarPicker({
                 )}
               </div>
 
-              <span className="mt-2 w-full truncate text-xs font-bold text-[#FFFFFF]">
+              <span className="mt-2 w-full truncate text-xs font-bold text-cinova-text">
                 {avatar.name}
               </span>
               {!compact && (
-                <span className="line-clamp-1 w-full text-[10px] text-[#B0BAC9]">
+                <span className="line-clamp-1 w-full text-[10px] text-cinova-secondary-text">
                   {avatar.style}
                 </span>
               )}
@@ -151,9 +151,9 @@ export default function AvatarPicker({
         <div className="pt-1">
           <label
             htmlFor="avatar-custom-url"
-            className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#B0BAC9]"
+            className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-cinova-secondary-text"
           >
-            <Sparkles className="h-3 w-3 text-[#00B7FF]" />
+            <Sparkles className="h-3 w-3 text-cinova-gold" />
             Selected Path or Custom Image URL
           </label>
           <input

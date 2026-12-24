@@ -827,6 +827,61 @@ CREATE TABLE IF NOT EXISTS call_session_participants (
 
 
 -- =====================================================
+-- 20. WATCH SESSIONS (ACTUAL PLAYBACK ANALYTICS)
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS watch_sessions (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    room_id INT UNSIGNED DEFAULT NULL,
+    video_id INT UNSIGNED DEFAULT NULL,
+    source_type ENUM('uploaded', 'youtube') NOT NULL DEFAULT 'uploaded',
+    external_video_id VARCHAR(64) DEFAULT NULL,
+    video_title_snapshot VARCHAR(255) DEFAULT NULL,
+    room_title_snapshot VARCHAR(150) DEFAULT NULL,
+    watched_seconds BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    session_date DATE NOT NULL,
+    started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_activity_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed BOOLEAN NOT NULL DEFAULT FALSE,
+
+    INDEX idx_ws_user_date (user_id, session_date),
+    INDEX idx_ws_room (room_id),
+    INDEX idx_ws_video (video_id),
+
+    CONSTRAINT fk_ws_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_ws_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE SET NULL,
+    CONSTRAINT fk_ws_video FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+
+-- =====================================================
+-- 21. ANALYTICS EVENTS (PLATFORM-WIDE REAL-TIME TRACKING)
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS analytics_events (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    event_type VARCHAR(50) NOT NULL,
+    user_id INT UNSIGNED DEFAULT NULL,
+    room_id INT UNSIGNED DEFAULT NULL,
+    entity_id VARCHAR(100) DEFAULT NULL,
+    dedup_key VARCHAR(160) DEFAULT NULL,
+    metadata_json TEXT DEFAULT NULL,
+    event_date DATE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uq_analytics_dedup (dedup_key),
+    INDEX idx_ae_date_type (event_date, event_type),
+    INDEX idx_ae_type_created (event_type, created_at),
+    INDEX idx_ae_user_date (user_id, event_date),
+    INDEX idx_ae_room (room_id),
+
+    CONSTRAINT fk_ae_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_ae_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+
+-- =====================================================
 -- VERIFY ALL TABLES
 -- =====================================================
 

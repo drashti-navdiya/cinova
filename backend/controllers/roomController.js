@@ -13,6 +13,7 @@ import {
 import { areBuddies, expireRoomInvites, expireUserRoomInvite } from '../services/buddyService.js';
 import { setRoomPlatformStream } from '../services/platformService.js';
 import { parseAndValidatePlatformUrl } from '../utils/platformValidator.js';
+import { trackAnalyticsEvent } from '../services/analyticsService.js';
 import { safeDeleteFile } from '../utils/helpers.js';
 import {
   createNotification,
@@ -138,6 +139,15 @@ export const createRoom = async (req, res) => {
     await conn.commit();
 
     const payload = await getFullRoomPayload(roomId, req.user.id);
+    trackAnalyticsEvent({
+      eventType: 'room_create',
+      userId: req.user.id,
+      roomId,
+      entityId: roomId,
+      dedupKey: `room_create:${roomId}`,
+      metadata: { visibility: payload?.room?.visibility || 'private' },
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Room created successfully.',
@@ -395,6 +405,14 @@ export const joinPublicRoom = async (req, res) => {
     }
 
     const payload = await getFullRoomPayload(room.id, req.user.id);
+    trackAnalyticsEvent({
+      eventType: 'room_join',
+      userId: req.user.id,
+      roomId: room.id,
+      entityId: room.id,
+      metadata: { visibility: 'public' },
+    });
+
     return res.json({
       success: true,
       message: 'Joined public room successfully.',
@@ -589,6 +607,14 @@ export const joinRoom = async (req, res) => {
     }
 
     const payload = await getFullRoomPayload(room.id, req.user.id);
+    trackAnalyticsEvent({
+      eventType: 'room_join',
+      userId: req.user.id,
+      roomId: room.id,
+      entityId: room.id,
+      metadata: { visibility: 'private' },
+    });
+
     return res.json({
       success: true,
       message: 'Joined room successfully.',
@@ -698,6 +724,13 @@ export const leaveRoom = async (req, res) => {
       io.to(`room:${roomId}`).emit('chat:message', systemMsg);
       io.to(`user:${req.user.id}`).emit('room:left_confirmed', { roomId });
     }
+
+    trackAnalyticsEvent({
+      eventType: 'room_leave',
+      userId: req.user.id,
+      roomId,
+      entityId: roomId,
+    });
 
     return res.json({ success: true, message: 'You have left the room.' });
   } catch (error) {

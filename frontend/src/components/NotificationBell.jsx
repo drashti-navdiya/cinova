@@ -23,42 +23,42 @@ import { formatRelativeTime, getInitials } from '../utils/format';
 const getNotificationMeta = (type) => {
   switch (type) {
     case 'buddy_request':
-      return { Icon: UserPlus, color: 'text-[#00D4FF] bg-[#0B1A33] border-[#008CFF]' };
+      return { Icon: UserPlus, color: 'text-cinova-gold-text bg-cinova-gold-muted border-cinova-gold/35' };
     case 'buddy_accepted':
-      return { Icon: UserCheck, color: 'text-emerald-300 bg-[#071f17] border-emerald-500/40' };
+      return { Icon: UserCheck, color: 'badge-success' };
     case 'voice_call_incoming':
-      return { Icon: PhoneCall, color: 'text-emerald-300 bg-[#071f17] border-emerald-500/40' };
+      return { Icon: PhoneCall, color: 'badge-success' };
     case 'video_call_incoming':
-      return { Icon: Video, color: 'text-[#00D4FF] bg-[#0B1A33] border-[#008CFF]' };
+      return { Icon: Video, color: 'text-cinova-gold-text bg-cinova-gold-muted border-cinova-gold/35' };
     case 'missed_voice_call':
     case 'missed_video_call':
-      return { Icon: PhoneMissed, color: 'text-red-300 bg-[#1c090c] border-red-500/40' };
+      return { Icon: PhoneMissed, color: 'badge-danger' };
     case 'room_invite':
-      return { Icon: DoorOpen, color: 'text-[#00D4FF] bg-[#0B1A33] border-[#00B7FF]' };
+      return { Icon: DoorOpen, color: 'text-cinova-gold-text bg-cinova-gold-muted border-cinova-gold/35' };
     case 'rejoin_request':
-      return { Icon: ShieldAlert, color: 'text-amber-200 bg-[#291b06] border-amber-500/45' };
+      return { Icon: ShieldAlert, color: 'badge-warning' };
     case 'rejoin_approved':
-      return { Icon: Check, color: 'text-emerald-300 bg-[#071f17] border-emerald-500/40' };
+      return { Icon: Check, color: 'badge-success' };
     case 'rejoin_rejected':
     case 'room_removed':
     case 'room_deleted':
     case 'room_closed':
-      return { Icon: DoorClosed, color: 'text-red-300 bg-[#1c090c] border-red-500/40' };
+      return { Icon: DoorClosed, color: 'badge-danger' };
     case 'chat_message':
-      return { Icon: MessageSquare, color: 'text-[#00B7FF] bg-[#0B1A33] border-[#263449]' };
+      return { Icon: MessageSquare, color: 'text-cinova-gold-text bg-cinova-secondary border-cinova-border' };
     case 'poll_created':
-      return { Icon: BarChart3, color: 'text-purple-300 bg-[#1a0b2e] border-purple-500/45' };
+      return { Icon: BarChart3, color: 'text-cinova-gold-text bg-cinova-gold-muted border-cinova-gold/35' };
     case 'scheduled_party_invite':
     case 'scheduled_party_reminder':
     case 'scheduled_party_rescheduled':
     case 'scheduled_party_rsvp':
     case 'scheduled_party_live':
-      return { Icon: Calendar, color: 'text-[#00D4FF] bg-[#0B1A33] border-[#008CFF]' };
+      return { Icon: Calendar, color: 'text-cinova-gold-text bg-cinova-gold-muted border-cinova-gold/35' };
     case 'scheduled_party_cancelled':
     case 'scheduled_party_expired':
-      return { Icon: DoorClosed, color: 'text-red-300 bg-[#1c090c] border-red-500/40' };
+      return { Icon: DoorClosed, color: 'badge-danger' };
     default:
-      return { Icon: Bell, color: 'text-[#00B7FF] bg-[#131D2D] border-[#263449]' };
+      return { Icon: Bell, color: 'text-cinova-gold-text bg-cinova-secondary border-cinova-border' };
   }
 };
 
@@ -198,15 +198,15 @@ export default function NotificationBell() {
         onClick={() => setOpen((v) => !v)}
         aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
         aria-expanded={open}
-        className={`relative flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
+        className={`relative flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
           open
-            ? 'border-[#00B7FF] bg-[#008CFF] text-[#FFFFFF]'
-            : 'border-[#263449] bg-[#101827] text-[#A1AAB8] hover:border-[#008CFF] hover:text-[#FFFFFF]'
+            ? 'border-cinova-gold bg-cinova-gold-muted text-cinova-gold-text'
+            : 'border-cinova-border bg-cinova-card text-cinova-secondary-text hover:border-cinova-gold hover:bg-cinova-elevated hover:text-cinova-gold-text'
         }`}
       >
-        <Bell className="h-4 w-4" />
+        <Bell className="h-4 w-4" strokeWidth={1.75} />
         {unreadCount > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#008CFF] px-1 py-0.5 font-mono text-[10px] font-bold leading-none text-white ring-2 ring-[#050B18]">
+          <span className="absolute -right-1.5 -top-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-cinova-gold px-1 py-0.5 font-mono text-[10px] font-bold leading-none text-cinova-on-gold ring-2 ring-cinova-secondary">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -216,15 +216,15 @@ export default function NotificationBell() {
         <div
           role="dialog"
           aria-label="Notifications panel"
-          className="animate-scale-pop fixed left-3 right-3 top-[4.25rem] z-50 flex max-h-[75vh] flex-col overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:w-[390px] sm:max-h-[520px]"
+          className="animate-scale-pop fixed left-3 right-3 top-[4.25rem] z-50 flex max-h-[75vh] flex-col overflow-hidden surface-popover rounded-xl sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:w-[390px] sm:max-h-[520px]"
         >
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-[#263449] bg-[#050B18] px-4 py-3">
+          <div className="flex items-center justify-between gap-2 border-b border-cinova-border bg-cinova-secondary px-4 py-3">
             <div className="flex items-center gap-2">
-              <Bell className="h-4 w-4 text-[#00B7FF]" />
-              <h3 className="font-display text-sm font-bold text-white">Notifications</h3>
+              <Bell className="h-4 w-4 text-cinova-gold-text" strokeWidth={1.75} />
+              <h3 className="font-display text-sm font-semibold text-cinova-text">Notifications</h3>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-[#008CFF] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                <span className="rounded-full bg-cinova-gold px-2 py-0.5 font-mono text-[10px] font-bold text-cinova-on-gold">
                   {unreadCount} new
                 </span>
               )}
@@ -234,7 +234,7 @@ export default function NotificationBell() {
                 <button
                   type="button"
                   onClick={markAllAsRead}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#00D4FF] transition-colors hover:bg-[#131D2D] hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-cinova-gold-text transition-colors hover:bg-cinova-elevated"
                   title="Mark all as read"
                 >
                   <CheckCheck className="h-3.5 w-3.5" />
@@ -245,7 +245,7 @@ export default function NotificationBell() {
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close notifications"
-                className="rounded-lg p-1 text-[#A1AAB8] transition-colors hover:bg-[#131D2D] hover:text-white"
+                className="rounded-lg p-1 text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -253,13 +253,15 @@ export default function NotificationBell() {
           </div>
 
           {/* Filter & Clear Bar */}
-          <div className="flex items-center justify-between gap-2 border-b border-[#263449] bg-[#050B18] px-4 py-2">
-            <div className="inline-flex gap-1 rounded-lg border border-[#263449] bg-[#101827] p-0.5">
+          <div className="flex items-center justify-between gap-2 border-b border-cinova-border bg-cinova-secondary px-4 py-2">
+            <div className="inline-flex gap-1 rounded-lg border border-cinova-border bg-cinova-card p-0.5">
               <button
                 type="button"
                 onClick={() => setFilter('all')}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  filter === 'all' ? 'bg-[#008CFF] text-white' : 'text-[#A1AAB8] hover:text-white'
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  filter === 'all'
+                    ? 'bg-cinova-gold text-cinova-on-gold'
+                    : 'text-cinova-secondary-text hover:text-cinova-text'
                 }`}
               >
                 All ({notifications.length})
@@ -267,8 +269,10 @@ export default function NotificationBell() {
               <button
                 type="button"
                 onClick={() => setFilter('unread')}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  filter === 'unread' ? 'bg-[#008CFF] text-white' : 'text-[#A1AAB8] hover:text-white'
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  filter === 'unread'
+                    ? 'bg-cinova-gold text-cinova-on-gold'
+                    : 'text-cinova-secondary-text hover:text-cinova-text'
                 }`}
               >
                 Unread ({unreadCount})
@@ -276,8 +280,10 @@ export default function NotificationBell() {
               <button
                 type="button"
                 onClick={() => setFilter('read')}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  filter === 'read' ? 'bg-[#008CFF] text-white' : 'text-[#A1AAB8] hover:text-white'
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  filter === 'read'
+                    ? 'bg-cinova-gold text-cinova-on-gold'
+                    : 'text-cinova-secondary-text hover:text-cinova-text'
                 }`}
               >
                 Read ({readCount})
@@ -288,7 +294,7 @@ export default function NotificationBell() {
               <button
                 type="button"
                 onClick={clearRead}
-                className="text-[11px] font-medium text-[#718096] transition-colors hover:text-red-300"
+                className="text-[11px] font-medium text-cinova-muted transition-colors hover:text-cinova-danger"
               >
                 Clear read
               </button>
@@ -296,38 +302,38 @@ export default function NotificationBell() {
           </div>
 
           {actionMsg && (
-            <div className="border-b border-[#263449] bg-[#0B1A33] px-4 py-2 text-[11px] font-semibold text-[#00D4FF]">
+            <div className="border-b border-cinova-border bg-cinova-gold-muted px-4 py-2 text-[11px] font-medium text-cinova-gold-text">
               {actionMsg}
             </div>
           )}
 
           {/* List */}
-          <div ref={listContainerRef} className="flex-1 divide-y divide-[#1B263B] overflow-y-auto">
+          <div ref={listContainerRef} className="flex-1 divide-y divide-cinova-border-subtle overflow-y-auto">
             {loading && notifications.length === 0 ? (
               <div className="space-y-2 p-4">
                 {[1, 2, 3].map((i) => (
                   <div
                     key={i}
-                    className="h-16 animate-pulse rounded-xl border border-[#263449] bg-[#131D2D]"
+                    className="h-16 animate-pulse rounded-lg border border-cinova-border bg-cinova-secondary"
                   />
                 ))}
               </div>
             ) : filtered.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-                <Bell className="h-8 w-8 text-[#718096]" />
-                <p className="mt-3 text-sm font-semibold text-white">
+                <Bell className="h-7 w-7 text-cinova-muted" strokeWidth={1.5} />
+                <p className="mt-3 text-sm font-semibold text-cinova-text">
                   {filter === 'unread'
-                    ? 'All caught up!'
+                    ? 'All caught up'
                     : filter === 'read'
                       ? 'No read notifications'
                       : 'No notifications yet'}
                 </p>
-                <p className="mt-1 text-xs text-[#A1AAB8]">
+                <p className="mt-1 text-xs text-cinova-secondary-text">
                   {filter === 'unread'
                     ? 'You have no unread notifications.'
                     : filter === 'read'
                       ? 'Notifications you open or read appear here.'
-                      : 'Buddy requests, invites, calls, and room alerts appear here.'}
+                      : 'Friend requests, invites, calls, and room alerts appear here.'}
                 </p>
               </div>
             ) : (
@@ -348,12 +354,12 @@ export default function NotificationBell() {
                       openNotification(n);
                       setOpen(false);
                     }}
-                    className={`group relative flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-[#131D2D] ${
-                      !n.is_read ? 'bg-[#0B1A33]/75' : ''
+                    className={`group relative flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-cinova-elevated ${
+                      !n.is_read ? 'bg-cinova-gold-muted/60' : ''
                     }`}
                   >
                     {!n.is_read && (
-                      <span className="absolute bottom-3 left-1 top-3 w-0.5 rounded-full bg-[#00B7FF]" />
+                      <span className="absolute bottom-3 left-1 top-3 w-0.5 rounded-full bg-cinova-gold" />
                     )}
 
                     {/* Avatar or Icon */}
@@ -362,17 +368,17 @@ export default function NotificationBell() {
                         <img
                           src={n.actor_avatar}
                           alt={n.actor_name || ''}
-                          className="h-9 w-9 rounded-full border border-[#263449] object-cover"
+                          className="h-9 w-9 rounded-full border border-cinova-border object-cover"
                         />
                       ) : n.actor_name && n.type !== 'room_deleted' ? (
-                        <div className="flex h-9 w-9 items-center justify-center rounded-full border border-[#263449] bg-[#131D2D] text-[11px] font-bold text-white">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full border border-cinova-border bg-cinova-secondary text-[11px] font-semibold text-cinova-text">
                           {getInitials(n.actor_name)}
                         </div>
                       ) : (
                         <div
-                          className={`flex h-9 w-9 items-center justify-center rounded-xl border ${color}`}
+                          className={`flex h-9 w-9 items-center justify-center rounded-lg border ${color}`}
                         >
-                          <Icon className="h-4 w-4" />
+                          <Icon className="h-4 w-4" strokeWidth={1.75} />
                         </div>
                       )}
                       {(n.actor_avatar || n.actor_name) && (
@@ -386,27 +392,27 @@ export default function NotificationBell() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-xs font-bold text-white">{n.title}</p>
-                        <span className="shrink-0 font-mono text-[10px] text-[#718096]">
+                        <p className="text-xs font-semibold text-cinova-text">{n.title}</p>
+                        <span className="shrink-0 font-mono text-[10px] text-cinova-muted">
                           {formatRelativeTime(n.created_at)}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs leading-relaxed text-[#A1AAB8]">
+                      <p className="mt-0.5 text-xs leading-relaxed text-cinova-secondary-text">
                         {n.message}
                       </p>
 
                       {n.metadata?.resolvedDecision && (
-                        <p className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[#263449] bg-[#050B18] px-2 py-0.5 text-[10px] font-semibold text-[#00D4FF]">
+                        <p className="badge-gold mt-1.5 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium">
                           {n.metadata.resolvedDecision === 'approved' ? 'Approved' : 'Rejected'}
                         </p>
                       )}
 
                       {n.metadata?.resolvedRsvp && (
                         <p
-                          className={`mt-1.5 inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                          className={`mt-1.5 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium ${
                             n.metadata.resolvedRsvp === 'accepted'
-                              ? 'border-emerald-500/40 bg-[#071f17] text-emerald-300'
-                              : 'border-red-500/40 bg-[#1f0a0c] text-red-300'
+                              ? 'badge-success'
+                              : 'badge-danger'
                           }`}
                         >
                           {n.metadata.resolvedRsvp === 'accepted' ? 'Accepted' : 'Declined'}
@@ -419,7 +425,7 @@ export default function NotificationBell() {
                             type="button"
                             disabled={isBusy}
                             onClick={(e) => handlePartyRsvp(e, n, 'accepted')}
-                            className="btn-primary rounded-lg px-2.5 py-1 text-[11px] font-bold disabled:opacity-50"
+                            className="btn-primary rounded-lg px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
                           >
                             {isBusy ? '...' : 'Accept'}
                           </button>
@@ -427,7 +433,7 @@ export default function NotificationBell() {
                             type="button"
                             disabled={isBusy}
                             onClick={(e) => handlePartyRsvp(e, n, 'declined')}
-                            className="rounded-lg border border-[#263449] bg-[#131D2D] px-2.5 py-1 text-[11px] font-medium text-[#A1AAB8] transition-colors hover:border-red-500/45 hover:text-red-200 disabled:opacity-50"
+                            className="btn-secondary rounded-lg px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
                           >
                             Decline
                           </button>
@@ -440,7 +446,7 @@ export default function NotificationBell() {
                             type="button"
                             disabled={isBusy}
                             onClick={(e) => handleRejoinDecision(e, n, 'approved')}
-                            className="btn-primary rounded-lg px-2.5 py-1 text-[11px] font-bold disabled:opacity-50"
+                            className="btn-primary rounded-lg px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
                           >
                             {isBusy ? '...' : 'Accept'}
                           </button>
@@ -448,7 +454,7 @@ export default function NotificationBell() {
                             type="button"
                             disabled={isBusy}
                             onClick={(e) => handleRejoinDecision(e, n, 'rejected')}
-                            className="rounded-lg border border-[#263449] bg-[#131D2D] px-2.5 py-1 text-[11px] font-medium text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-white disabled:opacity-50"
+                            className="btn-secondary rounded-lg px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
                           >
                             Reject
                           </button>
@@ -463,7 +469,7 @@ export default function NotificationBell() {
                               e.stopPropagation();
                               markAsRead(n.id);
                             }}
-                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00D4FF] hover:text-white"
+                            className="inline-flex items-center gap-1 text-[10px] font-medium text-cinova-gold-text hover:text-cinova-text"
                           >
                             <Check className="h-3 w-3" />
                             Mark read
@@ -475,7 +481,7 @@ export default function NotificationBell() {
                             e.stopPropagation();
                             deleteNotification(n.id);
                           }}
-                          className="inline-flex items-center gap-1 text-[10px] font-medium text-[#718096] hover:text-red-300"
+                          className="inline-flex items-center gap-1 text-[10px] font-medium text-cinova-muted hover:text-cinova-danger"
                         >
                           <Trash2 className="h-3 w-3" />
                           Delete

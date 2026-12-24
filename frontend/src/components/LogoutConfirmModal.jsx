@@ -108,31 +108,31 @@ export default function LogoutConfirmModal({ open, onCancel, onConfirm }) {
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
-        className="w-full max-w-sm rounded-[14px] border border-[#263449] bg-[#101827] p-6 text-center"
+        className="w-full max-w-sm rounded-[14px] border border-cinova-border bg-cinova-card p-6 text-center"
       >
-        <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-[#263449] bg-[#050B18] text-[#00B7FF]">
+        <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-cinova-border bg-cinova-secondary text-cinova-gold">
           <LogOut className="h-4 w-4" />
         </div>
 
-        <p className="text-[11px] font-semibold uppercase tracking-widest text-[#A1AAB8]">
+        <p className="text-[11px] font-semibold uppercase tracking-widest text-cinova-secondary-text">
           Logout Confirmation
         </p>
 
         <h2
           id={titleId}
-          className="font-display mt-2 text-lg font-bold leading-snug text-[#FFFFFF]"
+          className="font-display mt-2 text-lg font-bold leading-snug text-cinova-text"
         >
           Are you sure you want to logout?
         </h2>
 
-        <p id={descId} className="mt-2 text-sm leading-relaxed text-[#A1AAB8]">
+        <p id={descId} className="mt-2 text-sm leading-relaxed text-cinova-secondary-text">
           You will need to sign in again to access your CINOVA account.
         </p>
 
@@ -144,7 +144,7 @@ export default function LogoutConfirmModal({ open, onCancel, onConfirm }) {
               if (!submittingRef.current) onCancel();
             }}
             disabled={submitting}
-            className="btn-ghost w-full rounded-xl px-5 py-2.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00B7FF] disabled:opacity-50 sm:w-auto sm:min-w-[112px]"
+            className="btn-ghost w-full rounded-xl px-5 py-2.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A45D] disabled:opacity-50 sm:w-auto sm:min-w-[112px]"
           >
             Cancel
           </button>

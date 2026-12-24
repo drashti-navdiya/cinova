@@ -71,9 +71,9 @@ export default function InviteJoinPage() {
   }
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-hidden bg-[#070B14] px-4 py-12">
+    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-hidden bg-cinova-bg px-4 py-12">
       <div className="surface-panel animate-scale-pop relative w-full max-w-lg overflow-hidden rounded-3xl p-8 text-center">
-        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#0066FF] via-[#008CFF] to-[#00D4FF]" />
+        <div className="absolute inset-x-0 top-0 h-1 bg-cinova-gold" />
 
         <div className="mb-5 flex justify-center">
           <BrandLogo size="lg" showWordmark={false} />
@@ -81,8 +81,8 @@ export default function InviteJoinPage() {
 
         {error && !roomPreview ? (
           <>
-            <h1 className="font-display text-2xl font-bold text-white">Invitation Unavailable</h1>
-            <p className="mt-2 text-sm text-red-300">{error}</p>
+            <h1 className="font-display text-2xl font-bold text-cinova-text">Invitation Unavailable</h1>
+            <p className="mt-2 text-sm text-cinova-danger">{error}</p>
             <div className="mt-6 flex flex-col justify-center gap-2.5 sm:flex-row">
               <Link
                 to={user ? '/dashboard' : '/'}
@@ -100,40 +100,40 @@ export default function InviteJoinPage() {
           </>
         ) : (
           <>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#263449] bg-[#131D2D] px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
-              <Ticket className="h-3.5 w-3.5 text-[#00B7FF]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-cinova-border bg-cinova-elevated px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-cinova-text">
+              <Ticket className="h-3.5 w-3.5 text-cinova-gold-text" />
               Private Room Pass
             </span>
 
-            <h1 className="font-display mt-3 text-2xl font-bold text-white sm:text-3xl">
+            <h1 className="font-display mt-3 text-2xl font-bold text-cinova-text sm:text-3xl">
               {roomPreview.title}
             </h1>
-            <p className="mt-2 text-sm text-[#A1AAB8]">
+            <p className="mt-2 text-sm text-cinova-secondary-text">
               Hosted by{' '}
-              <span className="font-semibold text-white">{roomPreview.creator_name}</span>
+              <span className="font-semibold text-cinova-text">{roomPreview.creator_name}</span>
             </p>
 
-            <div className="surface-inset mt-6 inline-flex items-center gap-2.5 rounded-full px-4 py-2 text-xs text-white">
-              <Users className="h-3.5 w-3.5 text-[#00B7FF]" />
+            <div className="surface-inset mt-6 inline-flex items-center gap-2.5 rounded-full px-4 py-2 text-xs text-cinova-text">
+              <Users className="h-3.5 w-3.5 text-cinova-gold-text" />
               <span className="font-medium">
                 {roomPreview.active_member_count} in room
               </span>
-              <span className="text-[#718096]">•</span>
-              <span className="font-mono font-bold text-[#00D4FF]">{roomPreview.room_code}</span>
+              <span className="text-cinova-muted">•</span>
+              <span className="font-mono font-bold text-cinova-gold-text">{roomPreview.room_code}</span>
             </div>
 
             {error && (
-              <div className="mt-5 flex items-center justify-center gap-2 rounded-xl border border-red-500/40 bg-[#1c090c] p-3 text-sm text-red-200">
-                <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+              <div className="mt-5 flex items-center justify-center gap-2 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg p-3 text-sm text-cinova-danger">
+                <AlertCircle className="h-4 w-4 shrink-0 text-cinova-danger" />
                 <span>{error}</span>
               </div>
             )}
 
             {removedInfo ? (
-              <div className="mt-6 rounded-2xl border border-[#008CFF]/60 bg-[#0B1A33] p-4 text-sm text-white">
+              <div className="mt-6 rounded-2xl border border-cinova-gold/60 bg-cinova-gold-muted p-4 text-sm text-cinova-text">
                 <p>{removedInfo.message}</p>
                 {rejoinSent ? (
-                  <p className="mt-2 font-semibold text-emerald-300">
+                  <p className="mt-2 font-semibold text-cinova-success">
                     Rejoin request sent! Waiting for host approval.
                   </p>
                 ) : (
@@ -147,7 +147,7 @@ export default function InviteJoinPage() {
                 )}
               </div>
             ) : roomPreview.status !== 'active' ? (
-              <p className="mt-6 rounded-2xl border border-[#263449] bg-[#101827] p-3.5 text-sm text-[#A1AAB8]">
+              <p className="mt-6 rounded-2xl border border-cinova-border bg-cinova-card p-3.5 text-sm text-cinova-secondary-text">
                 This room is {roomPreview.status} and is no longer accepting joins.
               </p>
             ) : (
@@ -157,7 +157,7 @@ export default function InviteJoinPage() {
                   disabled={joining}
                   className="btn-primary inline-flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold disabled:opacity-60"
                 >
-                  <Zap className="h-4 w-4 fill-current text-white" />
+                  <Zap className="h-4 w-4 fill-current text-cinova-text" />
                   {!user
                     ? 'Sign In to Join Room'
                     : joining
@@ -168,7 +168,7 @@ export default function InviteJoinPage() {
                   <Link
                     to="/register"
                     state={{ from: `/join/${inviteToken}` }}
-                    className="text-xs font-medium text-[#A1AAB8] transition hover:text-white"
+                    className="text-xs font-medium text-cinova-secondary-text transition hover:text-cinova-text"
                   >
                     Need an account? Register here
                   </Link>

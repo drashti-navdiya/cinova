@@ -48,7 +48,7 @@ function CompanionStreamVideo({ stream, muted = true, mirrored = false, classNam
 function AvatarCircle({ src, name, sizeClass = 'h-9 w-9 text-xs' }) {
   return (
     <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#263449] bg-[#131D2D] font-bold text-[#FFFFFF] ${sizeClass}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-cinova-border bg-cinova-elevated font-bold text-[#F5F3EE] ${sizeClass}`}
     >
       {src ? (
         <img src={src} alt={name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
@@ -252,7 +252,7 @@ export default function FullscreenCompanionOverlay({
             onMouseDown={stopBubble}
             onTouchStart={handleCallTouchStart}
             onTouchEnd={handleCallTouchEnd}
-            className={`pointer-events-auto absolute top-12 max-w-[calc(100vw-1.5rem)] w-[224px] rounded-2xl border border-[#008CFF] bg-[#101827]/95 p-2.5 transition-transform duration-300 sm:top-16 sm:w-[272px] sm:p-3 ${
+            className={`pointer-events-auto absolute top-12 max-w-[calc(100vw-1.5rem)] w-[224px] rounded-2xl border border-cinova-gold bg-cinova-card/95 p-2.5 transition-transform duration-300 sm:top-16 sm:w-[272px] sm:p-3 ${
               callCorner === 'left' ? 'left-3 sm:left-4' : 'right-3 sm:right-4'
             } ${
               callHidden
@@ -271,18 +271,18 @@ export default function FullscreenCompanionOverlay({
                       ? 'bg-emerald-400'
                       : effectiveCallStatus === 'reconnecting'
                       ? 'animate-ping bg-amber-400'
-                      : 'animate-pulse bg-[#00B7FF]'
+                      : 'animate-pulse bg-cinova-gold'
                   }`}
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-[11px] font-bold text-[#FFFFFF]">
+                  <p className="truncate text-[11px] font-bold text-[#F5F3EE]">
                     {remoteParticipants.length > 0
                       ? remoteParticipants.map((p) => p.name).join(', ')
                       : 'Active Call'}
                   </p>
-                  <p className="flex items-center gap-1 font-mono text-[10px] text-[#00B7FF]">
+                  <p className="flex items-center gap-1 font-mono text-[10px] text-cinova-gold">
                     {effectiveCallStatus === 'reconnecting' && (
-                      <RefreshCw className="h-2.5 w-2.5 animate-spin text-amber-300" />
+                      <RefreshCw className="h-2.5 w-2.5 animate-spin text-cinova-warning" />
                     )}
                     <span>{callStatusText}</span>
                   </p>
@@ -296,7 +296,7 @@ export default function FullscreenCompanionOverlay({
                     onClick={() => setCallCorner((c) => (c === 'left' ? 'right' : 'left'))}
                     title={`Move call window to ${callCorner === 'left' ? 'top-right' : 'top-left'} corner`}
                     aria-label="Switch call corner"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-[#FFFFFF]"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-cinova-border bg-cinova-elevated text-cinova-secondary-text transition-colors hover:border-cinova-gold hover:text-[#F5F3EE]"
                   >
                     <ArrowLeftRight className="h-3 w-3" />
                   </button>
@@ -306,7 +306,7 @@ export default function FullscreenCompanionOverlay({
                   onClick={() => setCallHidden(true)}
                   title="Slide to hide call window"
                   aria-label="Slide to hide call window"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-[#FFFFFF]"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-cinova-border bg-cinova-elevated text-cinova-secondary-text transition-colors hover:border-cinova-gold hover:text-[#F5F3EE]"
                 >
                   {callCorner === 'left' ? (
                     <ChevronLeft className="h-3.5 w-3.5" />
@@ -318,7 +318,7 @@ export default function FullscreenCompanionOverlay({
             </div>
 
             {/* Compact Live Video or Voice Stage */}
-            <div className="relative mt-2.5 aspect-video w-full overflow-hidden rounded-xl border border-[#263449] bg-[#050B18]">
+            <div className="relative mt-2.5 aspect-video w-full overflow-hidden rounded-xl border border-cinova-border bg-cinova-secondary">
               {callType === 'video' ? (
                 primaryRemoteHasVideo ? (
                   <CompanionStreamVideo
@@ -340,7 +340,7 @@ export default function FullscreenCompanionOverlay({
                       name={primaryRemotePeer?.name || user?.name}
                       sizeClass="h-11 w-11 text-xs"
                     />
-                    <span className="mt-1 text-[10px] text-[#A1AAB8]">
+                    <span className="mt-1 text-[10px] text-cinova-secondary-text">
                       {primaryRemotePeer
                         ? primaryRemotePeer.videoOff
                           ? 'Camera off'
@@ -359,11 +359,11 @@ export default function FullscreenCompanionOverlay({
                           key={p?.id || 'me'}
                           src={p?.avatar}
                           name={p?.name}
-                          sizeClass="h-10 w-10 text-xs ring-2 ring-[#050B18]"
+                          sizeClass="h-10 w-10 text-xs ring-2 ring-cinova-secondary"
                         />
                       ))}
                   </div>
-                  <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300">
+                  <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-cinova-success">
                     <Volume2 className="h-3 w-3" />
                     Voice Call Live
                   </span>
@@ -372,7 +372,7 @@ export default function FullscreenCompanionOverlay({
 
               {/* Self Preview Corner when remote video is visible */}
               {callType === 'video' && primaryRemoteHasVideo && (
-                <div className="absolute bottom-1.5 right-1.5 h-10 w-14 overflow-hidden rounded-lg border border-[#008CFF] bg-[#050B18]">
+                <div className="absolute bottom-1.5 right-1.5 h-10 w-14 overflow-hidden rounded-lg border border-cinova-gold bg-cinova-secondary">
                   {localStream && !isVideoOff ? (
                     <CompanionStreamVideo
                       stream={localStream}
@@ -381,7 +381,7 @@ export default function FullscreenCompanionOverlay({
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-[8px] text-[#A1AAB8]">
+                    <div className="flex h-full w-full items-center justify-center text-[8px] text-cinova-secondary-text">
                       Off
                     </div>
                   )}
@@ -390,7 +390,7 @@ export default function FullscreenCompanionOverlay({
             </div>
 
             {(callError || (statusNote && effectiveCallStatus !== 'connected')) && (
-              <p className="mt-2 truncate rounded-lg border border-[#263449] bg-[#050B18] px-2 py-1 text-[10px] text-[#A1AAB8]">
+              <p className="mt-2 truncate rounded-lg border border-cinova-border bg-cinova-secondary px-2 py-1 text-[10px] text-cinova-secondary-text">
                 {callError || statusNote}
               </p>
             )}
@@ -402,8 +402,8 @@ export default function FullscreenCompanionOverlay({
                 onClick={toggleMute}
                 className={`inline-flex min-h-[32px] flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors ${
                   isMuted
-                    ? 'border-red-500/50 bg-[#1c090c] text-red-200'
-                    : 'border-[#263449] bg-[#131D2D] text-[#FFFFFF] hover:border-[#008CFF] hover:bg-[#0B1A33]'
+                    ? 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger'
+                    : 'border-cinova-border bg-cinova-elevated text-[#F5F3EE] hover:border-cinova-gold hover:bg-cinova-gold-muted'
                 }`}
                 title={isMuted ? 'Unmute' : 'Mute'}
               >
@@ -417,8 +417,8 @@ export default function FullscreenCompanionOverlay({
                   onClick={toggleVideo}
                   className={`inline-flex min-h-[32px] flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors ${
                     isVideoOff
-                      ? 'border-red-500/50 bg-[#1c090c] text-red-200'
-                      : 'border-[#263449] bg-[#131D2D] text-[#FFFFFF] hover:border-[#008CFF] hover:bg-[#0B1A33]'
+                      ? 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger'
+                      : 'border-cinova-border bg-cinova-elevated text-[#F5F3EE] hover:border-cinova-gold hover:bg-cinova-gold-muted'
                   }`}
                   title={isVideoOff ? 'Camera On' : 'Camera Off'}
                 >
@@ -432,7 +432,7 @@ export default function FullscreenCompanionOverlay({
                 onClick={endCall}
                 aria-label="End Call"
                 title="End Call"
-                className="inline-flex min-h-[32px] items-center justify-center gap-1 rounded-lg border border-red-500/50 bg-red-700 px-2.5 py-1 text-[11px] font-bold text-[#FFFFFF] transition-colors hover:bg-red-600"
+                className="inline-flex min-h-[32px] items-center justify-center gap-1 rounded-lg border border-cinova-danger-border bg-red-700 px-2.5 py-1 text-[11px] font-bold text-[#F5F3EE] transition-colors hover:bg-red-600"
               >
                 <PhoneOff className="h-3 w-3" />
               </button>
@@ -447,7 +447,7 @@ export default function FullscreenCompanionOverlay({
                 stopBubble(e);
                 setCallHidden(false);
               }}
-              className={`pointer-events-auto absolute top-20 inline-flex items-center gap-1.5 border border-[#008CFF] bg-[#101827]/95 px-2.5 py-2 text-[11px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#008CFF] ${
+              className={`pointer-events-auto absolute top-20 inline-flex items-center gap-1.5 border border-cinova-gold bg-cinova-card/95 px-2.5 py-2 text-[11px] font-bold text-cinova-on-gold transition-colors hover:bg-cinova-gold ${
                 callCorner === 'left'
                   ? 'left-0 rounded-r-xl border-l-0'
                   : 'right-0 rounded-l-xl border-r-0'
@@ -456,10 +456,10 @@ export default function FullscreenCompanionOverlay({
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  effectiveCallStatus === 'connected' ? 'bg-emerald-400' : 'bg-[#00B7FF]'
+                  effectiveCallStatus === 'connected' ? 'bg-emerald-400' : 'bg-cinova-gold'
                 }`}
               />
-              <Video className="h-3.5 w-3.5 text-[#00D4FF]" />
+              <Video className="h-3.5 w-3.5 text-cinova-gold" />
               <span className="font-mono">{callStatusText}</span>
               {callCorner === 'left' ? (
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -478,20 +478,20 @@ export default function FullscreenCompanionOverlay({
         onKeyDown={stopBubble}
         onTouchStart={handleChatTouchStart}
         onTouchEnd={handleChatTouchEnd}
-        className={`pointer-events-auto absolute bottom-20 right-0 top-14 flex w-[290px] max-w-[88vw] flex-col overflow-hidden rounded-l-2xl border-y border-l border-[#263449] bg-[#101827]/95 transition-transform duration-300 sm:w-[340px] ${
+        className={`pointer-events-auto absolute bottom-20 right-0 top-14 flex w-[290px] max-w-[88vw] flex-col overflow-hidden rounded-l-2xl border-y border-l border-cinova-border bg-cinova-card/95 transition-transform duration-300 sm:w-[340px] ${
           chatOpen ? 'translate-x-0' : 'translate-x-full pointer-events-none'
         }`}
       >
         {/* Chat Drawer Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#263449] bg-[#050B18] px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-2 border-b border-cinova-border bg-cinova-secondary px-3.5 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <span
               className={`h-2 w-2 shrink-0 rounded-full ${
                 socketConnected ? 'bg-emerald-400' : 'bg-amber-400'
               }`}
             />
-            <MessageSquare className="h-3.5 w-3.5 shrink-0 text-[#00B7FF]" />
-            <span className="font-display truncate text-xs font-bold text-[#FFFFFF]">
+            <MessageSquare className="h-3.5 w-3.5 shrink-0 text-cinova-gold" />
+            <span className="font-display truncate text-xs font-bold text-[#F5F3EE]">
               Squad Chat
             </span>
           </div>
@@ -501,7 +501,7 @@ export default function FullscreenCompanionOverlay({
             onClick={() => onSetChatOpen(false)}
             title="Slide to hide chat"
             aria-label="Hide chat dashboard"
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#263449] bg-[#131D2D] px-2 text-[11px] font-semibold text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-[#FFFFFF]"
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-cinova-border bg-cinova-elevated px-2 text-[11px] font-semibold text-cinova-secondary-text transition-colors hover:border-cinova-gold hover:text-[#F5F3EE]"
           >
             <span>Hide</span>
             <ChevronRight className="h-3.5 w-3.5" />
@@ -516,9 +516,9 @@ export default function FullscreenCompanionOverlay({
         >
           {chatMessages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
-              <MessageSquare className="h-6 w-6 text-[#00B7FF]" />
-              <p className="mt-2 text-xs font-semibold text-[#FFFFFF]">No messages yet</p>
-              <p className="mt-0.5 text-[11px] text-[#A1AAB8]">
+              <MessageSquare className="h-6 w-6 text-cinova-gold" />
+              <p className="mt-2 text-xs font-semibold text-[#F5F3EE]">No messages yet</p>
+              <p className="mt-0.5 text-[11px] text-cinova-secondary-text">
                 Chat or react while watching in fullscreen.
               </p>
             </div>
@@ -527,7 +527,7 @@ export default function FullscreenCompanionOverlay({
               if (msg.message_type === 'system') {
                 return (
                   <div key={msg.id} className="flex justify-center">
-                    <span className="rounded-full border border-[#263449] bg-[#050B18] px-2.5 py-0.5 text-center text-[10px] text-[#A1AAB8]">
+                    <span className="rounded-full border border-cinova-border bg-cinova-secondary px-2.5 py-0.5 text-center text-[10px] text-cinova-secondary-text">
                       {msg.message}
                     </span>
                   </div>
@@ -553,21 +553,21 @@ export default function FullscreenCompanionOverlay({
                   />
                   <div className={`flex max-w-[82%] flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                     <div className="mb-0.5 flex flex-wrap items-center gap-1 text-[10px]">
-                      <span className="font-semibold text-[#FFFFFF]">{senderName}</span>
+                      <span className="font-semibold text-[#F5F3EE]">{senderName}</span>
                       {isSenderHost && (
-                        <span className="rounded border border-[#008CFF] bg-[#0B1A33] px-1 py-0.5 text-[8px] font-bold uppercase text-[#00D4FF]">
+                        <span className="rounded border border-cinova-gold bg-cinova-gold-muted px-1 py-0.5 text-[8px] font-bold uppercase text-cinova-gold">
                           Host
                         </span>
                       )}
-                      <span className="font-mono text-[9px] text-[#718096]">
+                      <span className="font-mono text-[9px] text-cinova-muted">
                         {formatTimeOnly(msg.created_at)}
                       </span>
                     </div>
                     <div
-                      className={`w-full break-words rounded-2xl border px-3 py-2 text-xs leading-relaxed text-[#FFFFFF] ${
+                      className={`w-full break-words rounded-2xl border px-3 py-2 text-xs leading-relaxed text-[#F5F3EE] ${
                         isMe
-                          ? 'rounded-tr-sm border-[#00B7FF]/60 bg-[#008CFF]'
-                          : 'rounded-tl-sm border-[#263449] bg-[#131D2D]'
+                          ? 'rounded-tr-sm border-cinova-gold/60 bg-cinova-gold'
+                          : 'rounded-tl-sm border-cinova-border bg-cinova-elevated'
                       }`}
                     >
                       {msg.message}
@@ -581,7 +581,7 @@ export default function FullscreenCompanionOverlay({
 
         {/* New Messages Indicator inside Fullscreen Drawer */}
         {newMsgBelow > 0 && (
-          <div className="flex justify-center border-t border-[#263449] bg-[#101827] px-3 py-1.5">
+          <div className="flex justify-center border-t border-cinova-border bg-cinova-card px-3 py-1.5">
             <button
               type="button"
               onClick={() => scrollChatToBottom(true)}
@@ -594,15 +594,15 @@ export default function FullscreenCompanionOverlay({
 
         {/* Chat Error */}
         {chatError && (
-          <div className="flex items-center justify-between gap-2 border-t border-red-500/45 bg-[#1c090c] px-3 py-1.5 text-[11px] text-red-200">
+          <div className="flex items-center justify-between gap-2 border-t border-cinova-danger-border bg-cinova-danger-bg px-3 py-1.5 text-[11px] text-cinova-danger">
             <span className="flex items-center gap-1.5 truncate">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-400" />
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-cinova-danger" />
               <span className="truncate">{chatError}</span>
             </span>
             <button
               type="button"
               onClick={onDismissChatError}
-              className="rounded p-0.5 text-red-300 hover:bg-white/10"
+              className="rounded p-0.5 text-cinova-danger hover-tint"
               aria-label="Dismiss error"
             >
               <X className="h-3 w-3" />
@@ -611,14 +611,14 @@ export default function FullscreenCompanionOverlay({
         )}
 
         {/* Quick Reactions */}
-        <div className="flex flex-wrap items-center gap-1 border-t border-[#263449] bg-[#050B18] px-3 pt-2">
+        <div className="flex flex-wrap items-center gap-1 border-t border-cinova-border bg-cinova-secondary px-3 pt-2">
           {['🔥', '😂', '😱', '❤️', '👏', '🍿'].map((emoji) => (
             <button
               key={emoji}
               type="button"
               disabled={sendingChat || !socketConnected}
               onClick={() => onSendReaction(emoji)}
-              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] px-1.5 py-1 text-sm transition-colors hover:border-[#00B7FF] hover:bg-[#008CFF] disabled:opacity-45"
+              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-lg border border-cinova-border bg-cinova-elevated px-1.5 py-1 text-sm transition-colors hover:border-cinova-gold hover:bg-cinova-gold disabled:opacity-45"
               title={`Send ${emoji}`}
             >
               {emoji}
@@ -627,7 +627,7 @@ export default function FullscreenCompanionOverlay({
         </div>
 
         {/* Input + Send */}
-        <form onSubmit={onSendChat} className="flex items-center gap-2 bg-[#050B18] p-3 pt-2">
+        <form onSubmit={onSendChat} className="flex items-center gap-2 bg-cinova-secondary p-3 pt-2">
           <input
             type="text"
             value={chatInput}
@@ -663,15 +663,15 @@ export default function FullscreenCompanionOverlay({
           }}
           onTouchStart={handleChatTouchStart}
           onTouchEnd={handleChatTouchEnd}
-          className="pointer-events-auto absolute right-0 top-1/2 -translate-y-1/2 inline-flex flex-col items-center gap-1 rounded-l-xl border border-r-0 border-[#008CFF] bg-[#101827]/95 px-2.5 py-3 text-[11px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#008CFF]"
+          className="pointer-events-auto absolute right-0 top-1/2 -translate-y-1/2 inline-flex flex-col items-center gap-1 rounded-l-xl border border-r-0 border-cinova-gold bg-cinova-card/95 px-2.5 py-3 text-[11px] font-bold text-cinova-on-gold transition-colors hover:bg-cinova-gold"
           title="Open Chat Dashboard"
           aria-label="Open Chat Dashboard"
         >
-          <ChevronLeft className="h-3.5 w-3.5 text-[#00D4FF]" />
-          <MessageSquare className="h-4 w-4 text-[#00D4FF]" />
+          <ChevronLeft className="h-3.5 w-3.5 text-cinova-gold" />
+          <MessageSquare className="h-4 w-4 text-cinova-gold" />
           <span className="text-[10px]">Chat</span>
           {unreadChat > 0 && (
-            <span className="rounded-full bg-[#008CFF] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#FFFFFF]">
+            <span className="rounded-full bg-cinova-gold px-1.5 py-0.5 font-mono text-[9px] font-bold text-cinova-on-gold">
               {unreadChat}
             </span>
           )}

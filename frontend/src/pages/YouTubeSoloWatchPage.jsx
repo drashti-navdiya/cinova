@@ -209,11 +209,11 @@ export default function YouTubeSoloWatchPage() {
 
   if (error || !video) {
     return (
-      <div className="min-h-full bg-[#070B14] px-4 py-16 text-white">
-        <div className="mx-auto max-w-lg rounded-2xl border border-[#263449] bg-[#101827] p-8 text-center">
-          <AlertTriangle className="mx-auto h-11 w-11 text-[#00B7FF]" />
-          <h1 className="font-display mt-4 text-xl font-bold text-white">Video Unavailable</h1>
-          <p className="mt-2 text-sm text-[#B0BAC9]">{error}</p>
+      <div className="min-h-full bg-cinova-bg px-4 py-16 text-cinova-text">
+        <div className="mx-auto max-w-lg rounded-2xl border border-cinova-border bg-cinova-card p-8 text-center">
+          <AlertTriangle className="mx-auto h-11 w-11 text-cinova-gold" />
+          <h1 className="font-display mt-4 text-xl font-bold text-cinova-text">Video Unavailable</h1>
+          <p className="mt-2 text-sm text-cinova-secondary-text">{error}</p>
           <Link
             to="/history"
             className="btn-secondary mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
@@ -227,9 +227,9 @@ export default function YouTubeSoloWatchPage() {
   }
 
   return (
-    <div className="min-h-full overflow-x-clip bg-[#070B14] text-white">
+    <div className="min-h-full overflow-x-clip bg-cinova-bg text-cinova-text">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#263449] bg-[#101827] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-cinova-border bg-cinova-card p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <Link
               to="/history"
@@ -240,13 +240,13 @@ export default function YouTubeSoloWatchPage() {
             </Link>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <Youtube className="h-4 w-4 shrink-0 text-red-400" />
-                <h1 className="font-display truncate text-base font-bold text-white sm:text-xl">
+                <Youtube className="h-4 w-4 shrink-0 text-cinova-danger" />
+                <h1 className="font-display truncate text-base font-bold text-cinova-text sm:text-xl">
                   {video.title}
                 </h1>
               </div>
-              <p className="mt-0.5 truncate text-xs text-[#B0BAC9]">
-                YouTube Replay · From <span className="text-white">{video.room_title}</span>
+              <p className="mt-0.5 truncate text-xs text-cinova-secondary-text">
+                YouTube Replay · From <span className="text-cinova-text">{video.room_title}</span>
               </p>
             </div>
           </div>
@@ -274,20 +274,20 @@ export default function YouTubeSoloWatchPage() {
           </div>
         </div>
 
-        <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[#263449] bg-black">
+        <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-cinova-border bg-black">
           <div ref={hostRef} className="h-full w-full" />
 
           {!playerReady && !embedError && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#050B18] p-6 text-center">
-              <Loader2 className="h-8 w-8 animate-spin text-[#00B7FF]" />
-              <p className="mt-3 text-sm font-semibold text-white">Loading YouTube player...</p>
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-cinova-secondary p-6 text-center">
+              <Loader2 className="h-8 w-8 animate-spin text-cinova-gold" />
+              <p className="mt-3 text-sm font-semibold text-cinova-text">Loading YouTube player...</p>
             </div>
           )}
 
           {embedError && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#101827] p-6 text-center">
-              <AlertTriangle className="h-10 w-10 text-amber-300" />
-              <p className="mt-3 max-w-md text-sm text-[#B0BAC9]">{embedError}</p>
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-cinova-card p-6 text-center">
+              <AlertTriangle className="h-10 w-10 text-cinova-warning" />
+              <p className="mt-3 max-w-md text-sm text-cinova-secondary-text">{embedError}</p>
               <a
                 href={video.external_url}
                 target="_blank"

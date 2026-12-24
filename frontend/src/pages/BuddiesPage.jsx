@@ -24,8 +24,8 @@ function SquadAvatar({ avatar, name, isOnline, showStatus = false, sizeClass = '
       {showStatus && (
         <span
           aria-label={isOnline ? 'Online' : 'Offline'}
-          className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#101827] ${
-            isOnline ? 'bg-emerald-400' : 'bg-[#8896AB]'
+          className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-cinova-card ${
+            isOnline ? 'bg-cinova-success' : 'bg-[#AAA69C]'
           }`}
         />
       )}
@@ -59,25 +59,25 @@ function RemoveFriendModal({ buddy, removing, onCancel, onConfirm }) {
       onClick={(e) => {
         if (e.target === e.currentTarget && !removing) onCancel();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="remove-friend-title"
         aria-describedby="remove-friend-desc"
-        className="w-full max-w-sm rounded-2xl border border-[#263449] bg-[#101827] p-6 text-center"
+        className="w-full max-w-sm rounded-2xl border border-cinova-border bg-cinova-card p-6 text-center"
       >
-        <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-[#263449] bg-[#131D2D] text-red-300">
+        <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-cinova-border bg-cinova-elevated text-cinova-danger">
           <UserMinus className="h-4 w-4" />
         </div>
-        <h2 id="remove-friend-title" className="font-display text-lg font-bold text-[#FFFFFF]">
+        <h2 id="remove-friend-title" className="font-display text-lg font-bold text-cinova-text">
           Remove Friend
         </h2>
-        <p id="remove-friend-desc" className="mt-2 text-sm text-[#A1AAB8]">
+        <p id="remove-friend-desc" className="mt-2 text-sm text-cinova-secondary-text">
           Are you sure you want to remove this friend?
         </p>
-        <p className="mt-1 text-xs text-[#718096]">
+        <p className="mt-1 text-xs text-cinova-muted">
           {buddy.name} (#{buddy.user_id})
         </p>
 
@@ -87,7 +87,7 @@ function RemoveFriendModal({ buddy, removing, onCancel, onConfirm }) {
             type="button"
             disabled={removing}
             onClick={onCancel}
-            className="min-h-[44px] w-full rounded-xl border border-[#263449] bg-transparent px-4 py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#131D2D] disabled:opacity-50 sm:w-auto sm:min-w-[110px]"
+            className="min-h-[44px] w-full rounded-xl border border-cinova-border bg-transparent px-4 py-2.5 text-xs font-semibold text-cinova-text transition-colors hover:bg-cinova-elevated disabled:opacity-50 sm:w-auto sm:min-w-[110px]"
           >
             Cancel
           </button>
@@ -95,7 +95,7 @@ function RemoveFriendModal({ buddy, removing, onCancel, onConfirm }) {
             type="button"
             disabled={removing}
             onClick={onConfirm}
-            className="min-h-[44px] w-full rounded-xl border border-red-500/50 bg-red-700 px-4 py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-red-600 disabled:opacity-50 sm:w-auto sm:min-w-[128px]"
+            className="min-h-[44px] w-full rounded-xl border border-cinova-danger-border bg-cinova-danger px-4 py-2.5 text-xs font-semibold text-cinova-text transition-colors hover:opacity-90 disabled:opacity-50 sm:w-auto sm:min-w-[128px]"
           >
             {removing ? 'Removing...' : 'Remove Friend'}
           </button>
@@ -351,35 +351,35 @@ export default function BuddiesPage() {
   const totalRequests = incomingRequests.length + outgoingRequests.length;
 
   return (
-    <div className="min-h-full overflow-x-clip bg-[#070B14] text-[#FFFFFF]">
+    <div className="min-h-full overflow-x-clip bg-cinova-bg text-cinova-text">
       <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-7">
         {/* Friends Page Header */}
-        <header className="mb-5 rounded-2xl border border-[#263449] bg-[#101827] p-4 sm:mb-7 sm:p-7">
+        <header className="mb-5 rounded-2xl border border-cinova-border bg-cinova-card p-4 sm:mb-7 sm:p-7">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
-              <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#131D2D] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#00B7FF]">
-                <AssetSvgIcon name="twopeople" className="h-3.5 w-3.5 text-[#00B7FF]" />
+              <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-cinova-border bg-cinova-elevated px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-cinova-gold-text">
+                <AssetSvgIcon name="twopeople" className="h-3.5 w-3.5 text-cinova-gold-text" />
                 Watch Party Social Hub
               </div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-[#FFFFFF] sm:text-3xl">
-                Your <span className="text-[#00D4FF]">Inner Circle</span>
+              <h1 className="font-display text-2xl font-bold tracking-tight text-cinova-text sm:text-3xl">
+                Your <span className="text-cinova-gold-text">Inner Circle</span>
               </h1>
-              <p className="mt-1.5 max-w-xl text-sm text-[#A1AAB8]">
+              <p className="mt-1.5 max-w-xl text-sm text-cinova-secondary-text">
                 Your private squad for watching, sharing and connecting together.
               </p>
 
               {/* Real Stats Pills */}
               <div className="mt-4 flex flex-wrap items-center gap-2.5 text-xs">
-                <span className="inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#050B18] px-3.5 py-1.5 font-medium text-[#FFFFFF]">
-                  <AssetSvgIcon name="twopeople" className="h-3.5 w-3.5 text-[#00B7FF]" />
+                <span className="inline-flex items-center gap-2 rounded-full border border-cinova-border bg-cinova-secondary px-3.5 py-1.5 font-medium text-cinova-text">
+                  <AssetSvgIcon name="twopeople" className="h-3.5 w-3.5 text-cinova-gold-text" />
                   {buddies.length} {buddies.length === 1 ? 'Friend' : 'Friends'}
                 </span>
-                <span className="inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#050B18] px-3.5 py-1.5 font-medium text-[#FFFFFF]">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="inline-flex items-center gap-2 rounded-full border border-cinova-border bg-cinova-secondary px-3.5 py-1.5 font-medium text-cinova-text">
+                  <span className="h-2 w-2 rounded-full bg-cinova-success" />
                   {onlineCount} Online
                 </span>
                 {incomingRequests.length > 0 && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#008CFF] bg-[#0B1A33] px-3.5 py-1.5 font-medium text-[#FFFFFF]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-cinova-gold bg-cinova-gold-muted px-3.5 py-1.5 font-medium text-cinova-text">
                     {incomingRequests.length} Pending{' '}
                     {incomingRequests.length === 1 ? 'Request' : 'Requests'}
                   </span>
@@ -388,21 +388,21 @@ export default function BuddiesPage() {
             </div>
 
             {/* Prominent Buddy ID Card */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-[#263449] bg-[#131D2D] p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 lg:shrink-0">
+            <div className="flex flex-col gap-3 rounded-2xl border border-cinova-border bg-cinova-elevated p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 lg:shrink-0">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B0BAC9]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-cinova-secondary-text">
                   Your Buddy ID
                 </p>
-                <p className="font-mono mt-0.5 text-lg font-bold tracking-tight text-[#FFFFFF]">
+                <p className="font-mono mt-0.5 text-lg font-bold tracking-tight text-cinova-text">
                   #{user?.id}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleCopyBuddyId}
-                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00B7FF] sm:w-auto ${
+                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A45D] sm:w-auto ${
                   copiedId
-                    ? 'border-emerald-500/40 bg-[#071f17] text-emerald-300'
+                    ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
                     : 'btn-primary'
                 }`}
               >
@@ -413,7 +413,7 @@ export default function BuddiesPage() {
                   </>
                 ) : (
                   <>
-                    <AssetSvgIcon name="paste" className="h-3.5 w-3.5 text-[#FFFFFF]" />
+                    <AssetSvgIcon name="paste" className="h-3.5 w-3.5 text-cinova-text" />
                     <span>Copy ID</span>
                   </>
                 )}
@@ -428,15 +428,15 @@ export default function BuddiesPage() {
             role="status"
             className={`mb-6 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
               feedback.type === 'error'
-                ? 'border-red-500/45 bg-[#1c090c] text-red-200'
-                : 'border-[#263449] bg-[#131D2D] text-[#FFFFFF]'
+                ? 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger'
+                : 'border-cinova-border bg-cinova-elevated text-cinova-text'
             }`}
           >
             <div className="flex items-center gap-2.5">
               {feedback.type === 'error' ? (
-                <AssetSvgIcon name="info" className="h-4 w-4 text-red-400" />
+                <AssetSvgIcon name="info" className="h-4 w-4 text-cinova-danger" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#00B7FF]" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-cinova-gold-text" />
               )}
               <span>{feedback.text}</span>
             </div>
@@ -444,7 +444,7 @@ export default function BuddiesPage() {
               type="button"
               onClick={() => setFeedback({ type: '', text: '' })}
               aria-label="Dismiss message"
-              className="rounded-lg p-1 text-[#A1AAB8] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF]"
+              className="rounded-lg p-1 text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text"
             >
               <X className="h-4 w-4" />
             </button>
@@ -454,8 +454,8 @@ export default function BuddiesPage() {
         {/* Pending Direct Room Invites */}
         {roomInvites.length > 0 && (
           <section className="mb-7">
-            <h2 className="font-display mb-3.5 flex items-center gap-2 text-base font-bold text-[#FFFFFF] sm:text-lg">
-              <AssetSvgIcon name="video" className="h-5 w-5 text-[#00B7FF]" />
+            <h2 className="font-display mb-3.5 flex items-center gap-2 text-base font-bold text-cinova-text sm:text-lg">
+              <AssetSvgIcon name="video" className="h-5 w-5 text-cinova-gold-text" />
               Direct Room Invites ({roomInvites.length})
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -464,7 +464,7 @@ export default function BuddiesPage() {
                 return (
                   <div
                     key={inv.id}
-                    className="flex flex-col justify-between gap-4 rounded-2xl border border-[#263449] bg-[#101827] p-5"
+                    className="flex flex-col justify-between gap-4 rounded-2xl border border-cinova-border bg-cinova-card p-5"
                   >
                     <div className="flex items-start gap-3">
                       <SquadAvatar
@@ -473,18 +473,18 @@ export default function BuddiesPage() {
                         sizeClass="h-11 w-11"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs text-[#00B7FF]">
+                        <p className="text-xs text-cinova-gold-text">
                           <span className="font-semibold">{inv.sender_name}</span> invited you
                         </p>
-                        <h3 className="mt-0.5 truncate text-base font-bold text-[#FFFFFF]">
+                        <h3 className="mt-0.5 truncate text-base font-bold text-cinova-text">
                           {inv.room_title}
                         </h3>
-                        <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#A1AAB8]">
+                        <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-cinova-secondary-text">
                           <span className="inline-flex items-center gap-1">
                             <AssetSvgIcon name="twopeople" className="h-3.5 w-3.5" />
                             {inv.active_member_count}/{inv.max_members} seats
                           </span>
-                          <span className="text-[#718096]">•</span>
+                          <span className="text-cinova-muted">•</span>
                           <span>{formatDateTime(inv.created_at)}</span>
                         </p>
                       </div>
@@ -504,7 +504,7 @@ export default function BuddiesPage() {
                         type="button"
                         onClick={() => handleRespondInvite(inv.id, 'decline')}
                         disabled={isBusy}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-[#263449] bg-[#131D2D] px-4 py-2.5 text-xs font-medium text-[#B0BAC9] transition-colors hover:text-[#FFFFFF] disabled:opacity-50"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-cinova-border bg-cinova-elevated px-4 py-2.5 text-xs font-medium text-cinova-secondary-text transition-colors hover:text-cinova-text disabled:opacity-50"
                       >
                         <X className="h-4 w-4" />
                         Decline
@@ -522,25 +522,25 @@ export default function BuddiesPage() {
           {/* Left Column: Find & Add Friends + Friend Requests */}
           <div className="space-y-6 lg:col-span-5">
             {/* Find & Add Friends */}
-            <section className="rounded-2xl border border-[#263449] bg-[#101827] p-4 sm:p-6">
+            <section className="rounded-2xl border border-cinova-border bg-cinova-card p-4 sm:p-6">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
-                  <AssetSvgIcon name="addfriend" className="h-4 w-4 text-[#00B7FF]" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-cinova-border bg-cinova-elevated text-cinova-gold-text">
+                  <AssetSvgIcon name="addfriend" className="h-4 w-4 text-cinova-gold-text" />
                 </div>
                 <div>
-                  <h2 className="font-display text-base font-bold text-[#FFFFFF]">
+                  <h2 className="font-display text-base font-bold text-cinova-text">
                     Find &amp; Add Friends
                   </h2>
                 </div>
               </div>
-              <p className="mt-2 text-xs text-[#A1AAB8]">
+              <p className="mt-2 text-xs text-cinova-secondary-text">
                 Search for people using their name, email or Buddy ID.
               </p>
 
               <div className="relative mt-4">
                 <AssetSvgIcon
                   name="search"
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#718096]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cinova-muted"
                 />
                 <input
                   ref={searchInputRef}
@@ -549,14 +549,14 @@ export default function BuddiesPage() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search name, email or Buddy ID..."
                   aria-label="Search username, email or Buddy ID"
-                  className="min-h-[44px] w-full rounded-xl border border-[#263449] bg-[#050B18] py-2.5 pl-10 pr-11 text-base text-[#FFFFFF] placeholder:text-[#8896AB] transition-colors focus:border-[#00B7FF] focus:outline-none sm:text-sm"
+                  className="min-h-[44px] w-full rounded-xl border border-cinova-border bg-cinova-secondary py-2.5 pl-10 pr-11 text-base text-cinova-text placeholder:text-cinova-muted transition-colors focus:border-cinova-gold focus:outline-none sm:text-sm"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Clear search"
-                    className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#B0BAC9] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF]"
+                    className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -564,8 +564,8 @@ export default function BuddiesPage() {
               </div>
 
               {searchError && (
-                <div className="mt-3 flex items-center gap-2 rounded-xl border border-red-500/45 bg-[#1c090c] p-3 text-xs text-red-200">
-                  <AssetSvgIcon name="info" className="h-4 w-4 text-red-400" />
+                <div className="mt-3 flex items-center gap-2 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg p-3 text-xs text-cinova-danger">
+                  <AssetSvgIcon name="info" className="h-4 w-4 text-cinova-danger" />
                   <span>{searchError}</span>
                 </div>
               )}
@@ -576,13 +576,13 @@ export default function BuddiesPage() {
                     {[1, 2].map((i) => (
                       <div
                         key={i}
-                        className="h-14 animate-pulse rounded-xl border border-[#1B263B] bg-[#131D2D]"
+                        className="h-14 animate-pulse rounded-xl border border-cinova-border-subtle bg-cinova-elevated"
                       />
                     ))}
                   </div>
                 ) : hasSearched && searchResults.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#1B263B] bg-[#050B18] px-4 py-6 text-center">
-                    <p className="text-xs font-medium text-[#A1AAB8]">
+                  <div className="rounded-xl border border-dashed border-cinova-border-subtle bg-cinova-secondary px-4 py-6 text-center">
+                    <p className="text-xs font-medium text-cinova-secondary-text">
                       No users matched &ldquo;{searchQuery.trim()}&rdquo;.
                     </p>
                   </div>
@@ -595,7 +595,7 @@ export default function BuddiesPage() {
                     return (
                       <div
                         key={result.id}
-                        className="flex flex-col gap-3 rounded-xl border border-[#1B263B] bg-[#050B18] p-3.5 transition-colors hover:border-[#263449]"
+                        className="flex flex-col gap-3 rounded-xl border border-cinova-border-subtle bg-cinova-secondary p-3.5 transition-colors hover:border-cinova-border"
                       >
                         <div className="flex min-w-0 items-start gap-3">
                           <SquadAvatar
@@ -607,26 +607,26 @@ export default function BuddiesPage() {
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              <p className="break-words text-sm font-semibold text-[#FFFFFF]">
+                              <p className="break-words text-sm font-semibold text-cinova-text">
                                 {result.name}
                               </p>
                               {result.username && (
-                                <span className="break-all text-xs text-[#00D4FF]">
+                                <span className="break-all text-xs text-cinova-gold-text">
                                   @{result.username}
                                 </span>
                               )}
-                              <span className="font-mono text-[11px] text-[#8896AB]">
+                              <span className="font-mono text-[11px] text-cinova-muted">
                                 #{result.id}
                               </span>
                             </div>
                             <p
                               className={`mt-0.5 text-[11px] ${
-                                result.is_online ? 'font-medium text-emerald-400' : 'text-[#8896AB]'
+                                result.is_online ? 'font-medium text-cinova-success' : 'text-cinova-muted'
                               }`}
                             >
                               {formatLastSeen(result.last_seen_at, Boolean(result.is_online))}
                             </p>
-                            <p className="mt-0.5 break-all text-[11px] text-[#B0BAC9]">
+                            <p className="mt-0.5 break-all text-[11px] text-cinova-secondary-text">
                               {result.email}
                             </p>
                           </div>
@@ -634,20 +634,20 @@ export default function BuddiesPage() {
 
                         <div className="flex flex-wrap items-center gap-2">
                           {status === 'accepted' ? (
-                            <span className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-2 text-xs font-semibold text-[#FFFFFF] sm:w-auto">
-                              <UserCheck className="h-4 w-4 text-[#00B7FF]" />
+                            <span className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-3 py-2 text-xs font-semibold text-cinova-text sm:w-auto">
+                              <UserCheck className="h-4 w-4 text-cinova-gold-text" />
                               Friends
                             </span>
                           ) : status === 'pending_outgoing' ? (
                             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-                              <span className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-2 text-xs font-medium text-[#B0BAC9]">
+                              <span className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-cinova-border bg-cinova-elevated px-3 py-2 text-xs font-medium text-cinova-secondary-text">
                                 Request Sent
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleCancelRequest(friendshipId)}
                                 disabled={busyKey === `cancel-${friendshipId}`}
-                                className="min-h-[44px] rounded-xl border border-[#263449] bg-transparent px-3 py-2 text-xs font-medium text-[#B0BAC9] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF] disabled:opacity-50"
+                                className="min-h-[44px] rounded-xl border border-cinova-border bg-transparent px-3 py-2 text-xs font-medium text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text disabled:opacity-50"
                               >
                                 Cancel
                               </button>
@@ -658,7 +658,7 @@ export default function BuddiesPage() {
                                 type="button"
                                 onClick={() => handleRespondRequest(friendshipId, 'accept')}
                                 disabled={busyKey === `resp-${friendshipId}`}
-                                className="min-h-[44px] rounded-xl bg-[#0073E6] px-3 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#008CFF] disabled:opacity-50"
+                                className="min-h-[44px] rounded-xl bg-cinova-gold px-3 py-2 text-xs font-semibold text-cinova-on-gold transition-colors hover:bg-cinova-gold disabled:opacity-50"
                               >
                                 Accept
                               </button>
@@ -666,7 +666,7 @@ export default function BuddiesPage() {
                                 type="button"
                                 onClick={() => handleRespondRequest(friendshipId, 'decline')}
                                 disabled={busyKey === `resp-${friendshipId}`}
-                                className="min-h-[44px] rounded-xl border border-[#263449] bg-transparent px-3 py-2 text-xs text-[#B0BAC9] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF] disabled:opacity-50"
+                                className="min-h-[44px] rounded-xl border border-cinova-border bg-transparent px-3 py-2 text-xs text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text disabled:opacity-50"
                               >
                                 Reject
                               </button>
@@ -676,9 +676,9 @@ export default function BuddiesPage() {
                               type="button"
                               onClick={() => handleSendRequest(result)}
                               disabled={busyKey === `req-${result.id}`}
-                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0073E6] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#008CFF] disabled:opacity-50 sm:w-auto"
+                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-cinova-gold px-4 py-2 text-xs font-semibold text-cinova-on-gold transition-colors hover:bg-cinova-gold disabled:opacity-50 sm:w-auto"
                             >
-                              <AssetSvgIcon name="addfriend" className="h-4 w-4 text-[#FFFFFF]" />
+                              <AssetSvgIcon name="addfriend" className="h-4 w-4 text-cinova-text" />
                               {busyKey === `req-${result.id}` ? 'Sending...' : 'Add Friend'}
                             </button>
                           )}
@@ -691,18 +691,18 @@ export default function BuddiesPage() {
             </section>
 
             {/* Friend Requests */}
-            <section className="rounded-2xl border border-[#263449] bg-[#101827] p-4 sm:p-6">
+            <section className="rounded-2xl border border-cinova-border bg-cinova-card p-4 sm:p-6">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
-                    <AssetSvgIcon name="time" className="h-4 w-4 text-[#00B7FF]" />
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-cinova-border bg-cinova-elevated text-cinova-gold-text">
+                    <AssetSvgIcon name="time" className="h-4 w-4 text-cinova-gold-text" />
                   </div>
-                  <h2 className="font-display text-base font-bold text-[#FFFFFF]">
+                  <h2 className="font-display text-base font-bold text-cinova-text">
                     Friend Requests
                   </h2>
                 </div>
                 {totalRequests > 0 && (
-                  <span className="rounded-full bg-[#008CFF] px-2.5 py-0.5 text-[11px] font-semibold text-[#FFFFFF]">
+                  <span className="rounded-full bg-cinova-gold px-2.5 py-0.5 text-[11px] font-semibold text-cinova-on-gold">
                     {incomingRequests.length > 0
                       ? `${incomingRequests.length} incoming`
                       : `${outgoingRequests.length} sent`}
@@ -715,17 +715,17 @@ export default function BuddiesPage() {
                   {[1, 2].map((i) => (
                     <div
                       key={i}
-                      className="h-14 animate-pulse rounded-xl border border-[#1B263B] bg-[#131D2D]"
+                      className="h-14 animate-pulse rounded-xl border border-cinova-border-subtle bg-cinova-elevated"
                     />
                   ))}
                 </div>
               ) : totalRequests === 0 ? (
-                <div className="mt-4 rounded-xl border border-dashed border-[#1B263B] bg-[#050B18] px-4 py-8 text-center">
-                  <Inbox className="mx-auto h-7 w-7 text-[#718096]" />
-                  <p className="mt-2.5 text-sm font-semibold text-[#FFFFFF]">
+                <div className="mt-4 rounded-xl border border-dashed border-cinova-border-subtle bg-cinova-secondary px-4 py-8 text-center">
+                  <Inbox className="mx-auto h-7 w-7 text-cinova-muted" />
+                  <p className="mt-2.5 text-sm font-semibold text-cinova-text">
                     No pending friend requests
                   </p>
-                  <p className="mt-1 text-xs text-[#A1AAB8]">
+                  <p className="mt-1 text-xs text-cinova-secondary-text">
                     When someone sends you a friend request, it will appear here.
                   </p>
                 </div>
@@ -733,13 +733,13 @@ export default function BuddiesPage() {
                 <div className="mt-4 space-y-5">
                   {incomingRequests.length > 0 && (
                     <div className="space-y-2.5">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A1AAB8]">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-cinova-secondary-text">
                         Incoming Requests ({incomingRequests.length})
                       </p>
                       {incomingRequests.map((req) => (
                         <div
                           key={req.friendship_id}
-                          className="flex flex-col gap-3 rounded-xl border border-[#1B263B] bg-[#050B18] p-3.5"
+                          className="flex flex-col gap-3 rounded-xl border border-cinova-border-subtle bg-cinova-secondary p-3.5"
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <SquadAvatar
@@ -749,14 +749,14 @@ export default function BuddiesPage() {
                             />
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                <p className="break-words text-sm font-semibold text-[#FFFFFF]">
+                                <p className="break-words text-sm font-semibold text-cinova-text">
                                   {req.name}
                                 </p>
-                                <span className="font-mono text-[11px] text-[#8896AB]">
+                                <span className="font-mono text-[11px] text-cinova-muted">
                                   #{req.user_id}
                                 </span>
                               </div>
-                              <p className="mt-0.5 break-all text-[11px] text-[#B0BAC9]">
+                              <p className="mt-0.5 break-all text-[11px] text-cinova-secondary-text">
                                 {req.created_at ? formatDateTime(req.created_at) : req.email}
                               </p>
                             </div>
@@ -767,7 +767,7 @@ export default function BuddiesPage() {
                               type="button"
                               onClick={() => handleRespondRequest(req.friendship_id, 'accept')}
                               disabled={busyKey === `resp-${req.friendship_id}`}
-                              className="min-h-[44px] flex-1 rounded-xl bg-[#0073E6] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#008CFF] disabled:opacity-50"
+                              className="min-h-[44px] flex-1 rounded-xl bg-cinova-gold px-4 py-2 text-xs font-semibold text-cinova-on-gold transition-colors hover:bg-cinova-gold disabled:opacity-50"
                             >
                               Accept
                             </button>
@@ -775,7 +775,7 @@ export default function BuddiesPage() {
                               type="button"
                               onClick={() => handleRespondRequest(req.friendship_id, 'decline')}
                               disabled={busyKey === `resp-${req.friendship_id}`}
-                              className="min-h-[44px] flex-1 rounded-xl border border-[#263449] bg-[#131D2D] px-4 py-2 text-xs font-medium text-[#B0BAC9] transition-colors hover:text-[#FFFFFF] disabled:opacity-50"
+                              className="min-h-[44px] flex-1 rounded-xl border border-cinova-border bg-cinova-elevated px-4 py-2 text-xs font-medium text-cinova-secondary-text transition-colors hover:text-cinova-text disabled:opacity-50"
                             >
                               Reject
                             </button>
@@ -787,13 +787,13 @@ export default function BuddiesPage() {
 
                   {outgoingRequests.length > 0 && (
                     <div className="space-y-2.5">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A1AAB8]">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-cinova-secondary-text">
                         Outgoing Requests ({outgoingRequests.length})
                       </p>
                       {outgoingRequests.map((req) => (
                         <div
                           key={req.friendship_id}
-                          className="flex flex-col gap-3 rounded-xl border border-[#1B263B] bg-[#050B18] p-3.5"
+                          className="flex flex-col gap-3 rounded-xl border border-cinova-border-subtle bg-cinova-secondary p-3.5"
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <SquadAvatar
@@ -803,17 +803,17 @@ export default function BuddiesPage() {
                             />
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                <p className="break-words text-sm font-semibold text-[#FFFFFF]">
+                                <p className="break-words text-sm font-semibold text-cinova-text">
                                   {req.name}
                                 </p>
-                                <span className="font-mono text-[11px] text-[#8896AB]">
+                                <span className="font-mono text-[11px] text-cinova-muted">
                                   #{req.user_id}
                                 </span>
-                                <span className="rounded-full border border-[#263449] bg-[#131D2D] px-2 py-0.5 text-[10px] font-medium text-[#B0BAC9]">
+                                <span className="rounded-full border border-cinova-border bg-cinova-elevated px-2 py-0.5 text-[10px] font-medium text-cinova-secondary-text">
                                   Pending
                                 </span>
                               </div>
-                              <p className="mt-0.5 text-[11px] text-[#8896AB]">
+                              <p className="mt-0.5 text-[11px] text-cinova-muted">
                                 {req.created_at
                                   ? `Sent ${formatDateTime(req.created_at)}`
                                   : 'Awaiting acceptance'}
@@ -825,7 +825,7 @@ export default function BuddiesPage() {
                             type="button"
                             onClick={() => handleCancelRequest(req.friendship_id)}
                             disabled={busyKey === `cancel-${req.friendship_id}`}
-                            className="min-h-[44px] w-full rounded-xl border border-[#263449] bg-[#131D2D] px-4 py-2 text-xs font-medium text-[#B0BAC9] transition-colors hover:text-[#FFFFFF] disabled:opacity-50 sm:w-auto sm:self-end"
+                            className="min-h-[44px] w-full rounded-xl border border-cinova-border bg-cinova-elevated px-4 py-2 text-xs font-medium text-cinova-secondary-text transition-colors hover:text-cinova-text disabled:opacity-50 sm:w-auto sm:self-end"
                           >
                             {busyKey === `cancel-${req.friendship_id}`
                               ? 'Cancelling...'
@@ -843,15 +843,15 @@ export default function BuddiesPage() {
           {/* Right Column: My Squad */}
           <section
             ref={squadSectionRef}
-            className="rounded-2xl border border-[#263449] bg-[#101827] p-4 sm:p-6 lg:col-span-7"
+            className="rounded-2xl border border-cinova-border bg-cinova-card p-4 sm:p-6 lg:col-span-7"
           >
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#1B263B] pb-4">
-              <h2 className="font-display flex items-center gap-2.5 text-lg font-bold text-[#FFFFFF]">
-                <AssetSvgIcon name="twopeople" className="h-5 w-5 text-[#00B7FF]" />
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-cinova-border-subtle pb-4">
+              <h2 className="font-display flex items-center gap-2.5 text-lg font-bold text-cinova-text">
+                <AssetSvgIcon name="twopeople" className="h-5 w-5 text-cinova-gold-text" />
                 My Squad ({buddies.length})
               </h2>
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#050B18] px-3.5 py-1 text-xs font-semibold text-[#FFFFFF]">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="inline-flex items-center gap-2 rounded-full border border-cinova-border bg-cinova-secondary px-3.5 py-1 text-xs font-semibold text-cinova-text">
+                <span className="h-2 w-2 rounded-full bg-cinova-success" />
                 {onlineCount} Online
               </span>
             </div>
@@ -861,19 +861,19 @@ export default function BuddiesPage() {
                 {[1, 2, 3].map((i) => (
                   <div
                     key={i}
-                    className="h-20 animate-pulse rounded-xl border border-[#1B263B] bg-[#131D2D]"
+                    className="h-20 animate-pulse rounded-xl border border-cinova-border-subtle bg-cinova-elevated"
                   />
                 ))}
               </div>
             ) : buddies.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#263449] bg-[#050B18] px-6 py-12 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
-                  <AssetSvgIcon name="twopeople" className="h-6 w-6 text-[#00B7FF]" />
+              <div className="rounded-2xl border border-dashed border-cinova-border bg-cinova-secondary px-6 py-12 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-cinova-border bg-cinova-elevated text-cinova-gold-text">
+                  <AssetSvgIcon name="twopeople" className="h-6 w-6 text-cinova-gold-text" />
                 </div>
-                <p className="font-display mt-4 text-base font-bold text-[#FFFFFF]">
+                <p className="font-display mt-4 text-base font-bold text-cinova-text">
                   Your squad is waiting!
                 </p>
-                <p className="mx-auto mt-1.5 max-w-sm text-xs text-[#A1AAB8]">
+                <p className="mx-auto mt-1.5 max-w-sm text-xs text-cinova-secondary-text">
                   Find and add friends to start watching together.
                 </p>
                 <button
@@ -881,7 +881,7 @@ export default function BuddiesPage() {
                   onClick={focusSearchInput}
                   className="btn-primary mt-5 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold"
                 >
-                  <AssetSvgIcon name="search" className="h-3.5 w-3.5 text-[#FFFFFF]" />
+                  <AssetSvgIcon name="search" className="h-3.5 w-3.5 text-cinova-text" />
                   Find &amp; Add Friends
                 </button>
               </div>
@@ -895,7 +895,7 @@ export default function BuddiesPage() {
                   return (
                     <div
                       key={buddy.user_id}
-                      className="rounded-2xl border border-[#1B263B] bg-[#050B18] p-4 transition-colors hover:border-[#263449]"
+                      className="rounded-2xl border border-cinova-border-subtle bg-cinova-secondary p-4 transition-colors hover:border-cinova-border"
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-3.5">
@@ -908,26 +908,26 @@ export default function BuddiesPage() {
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              <p className="break-words text-sm font-semibold text-[#FFFFFF]">
+                              <p className="break-words text-sm font-semibold text-cinova-text">
                                 {buddy.name}
                               </p>
                               {buddy.username && (
-                                <span className="break-all text-xs text-[#00D4FF]">
+                                <span className="break-all text-xs text-cinova-gold-text">
                                   @{buddy.username}
                                 </span>
                               )}
-                              <span className="font-mono rounded-md border border-[#1B263B] bg-[#131D2D] px-1.5 py-0.5 text-[11px] text-[#B0BAC9]">
+                              <span className="font-mono rounded-md border border-cinova-border-subtle bg-cinova-elevated px-1.5 py-0.5 text-[11px] text-cinova-secondary-text">
                                 #{buddy.user_id}
                               </span>
                             </div>
                             <p
                               className={`mt-0.5 text-xs ${
-                                buddy.is_online ? 'font-medium text-emerald-400' : 'text-[#8896AB]'
+                                buddy.is_online ? 'font-medium text-cinova-success' : 'text-cinova-muted'
                               }`}
                             >
                               {formatLastSeen(buddy.last_seen_at, Boolean(buddy.is_online))}
                             </p>
-                            <p className="mt-0.5 break-all text-xs text-[#B0BAC9] sm:truncate">
+                            <p className="mt-0.5 break-all text-xs text-cinova-secondary-text sm:truncate">
                               {buddy.email}
                             </p>
                           </div>
@@ -940,11 +940,11 @@ export default function BuddiesPage() {
                             aria-expanded={isInviteOpen}
                             className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors sm:flex-initial ${
                               isInviteOpen
-                                ? 'border-[#00B7FF] bg-[#0B1A33] text-[#FFFFFF]'
-                                : 'border-[#0073E6] bg-[#0073E6] text-[#FFFFFF] hover:border-[#00B7FF] hover:bg-[#008CFF]'
+                                ? 'border-cinova-gold bg-cinova-gold-muted text-cinova-text'
+                                : 'border-cinova-gold bg-cinova-gold text-cinova-on-gold hover:border-cinova-gold hover:bg-cinova-gold'
                             }`}
                           >
-                            <AssetSvgIcon name="tv" className="h-4 w-4 text-[#FFFFFF]" />
+                            <AssetSvgIcon name="tv" className="h-4 w-4 text-cinova-text" />
                             <span>Invite to Room</span>
                           </button>
 
@@ -959,7 +959,7 @@ export default function BuddiesPage() {
                               aria-haspopup="menu"
                               aria-expanded={isMenuOpen}
                               aria-label={`More options for ${buddy.name}`}
-                              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#B0BAC9] transition-colors hover:text-[#FFFFFF]"
+                              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-cinova-border bg-cinova-elevated text-cinova-secondary-text transition-colors hover:text-cinova-text"
                             >
                               <MoreHorizontal className="h-5 w-5" />
                             </button>
@@ -968,27 +968,27 @@ export default function BuddiesPage() {
                               <div
                                 role="menu"
                                 aria-label={`Actions for ${buddy.name}`}
-                                className="absolute right-0 top-full z-30 mt-1.5 w-52 max-w-[calc(100vw-2.5rem)] rounded-xl border border-[#263449] bg-[#131D2D] py-1 shadow-xl"
+                                className="absolute right-0 top-full z-30 mt-1.5 w-52 max-w-[calc(100vw-2.5rem)] rounded-xl border border-cinova-border bg-cinova-elevated py-1 shadow-xl"
                               >
                                 <button
                                   type="button"
                                   role="menuitem"
                                   onClick={() => handleToggleInvitePanel(buddy.user_id)}
-                                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#0073E6]"
+                                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-cinova-on-gold transition-colors hover:bg-cinova-gold"
                                 >
-                                  <AssetSvgIcon name="tv" className="h-4 w-4 text-[#00B7FF]" />
+                                  <AssetSvgIcon name="tv" className="h-4 w-4 text-cinova-gold-text" />
                                   <span>Invite to Room</span>
                                 </button>
                                 <button
                                   type="button"
                                   role="menuitem"
                                   onClick={() => handleCopySpecificId(buddy.user_id, buddy.name)}
-                                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#0073E6]"
+                                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-cinova-on-gold transition-colors hover:bg-cinova-gold"
                                 >
-                                  <AssetSvgIcon name="paste" className="h-4 w-4 text-[#B0BAC9]" />
+                                  <AssetSvgIcon name="paste" className="h-4 w-4 text-cinova-secondary-text" />
                                   <span>Copy Buddy ID</span>
                                 </button>
-                                <div className="my-1 border-t border-[#1B263B]" />
+                                <div className="my-1 border-t border-cinova-border-subtle" />
                                 <button
                                   type="button"
                                   role="menuitem"
@@ -996,7 +996,7 @@ export default function BuddiesPage() {
                                     setMenuOpenForId(null);
                                     setBuddyToRemove(buddy);
                                   }}
-                                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-red-300 transition-colors hover:bg-[#1c090c]"
+                                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-cinova-danger transition-colors hover:bg-cinova-danger-bg"
                                 >
                                   <UserMinus className="h-4 w-4" />
                                   <span>Remove Friend</span>
@@ -1009,17 +1009,17 @@ export default function BuddiesPage() {
 
                       {/* Inline Active Room Picker */}
                       {isInviteOpen && (
-                        <div className="mt-3 border-t border-[#1B263B] pt-3">
+                        <div className="mt-3 border-t border-cinova-border-subtle pt-3">
                           {roomsLoading && activeRooms.length === 0 ? (
-                            <p className="text-xs text-[#A1AAB8]">Loading your active rooms...</p>
+                            <p className="text-xs text-cinova-secondary-text">Loading your active rooms...</p>
                           ) : activeRooms.length === 0 ? (
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#1B263B] bg-[#131D2D] px-3.5 py-2.5 text-xs">
-                              <span className="text-[#A1AAB8]">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cinova-border-subtle bg-cinova-elevated px-3.5 py-2.5 text-xs">
+                              <span className="text-cinova-secondary-text">
                                 No active watch rooms available right now.
                               </span>
                               <Link
                                 to="/dashboard"
-                                className="font-semibold text-[#00B7FF] hover:text-[#FFFFFF]"
+                                className="font-semibold text-cinova-gold-text hover:text-cinova-text"
                               >
                                 Create a Room →
                               </Link>
@@ -1037,7 +1037,7 @@ export default function BuddiesPage() {
                                     [buddy.user_id]: e.target.value,
                                   }))
                                 }
-                                className="min-h-[44px] w-full flex-1 rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-2 text-sm text-[#FFFFFF] focus:border-[#00B7FF] focus:outline-none sm:text-xs"
+                                className="min-h-[44px] w-full flex-1 rounded-xl border border-cinova-border bg-cinova-elevated px-3 py-2 text-sm text-cinova-text focus:border-cinova-gold focus:outline-none sm:text-xs"
                               >
                                 {activeRooms.map((room) => (
                                   <option key={room.id} value={String(room.id)}>
@@ -1060,7 +1060,7 @@ export default function BuddiesPage() {
                                   type="button"
                                   onClick={() => setInviteOpenForId(null)}
                                   aria-label="Cancel invite"
-                                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#B0BAC9] transition-colors hover:text-[#FFFFFF]"
+                                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cinova-border bg-cinova-elevated text-cinova-secondary-text transition-colors hover:text-cinova-text"
                                 >
                                   <X className="h-4 w-4" />
                                 </button>

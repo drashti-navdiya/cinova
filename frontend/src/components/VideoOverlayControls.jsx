@@ -20,9 +20,9 @@ export default function VideoOverlayControls({
           key={`skip-l-${skipFeedback.key}`}
           className="pointer-events-none absolute inset-y-0 left-0 z-10 flex w-[42%] items-center justify-center rounded-r-full bg-black/60"
         >
-          <div className="animate-scale-pop flex flex-col items-center gap-1.5 rounded-full border border-[#263449] bg-[#101827] px-5 py-3 text-[#FFFFFF]">
-            <Rewind className="h-6 w-6 fill-current text-[#00B7FF]" />
-            <span className="font-display text-xs font-bold tracking-wider text-[#FFFFFF]">
+          <div className="animate-scale-pop flex flex-col items-center gap-1.5 rounded-full border border-cinova-border bg-cinova-card px-5 py-3 text-[#F5F3EE]">
+            <Rewind className="h-6 w-6 fill-current text-cinova-gold" />
+            <span className="font-display text-xs font-bold tracking-wider text-[#F5F3EE]">
               -{skipFeedback.seconds}s
             </span>
           </div>
@@ -35,9 +35,9 @@ export default function VideoOverlayControls({
           key={`skip-r-${skipFeedback.key}`}
           className="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-[42%] items-center justify-center rounded-l-full bg-black/60"
         >
-          <div className="animate-scale-pop flex flex-col items-center gap-1.5 rounded-full border border-[#263449] bg-[#101827] px-5 py-3 text-[#FFFFFF]">
-            <FastForward className="h-6 w-6 fill-current text-[#00B7FF]" />
-            <span className="font-display text-xs font-bold tracking-wider text-[#FFFFFF]">
+          <div className="animate-scale-pop flex flex-col items-center gap-1.5 rounded-full border border-cinova-border bg-cinova-card px-5 py-3 text-[#F5F3EE]">
+            <FastForward className="h-6 w-6 fill-current text-cinova-gold" />
+            <span className="font-display text-xs font-bold tracking-wider text-[#F5F3EE]">
               +{skipFeedback.seconds}s
             </span>
           </div>
@@ -58,12 +58,12 @@ export default function VideoOverlayControls({
               onTogglePlay();
             }}
             aria-label={isPlaying ? 'Pause video' : 'Play video'}
-            className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#263449] bg-[#101827] text-[#FFFFFF] transition-colors duration-150 hover:border-[#00B7FF] hover:bg-[#008CFF] sm:h-16 sm:w-16"
+            className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full border border-cinova-border bg-cinova-card text-cinova-on-gold transition-colors duration-150 hover:border-cinova-gold hover:bg-cinova-gold sm:h-16 sm:w-16"
           >
             {isPlaying ? (
-              <Pause className="h-5 w-5 fill-current text-[#FFFFFF] sm:h-7 sm:w-7" />
+              <Pause className="h-5 w-5 fill-current text-[#F5F3EE] sm:h-7 sm:w-7" />
             ) : (
-              <Play className="ml-0.5 h-5 w-5 fill-current text-[#FFFFFF] sm:ml-1 sm:h-7 sm:w-7" />
+              <Play className="ml-0.5 h-5 w-5 fill-current text-[#F5F3EE] sm:ml-1 sm:h-7 sm:w-7" />
             )}
           </button>
         </div>

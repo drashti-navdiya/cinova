@@ -1,6 +1,7 @@
 import db from '../config/db.js';
 import { fileExists } from '../utils/helpers.js';
 import { getRoomById, getRoomMember } from '../services/roomService.js';
+import { getIstDateKey } from '../services/analyticsService.js';
 
 const YOUTUBE_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
 
@@ -390,15 +391,16 @@ export const saveWatchProgress = async (req, res) => {
         ]
       );
 
-      // Track actual playback seconds inside watch_sessions for analytics dashboard
+      // Track actual playback seconds inside watch_sessions for analytics dashboard (Asia/Kolkata date)
       if (delta > 0) {
         try {
+          const istDate = getIstDateKey();
           const [existingSession] = await db.query(
             `SELECT id FROM watch_sessions
-             WHERE user_id = ? AND source_type = 'youtube' AND external_video_id = ? AND session_date = CURDATE()
+             WHERE user_id = ? AND source_type = 'youtube' AND external_video_id = ? AND session_date = ?
                AND last_activity_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE)
              ORDER BY id DESC LIMIT 1`,
-            [req.user.id, cleanYtId]
+            [req.user.id, cleanYtId, istDate]
           );
           if (existingSession[0]) {
             await db.query(
@@ -412,8 +414,8 @@ export const saveWatchProgress = async (req, res) => {
               `INSERT INTO watch_sessions (
                  user_id, room_id, video_id, source_type, external_video_id,
                  video_title_snapshot, room_title_snapshot, watched_seconds, session_date, completed
-               ) VALUES (?, ?, NULL, 'youtube', ?, ?, ?, ?, CURDATE(), ?)`,
-              [req.user.id, effectiveRoomId, cleanYtId, cleanTitle, roomTitleSnapshot, delta, completedFlag]
+               ) VALUES (?, ?, NULL, 'youtube', ?, ?, ?, ?, ?, ?)`,
+              [req.user.id, effectiveRoomId, cleanYtId, cleanTitle, roomTitleSnapshot, delta, istDate, completedFlag]
             );
           }
         } catch {
@@ -530,15 +532,16 @@ export const saveWatchProgress = async (req, res) => {
       );
     }
 
-    // Track actual playback seconds inside watch_sessions for analytics dashboard
+    // Track actual playback seconds inside watch_sessions for analytics dashboard (Asia/Kolkata date)
     if (delta > 0) {
       try {
+        const istDate = getIstDateKey();
         const [existingSession] = await db.query(
           `SELECT id FROM watch_sessions
-           WHERE user_id = ? AND video_id = ? AND session_date = CURDATE()
+           WHERE user_id = ? AND video_id = ? AND session_date = ?
              AND last_activity_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE)
            ORDER BY id DESC LIMIT 1`,
-          [req.user.id, parsedVideoId]
+          [req.user.id, parsedVideoId, istDate]
         );
         if (existingSession[0]) {
           await db.query(
@@ -552,7 +555,7 @@ export const saveWatchProgress = async (req, res) => {
             `INSERT INTO watch_sessions (
                user_id, room_id, video_id, source_type, external_video_id,
                video_title_snapshot, room_title_snapshot, watched_seconds, session_date, completed
-             ) VALUES (?, ?, ?, 'uploaded', NULL, ?, ?, ?, CURDATE(), ?)`,
+             ) VALUES (?, ?, ?, 'uploaded', NULL, ?, ?, ?, ?, ?)`,
             [
               req.user.id,
               effectiveRoomId,
@@ -560,6 +563,7 @@ export const saveWatchProgress = async (req, res) => {
               String(video.title || '').slice(0, 255) || null,
               String(video.room_title || '').slice(0, 150) || null,
               delta,
+              istDate,
               completedFlag,
             ]
           );

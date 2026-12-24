@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import db from '../config/db.js';
 import { env } from '../config/env.js';
 import { verifyStreamToken } from '../utils/helpers.js';
+import { trackDailyActiveUser } from '../services/analyticsService.js';
 
 /**
  * Extracts API authentication token strictly from the Authorization Bearer header.
@@ -71,6 +72,7 @@ export const protect = async (req, res, next) => {
     }
 
     req.user = user;
+    trackDailyActiveUser(user.id);
     return next();
   } catch {
     return res.status(401).json({
@@ -126,6 +128,7 @@ export const protectVideoStream = async (req, res, next) => {
     }
 
     req.user = user;
+    trackDailyActiveUser(user.id);
     return next();
   } catch {
     return res.status(401).json({

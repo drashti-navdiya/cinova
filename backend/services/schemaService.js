@@ -602,4 +602,26 @@ export const ensureUpgradeSchema = async () => {
       CONSTRAINT fk_ws_video FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE SET NULL
     ) ENGINE=InnoDB
   `);
+
+  // 9g. Platform Analytics Events (tracks logins, DAU, joins/leaves, playlist & poll actions in Asia/Kolkata)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS analytics_events (
+      id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      event_type VARCHAR(50) NOT NULL,
+      user_id INT UNSIGNED DEFAULT NULL,
+      room_id INT UNSIGNED DEFAULT NULL,
+      entity_id VARCHAR(100) DEFAULT NULL,
+      dedup_key VARCHAR(160) DEFAULT NULL,
+      metadata_json TEXT DEFAULT NULL,
+      event_date DATE NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_analytics_dedup (dedup_key),
+      INDEX idx_ae_date_type (event_date, event_type),
+      INDEX idx_ae_type_created (event_type, created_at),
+      INDEX idx_ae_user_date (user_id, event_date),
+      INDEX idx_ae_room (room_id),
+      CONSTRAINT fk_ae_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+      CONSTRAINT fk_ae_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB
+  `);
 };

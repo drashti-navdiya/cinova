@@ -6,20 +6,19 @@ export default function BrandLogo({
   showTagline = false,
 }) {
   const sizes = {
-    sm: { box: 'h-10 w-10', title: 'text-lg', sub: 'text-[9px]' },
-    md: { box: 'h-12 w-12', title: 'text-xl', sub: 'text-[9px]' },
-    lg: { box: 'h-16 w-16', title: 'text-2xl', sub: 'text-[10px]' },
-    xl: { box: 'h-24 w-24', title: 'text-3xl', sub: 'text-[11px]' },
+    sm: { box: 'h-9 w-9', title: 'text-base', sub: 'text-[9px]' },
+    md: { box: 'h-11 w-11', title: 'text-lg', sub: 'text-[9px]' },
+    lg: { box: 'h-14 w-14', title: 'text-2xl', sub: 'text-[10px]' },
+    xl: { box: 'h-20 w-20', title: 'text-3xl', sub: 'text-[11px]' },
   };
   const s = sizes[size] || sizes.md;
 
   return (
-    <span className="group inline-flex items-center gap-3 select-none">
-      <span className={`relative flex ${s.box} shrink-0 items-center justify-center`}>
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 rounded-full border border-[#263449] bg-[#050B18]"
-        />
+    <span className="group inline-flex items-center gap-2.5 select-none">
+      {/* Matte charcoal badge keeps the white CINOVA emblem crisp in both dark & light themes */}
+      <span
+        className={`relative flex ${s.box} shrink-0 items-center justify-center rounded-full border border-cinova-border bg-[#141414]`}
+      >
         <img
           src={CINEMA_IMAGES.cinovaLogo}
           alt="CINOVA SyncWorld Logo"
@@ -29,13 +28,13 @@ export default function BrandLogo({
 
       {showWordmark && (
         <span className="flex flex-col leading-none">
-          <span className={`font-display ${s.title} font-bold tracking-wider text-white`}>
+          <span className={`font-display ${s.title} font-bold tracking-[0.14em] text-cinova-text`}>
             CIN
-            <span className="text-[#00B7FF]">OVA</span>
+            <span className="text-cinova-gold-text">OVA</span>
           </span>
           {showTagline && (
             <span
-              className={`mt-1 ${s.sub} font-semibold uppercase tracking-[0.26em] text-[#A1AAB8]`}
+              className={`mt-1 ${s.sub} font-medium uppercase tracking-[0.24em] text-cinova-secondary-text`}
             >
               SyncWorld
             </span>

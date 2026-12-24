@@ -4,18 +4,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#070B14" />
-  <title>CINOVA — SyncWorld · Different Screens. Same Madness.</title>
+  <meta name="theme-color" content="#101010" />
+  <title>CINOVA — Watch Together, Elegantly Synchronized</title>
   <link rel="icon" type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23070B14'/%3E%3Ccircle cx='32' cy='32' r='24' fill='none' stroke='%23008CFF' stroke-width='2.5'/%3E%3Cpath d='M26 21l18 11-18 11V21z' fill='%2300D4FF'/%3E%3C/svg%3E" />
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23101010'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23C5A45D' stroke-width='2.2'/%3E%3Cpath d='M26 21l18 11-18 11V21z' fill='%23C5A45D'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('cinova-theme');
+        var theme = saved === 'light' ? 'light' : 'dark';
+        var root = document.documentElement;
+        root.classList.toggle('dark', theme === 'dark');
+        root.classList.toggle('light', theme === 'light');
+        root.setAttribute('data-theme', theme);
+        root.style.colorScheme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#101010' : '#F5F3ED');
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap"
     rel="stylesheet" />
 </head>
 
-<body class="bg-[#070B14] text-white antialiased selection:bg-[#008CFF] selection:text-white">
+<body class="bg-cinova-bg text-cinova-text antialiased selection:bg-[#C5A45D]/25 selection:text-cinova-text">
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>

@@ -3,20 +3,20 @@ import { Link } from 'react-router-dom';
 
 export default function DmcaPolicyPage() {
   return (
-    <div className="min-h-full bg-[#070B14] px-4 py-10 text-white sm:px-6">
-      <article className="mx-auto max-w-3xl rounded-2xl border border-[#263449] bg-[#101827] p-6 sm:p-10">
-        <div className="mb-6 border-b border-[#1B263B] pb-6">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#050B18] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#00D4FF]">
+    <div className="min-h-full bg-cinova-bg px-4 py-10 text-cinova-text sm:px-6">
+      <article className="mx-auto max-w-3xl rounded-2xl border border-cinova-border bg-cinova-card p-6 sm:p-10">
+        <div className="mb-6 border-b border-cinova-border-subtle pb-6">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-cinova-border bg-cinova-secondary px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-cinova-gold-text">
             <Copyright className="h-3.5 w-3.5" />
             Legal
           </div>
-          <h1 className="font-display text-3xl font-bold text-white">Copyright &amp; DMCA Policy</h1>
-          <p className="mt-2 text-xs text-[#8896AB]">Last updated: December 20, 2026</p>
+          <h1 className="font-display text-3xl font-bold text-cinova-text">Copyright &amp; DMCA Policy</h1>
+          <p className="mt-2 text-xs text-cinova-muted">Last updated: December 20, 2026</p>
         </div>
 
-        <div className="space-y-6 text-sm leading-relaxed text-[#B0BAC9]">
+        <div className="space-y-6 text-sm leading-relaxed text-cinova-secondary-text">
           <section>
-            <h2 className="font-display mb-2 text-lg font-bold text-white">1. Respect for Copyright</h2>
+            <h2 className="font-display mb-2 text-lg font-bold text-cinova-text">1. Respect for Copyright</h2>
             <p>
               CINOVA respects the intellectual property rights of creators, studios, and
               distributors. Users may only upload videos inside Private Rooms when they hold the
@@ -26,7 +26,7 @@ export default function DmcaPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-display mb-2 text-lg font-bold text-white">2. Submitting a Takedown Notice</h2>
+            <h2 className="font-display mb-2 text-lg font-bold text-cinova-text">2. Submitting a Takedown Notice</h2>
             <p>
               If you believe content hosted on CINOVA infringes your copyright, please notify the
               site administrator with:
@@ -47,7 +47,7 @@ export default function DmcaPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-display mb-2 text-lg font-bold text-white">3. Automatic File Expiry</h2>
+            <h2 className="font-display mb-2 text-lg font-bold text-cinova-text">3. Automatic File Expiry</h2>
             <p>
               CINOVA does not maintain a permanent public media library. Uploaded files exist only
               inside Private Rooms and expire automatically after the retention period (default: 7
@@ -56,7 +56,7 @@ export default function DmcaPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-display mb-2 text-lg font-bold text-white">4. Repeat Violations</h2>
+            <h2 className="font-display mb-2 text-lg font-bold text-cinova-text">4. Repeat Violations</h2>
             <p>
               Upon receiving a valid notice, administrators may remove the reported content, close
               the associated room, and deactivate accounts responsible for repeated copyright
@@ -65,13 +65,13 @@ export default function DmcaPolicyPage() {
           </section>
         </div>
 
-        <div className="mt-8 border-t border-[#1B263B] pt-5 text-xs text-[#8896AB]">
+        <div className="mt-8 border-t border-cinova-border-subtle pt-5 text-xs text-cinova-muted">
           See also:{' '}
-          <Link to="/terms" className="font-semibold text-[#00B7FF] hover:underline">
+          <Link to="/terms" className="font-semibold text-cinova-gold-text hover:underline">
             Terms of Service
           </Link>{' '}
           ·{' '}
-          <Link to="/privacy" className="font-semibold text-[#00B7FF] hover:underline">
+          <Link to="/privacy" className="font-semibold text-cinova-gold-text hover:underline">
             Privacy Policy
           </Link>
         </div>

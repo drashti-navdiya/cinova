@@ -39,32 +39,30 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-x-clip bg-[#070B14] px-4 py-8 text-white sm:py-12">
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] lg:grid-cols-12">
+    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-x-clip bg-cinova-bg px-4 py-8 text-cinova-text sm:py-12">
+      <div className="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-cinova-border bg-cinova-card lg:grid-cols-12">
         {/* Left Showcase */}
-        <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[#263449] bg-[#050B18] p-8 lg:col-span-5 lg:flex">
+        <div className="theater-scope relative hidden flex-col justify-between overflow-hidden border-r border-cinova-border bg-[#101010] p-8 lg:col-span-5 lg:flex">
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-cover bg-center grayscale opacity-20"
-            style={{ backgroundImage: `url(${CINEMA_IMAGES.electricCinema})` }}
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url(${CINEMA_IMAGES.heroScreeningRoom})` }}
           />
-          <div aria-hidden="true" className="absolute inset-0 bg-[#050B18]/80" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/75" />
 
           <div className="relative">
             <BrandLogo size="md" showTagline />
           </div>
 
           <div className="relative space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#263449] bg-[#131D2D] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
-              <Zap className="h-3 w-3 fill-current text-[#00D4FF]" />
-              SyncWorld Access
+            <span className="inline-flex items-center rounded-full border border-[#C5A45D]/40 bg-black/50 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-[#C5A45D]">
+              CINOVA Access
             </span>
-            <h2 className="font-display text-2xl font-bold leading-snug text-white">
-              Your Squad. Your Screen. Your Rules.
+            <h2 className="font-display text-2xl font-semibold leading-snug text-[#F5F3EE]">
+              Your screening room awaits.
             </h2>
-            <p className="text-xs leading-relaxed text-[#B0BAC9]">
-              Jump back into live watch rooms, accept direct invites, and pick up right where you
-              paused.
+            <p className="text-xs leading-relaxed text-[#AAA69C]">
+              Return to synchronized rooms, direct invites, and your personal Watch History.
             </p>
           </div>
         </div>
@@ -72,20 +70,20 @@ export default function LoginPage() {
         {/* Right Form Panel */}
         <div className="p-6 sm:p-10 lg:col-span-7">
           <div className="mb-7">
-            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
-              <LogIn className="h-6 w-6 text-[#00B7FF]" aria-hidden="true" />
+            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-cinova-border bg-cinova-elevated text-cinova-gold-text">
+              <LogIn className="h-6 w-6 text-cinova-gold-text" aria-hidden="true" />
             </div>
-            <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
+            <h1 className="font-display text-2xl font-bold text-cinova-text sm:text-3xl">
               Sign in to CINOVA
             </h1>
-            <p className="mt-1 text-sm text-[#B0BAC9]">
+            <p className="mt-1 text-sm text-cinova-secondary-text">
               Welcome back — enter your watch rooms and Watch History.
             </p>
           </div>
 
           {location.state?.from === '/rooms' && !error && (
-            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#008CFF]/45 bg-[#0B1A33] p-3.5 text-sm text-[#B0BAC9]">
-              <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-[#00D4FF]" />
+            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-cinova-gold/45 bg-cinova-gold-muted p-3.5 text-sm text-cinova-secondary-text">
+              <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-cinova-gold-text" />
               <span>Sign in or create an account to view and join Public Watch Rooms.</span>
             </div>
           )}
@@ -93,9 +91,9 @@ export default function LoginPage() {
           {error && (
             <div
               role="alert"
-              className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-500/45 bg-[#1c090c] p-3.5 text-sm text-red-200"
+              className="mb-5 flex items-start gap-2.5 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg p-3.5 text-sm text-cinova-danger"
             >
-              <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-red-400" />
+              <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-cinova-danger" />
               <span>{error}</span>
             </div>
           )}
@@ -104,14 +102,14 @@ export default function LoginPage() {
             <div>
               <label
                 htmlFor="login-email"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#B0BAC9]"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
               >
                 Email Address
               </label>
               <div className="relative">
                 <AssetSvgIcon
                   name="mail"
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8896AB]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cinova-muted"
                 />
                 <input
                   id="login-email"
@@ -130,13 +128,13 @@ export default function LoginPage() {
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label
                   htmlFor="login-password"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#B0BAC9]"
+                  className="block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
                 >
                   Password
                 </label>
                 <Link
                   to="/forgot-password"
-                  className="text-xs font-semibold text-[#00B7FF] transition-colors hover:text-white"
+                  className="text-xs font-semibold text-cinova-gold-text transition-colors hover:text-cinova-text"
                 >
                   Forgot password?
                 </Link>
@@ -144,7 +142,7 @@ export default function LoginPage() {
               <div className="relative">
                 <AssetSvgIcon
                   name="lock"
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8896AB]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cinova-muted"
                 />
                 <input
                   id="login-password"
@@ -159,7 +157,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#B0BAC9] transition-colors hover:bg-[#131D2D] hover:text-white"
+                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -176,12 +174,12 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-7 text-center text-sm text-[#B0BAC9]">
+          <p className="mt-7 text-center text-sm text-cinova-secondary-text">
             New to CINOVA?{' '}
             <Link
               to="/register"
               state={{ from: redirectTo }}
-              className="font-semibold text-[#00D4FF] transition-colors hover:text-white"
+              className="font-semibold text-cinova-gold-text transition-colors hover:text-cinova-text"
             >
               Create an account
             </Link>

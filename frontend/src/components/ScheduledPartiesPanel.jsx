@@ -75,56 +75,56 @@ const getLifecycleBadge = (status) => {
     case 'live':
       return {
         label: 'Live',
-        className: 'border-emerald-400/55 bg-emerald-500/20 text-emerald-300',
-        dotClass: 'bg-emerald-400 animate-pulse',
+        className: 'badge-success',
+        dotClass: 'bg-cinova-success animate-pulse',
       };
     case 'waiting_room':
       return {
         label: 'Waiting Room',
-        className: 'border-amber-400/55 bg-amber-500/20 text-amber-200',
-        dotClass: 'bg-amber-300 animate-pulse',
+        className: 'badge-warning',
+        dotClass: 'bg-cinova-warning animate-pulse',
       };
     case 'invitations_sent':
       return {
         label: 'Invitations Sent',
-        className: 'border-[#00B7FF]/45 bg-[#0B1A33] text-[#00D4FF]',
-        dotClass: 'bg-[#00D4FF]',
+        className: 'border-cinova-gold/45 bg-cinova-gold-muted text-cinova-gold',
+        dotClass: 'bg-cinova-gold',
       };
     case 'completed':
       return {
         label: 'Completed',
-        className: 'border-slate-500/45 bg-slate-500/15 text-slate-300',
-        dotClass: 'bg-slate-400',
+        className: 'border-cinova-border bg-cinova-elevated text-cinova-secondary-text',
+        dotClass: 'bg-cinova-muted',
       };
     case 'cancelled':
       return {
         label: 'Cancelled',
-        className: 'border-red-500/45 bg-[#1c090c] text-red-300',
-        dotClass: 'bg-red-400',
+        className: 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger',
+        dotClass: 'bg-cinova-danger',
       };
     case 'expired':
       return {
         label: 'Expired',
-        className: 'border-orange-500/45 bg-orange-950/50 text-orange-300',
-        dotClass: 'bg-orange-400',
+        className: 'badge-warning',
+        dotClass: 'bg-cinova-warning',
       };
     default:
       return {
         label: 'Scheduled',
-        className: 'border-[#008CFF]/45 bg-[#0B1A33] text-[#7DD3FC]',
-        dotClass: 'bg-[#008CFF]',
+        className: 'border-cinova-gold/45 bg-cinova-gold-muted text-cinova-gold',
+        dotClass: 'bg-cinova-gold',
       };
   }
 };
 
 const getRsvpBadge = (rsvp) => {
   if (rsvp === 'accepted') {
-    return { label: 'Accepted', className: 'border-emerald-500/45 bg-[#071f17] text-emerald-300' };
+    return { label: 'Accepted', className: 'border-cinova-success-border bg-cinova-success-bg text-cinova-success' };
   }
   if (rsvp === 'declined') {
-    return { label: 'Declined', className: 'border-red-500/45 bg-[#1f0a0c] text-red-300' };
+    return { label: 'Declined', className: 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger' };
   }
-  return { label: 'Pending', className: 'border-amber-500/40 bg-[#291b06] text-amber-200' };
+  return { label: 'Pending', className: 'border-cinova-warning-border bg-cinova-warning-bg text-cinova-warning' };
 };
 
 export default function ScheduledPartiesPanel({ buddies = [] }) {
@@ -455,22 +455,22 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
   return (
     <section
       id="scheduled-parties"
-      className="rounded-3xl border border-[#263449] bg-[#101827] p-5 sm:p-6"
+      className="rounded-3xl border border-cinova-border bg-cinova-card p-5 sm:p-6"
     >
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display flex items-center gap-2 text-lg font-extrabold text-white">
-            <Calendar className="h-5 w-5 text-[#00D4FF]" />
+          <h2 className="font-display flex items-center gap-2 text-lg font-extrabold text-cinova-text">
+            <Calendar className="h-5 w-5 text-cinova-gold" />
             Upcoming Watch Parties
           </h2>
-          <p className="mt-0.5 text-xs text-[#8896AB]">
+          <p className="mt-0.5 text-xs text-cinova-muted">
             Schedule movie nights (up to {MAX_CAPACITY} participants), invite friends, and get automated reminders.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[#263449] bg-[#050B18] p-0.5">
+          <div className="inline-flex rounded-xl border border-cinova-border bg-cinova-secondary p-0.5">
             {[
               { id: 'upcoming', label: 'Upcoming' },
               { id: 'past', label: 'Past' },
@@ -481,8 +481,8 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                 onClick={() => setScope(tab.id)}
                 className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition-colors ${
                   scope === tab.id
-                    ? 'bg-[#008CFF] text-white'
-                    : 'text-[#8896AB] hover:text-white'
+                    ? 'bg-cinova-gold text-cinova-on-gold'
+                    : 'text-cinova-muted hover:text-cinova-text'
                 }`}
               >
                 {tab.label}
@@ -508,8 +508,8 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
         <div
           className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
             notice.type === 'success'
-              ? 'border-emerald-500/45 bg-[#071f17] text-emerald-200'
-              : 'border-[#008CFF]/45 bg-[#0B1A33] text-[#7DD3FC]'
+              ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
+              : 'border-cinova-gold/45 bg-cinova-gold-muted text-cinova-gold'
           }`}
         >
           <span className="flex items-center gap-2">
@@ -523,9 +523,9 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
       )}
 
       {error && (
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-red-500/45 bg-[#1c090c] px-3.5 py-2.5 text-xs text-red-200">
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg px-3.5 py-2.5 text-xs text-cinova-danger">
           <span className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-cinova-danger" />
             {error}
           </span>
           <button type="button" onClick={() => setError('')} className="opacity-70 hover:opacity-100">
@@ -538,23 +538,23 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
       {showForm && (
         <form
           onSubmit={handleCreate}
-          className="animate-scale-pop mt-4 grid grid-cols-1 gap-3.5 rounded-2xl border border-[#008CFF]/50 bg-[#050B18] p-4 sm:grid-cols-2 sm:p-5"
+          className="animate-scale-pop mt-4 grid grid-cols-1 gap-3.5 rounded-2xl border border-cinova-gold/50 bg-cinova-secondary p-4 sm:grid-cols-2 sm:p-5"
         >
-          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#1B263B] pb-3">
+          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 border-b border-cinova-border-subtle pb-3">
             <div>
-              <h3 className="font-display text-sm font-bold text-white">Schedule a Watch Party</h3>
-              <p className="text-[11px] text-[#8896AB]">
+              <h3 className="font-display text-sm font-bold text-cinova-text">Schedule a Watch Party</h3>
+              <p className="text-[11px] text-cinova-muted">
                 Times are saved in your timezone ({userTimezone}). Playback always stays paused until you press Play.
               </p>
             </div>
-            <span className="rounded-full border border-[#008CFF]/40 bg-[#0B1A33] px-2.5 py-1 text-[10px] font-bold text-[#00D4FF]">
+            <span className="rounded-full border border-cinova-gold/40 bg-cinova-gold-muted px-2.5 py-1 text-[10px] font-bold text-cinova-gold">
               Capacity: {invitedIds.length + 1} / {MAX_CAPACITY}
             </span>
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-[#B0BAC9]">
-              Watch Party Title <span className="text-red-400">*</span>
+            <label className="mb-1 block text-[11px] font-bold text-cinova-secondary-text">
+              Watch Party Title <span className="text-cinova-danger">*</span>
             </label>
             <input
               type="text"
@@ -568,8 +568,8 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-[#B0BAC9]">
-              Video Title <span className="text-red-400">*</span>
+            <label className="mb-1 block text-[11px] font-bold text-cinova-secondary-text">
+              Video Title <span className="text-cinova-danger">*</span>
             </label>
             <input
               type="text"
@@ -583,12 +583,12 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="mb-1 flex items-center justify-between text-[11px] font-bold text-[#B0BAC9]">
+            <label className="mb-1 flex items-center justify-between text-[11px] font-bold text-cinova-secondary-text">
               <span className="inline-flex items-center gap-1">
-                <Link2 className="h-3 w-3 text-[#00D4FF]" />
+                <Link2 className="h-3 w-3 text-cinova-gold" />
                 Video URL or Supported Source (optional)
               </span>
-              <span className="font-normal text-[#8896AB]">
+              <span className="font-normal text-cinova-muted">
                 YouTube syncs inside room; upload files after creating
               </span>
             </label>
@@ -604,9 +604,9 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                 className={`mt-1 text-[11px] ${
                   urlPreview.valid
                     ? urlPreview.platform?.embedSupported
-                      ? 'text-emerald-300'
-                      : 'text-amber-300'
-                    : 'text-red-300'
+                      ? 'text-cinova-success'
+                      : 'text-cinova-warning'
+                    : 'text-cinova-danger'
                 }`}
               >
                 {urlPreview.valid
@@ -619,8 +619,8 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-[#B0BAC9]">
-              Scheduled Date <span className="text-red-400">*</span>
+            <label className="mb-1 block text-[11px] font-bold text-cinova-secondary-text">
+              Scheduled Date <span className="text-cinova-danger">*</span>
             </label>
             <input
               type="date"
@@ -633,8 +633,8 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-[#B0BAC9]">
-              Scheduled Time <span className="text-red-400">*</span>
+            <label className="mb-1 block text-[11px] font-bold text-cinova-secondary-text">
+              Scheduled Time <span className="text-cinova-danger">*</span>
             </label>
             <input
               type="time"
@@ -646,7 +646,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-[11px] font-bold text-[#B0BAC9]">Description (optional)</label>
+            <label className="mb-1 block text-[11px] font-bold text-cinova-secondary-text">Description (optional)</label>
             <textarea
               rows={2}
               value={description}
@@ -658,7 +658,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-[#B0BAC9]">Category</label>
+            <label className="mb-1 block text-[11px] font-bold text-cinova-secondary-text">Category</label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -671,7 +671,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-[#B0BAC9]">Visibility</label>
+            <label className="mb-1 block text-[11px] font-bold text-cinova-secondary-text">Visibility</label>
             <div className="grid grid-cols-2 gap-2">
               {['private', 'public'].map((vis) => (
                 <button
@@ -680,8 +680,8 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                   onClick={() => setVisibility(vis)}
                   className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold capitalize transition-colors ${
                     visibility === vis
-                      ? 'border-[#00B7FF] bg-[#0B1A33] text-white'
-                      : 'border-[#263449] bg-[#101827] text-[#8896AB]'
+                      ? 'border-cinova-gold bg-cinova-gold-muted text-cinova-text'
+                      : 'border-cinova-border bg-cinova-card text-cinova-muted'
                   }`}
                 >
                   {vis === 'public' ? <Globe className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
@@ -692,9 +692,9 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
           </div>
 
           {/* Reminder Preferences */}
-          <div className="sm:col-span-2 rounded-xl border border-[#1B263B] bg-[#101827] p-3">
-            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-[#B0BAC9]">
-              <Bell className="h-3.5 w-3.5 text-[#00D4FF]" />
+          <div className="sm:col-span-2 rounded-xl border border-cinova-border-subtle bg-cinova-card p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-cinova-secondary-text">
+              <Bell className="h-3.5 w-3.5 text-cinova-gold" />
               Automated Reminder Preferences (sent to invited friends &amp; host)
             </p>
             <div className="flex flex-wrap gap-3 text-xs">
@@ -707,15 +707,15 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                   key={opt.key}
                   className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${
                     opt.checked
-                      ? 'border-[#008CFF]/60 bg-[#0B1A33] text-white'
-                      : 'border-[#263449] bg-[#050B18] text-[#8896AB]'
+                      ? 'border-cinova-gold/60 bg-cinova-gold-muted text-cinova-text'
+                      : 'border-cinova-border bg-cinova-secondary text-cinova-muted'
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={opt.checked}
                     onChange={(e) => opt.set(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-[#008CFF]"
+                    className="h-3.5 w-3.5 accent-[#C5A45D]"
                   />
                   <span>{opt.label}</span>
                 </label>
@@ -724,12 +724,12 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
           </div>
 
           {/* Friend Selection with Search & Selected Chips */}
-          <div className="sm:col-span-2 rounded-xl border border-[#1B263B] bg-[#101827] p-3">
+          <div className="sm:col-span-2 rounded-xl border border-cinova-border-subtle bg-cinova-card p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <label className="text-[11px] font-bold text-[#B0BAC9]">
+              <label className="text-[11px] font-bold text-cinova-secondary-text">
                 Select Friends to Invite ({invitedIds.length}/{MAX_INVITES} selected)
               </label>
-              <span className="text-[10px] text-[#8896AB]">
+              <span className="text-[10px] text-cinova-muted">
                 Max {MAX_CAPACITY} participants incl. you as host
               </span>
             </div>
@@ -742,7 +742,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                   return (
                     <span
                       key={uid}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#00D4FF]/60 bg-[#008CFF]/20 py-0.5 pl-1 pr-2 text-[11px] font-semibold text-white"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-cinova-gold/60 bg-cinova-gold/20 py-0.5 pl-1 pr-2 text-[11px] font-semibold text-cinova-gold"
                     >
                       <UserAvatar src={friend.avatar} name={friend.name} sizeClass="h-4 w-4" textClass="text-[8px]" />
                       {friend.name}
@@ -750,7 +750,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                         type="button"
                         onClick={() => toggleInvite(uid)}
                         aria-label={`Remove ${friend.name}`}
-                        className="rounded-full p-0.5 text-[#7DD3FC] hover:bg-white/10 hover:text-white"
+                        className="rounded-full p-0.5 text-cinova-gold hover-tint hover:text-cinova-text"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -761,13 +761,13 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
             )}
 
             {normalizedBuddies.length === 0 ? (
-              <p className="text-[11px] text-[#8896AB]">
+              <p className="text-[11px] text-cinova-muted">
                 No connected friends yet. You can still schedule now and share the room later!
               </p>
             ) : (
               <>
                 <div className="relative mb-2">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8896AB]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-cinova-muted" />
                   <input
                     type="text"
                     value={friendSearch}
@@ -788,26 +788,26 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                         onClick={() => toggleInvite(b.id)}
                         className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                           selected
-                            ? 'border-[#00D4FF] bg-[#0B1A33] text-white'
-                            : 'border-[#263449] bg-[#050B18] text-[#B0BAC9] hover:border-[#008CFF]'
+                            ? 'border-cinova-gold bg-cinova-gold-muted text-cinova-text'
+                            : 'border-cinova-border bg-cinova-secondary text-cinova-secondary-text hover:border-cinova-gold'
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <UserAvatar src={b.avatar} name={b.name} sizeClass="h-6 w-6" textClass="text-[9px]">
                             <span
-                              className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-[#050B18] ${
-                                b.is_online ? 'bg-emerald-400' : 'bg-slate-500'
+                              className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-cinova-secondary ${
+                                b.is_online ? 'bg-cinova-success' : 'bg-cinova-muted'
                               }`}
                             />
                           </UserAvatar>
                           <span className="truncate font-semibold">{b.name}</span>
                         </span>
-                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#00D4FF]" />}
+                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-cinova-gold" />}
                       </button>
                     );
                   })}
                   {filteredBuddies.length === 0 && (
-                    <p className="col-span-full py-2 text-center text-[11px] text-[#8896AB]">
+                    <p className="col-span-full py-2 text-center text-[11px] text-cinova-muted">
                       No friends match &quot;{friendSearch}&quot;.
                     </p>
                   )}
@@ -839,17 +839,17 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
       {/* Parties List */}
       <div className="mt-4">
         {loading ? (
-          <div className="flex items-center justify-center py-10 text-xs text-[#8896AB]">
-            <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#00D4FF]" />
+          <div className="flex items-center justify-center py-10 text-xs text-cinova-muted">
+            <Loader2 className="mr-2 h-4 w-4 animate-spin text-cinova-gold" />
             Loading watch parties...
           </div>
         ) : parties.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#263449] bg-[#050B18] p-8 text-center">
-            <Calendar className="mx-auto h-8 w-8 text-[#8896AB]/70" />
-            <p className="mt-2 text-sm font-semibold text-white">
+          <div className="rounded-2xl border border-dashed border-cinova-border bg-cinova-secondary p-8 text-center">
+            <Calendar className="mx-auto h-8 w-8 text-cinova-muted/70" />
+            <p className="mt-2 text-sm font-semibold text-cinova-text">
               {scope === 'upcoming' ? 'No upcoming watch parties yet' : 'No past watch parties yet'}
             </p>
-            <p className="mt-1 text-xs text-[#8896AB]">
+            <p className="mt-1 text-xs text-cinova-muted">
               {scope === 'upcoming'
                 ? 'Click Schedule Party above to invite friends and set automated reminders.'
                 : 'Completed, cancelled, and expired parties appear here.'}
@@ -872,10 +872,10 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                   key={p.id}
                   className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${
                     isLive
-                      ? 'border-emerald-500/55 bg-gradient-to-br from-[#071f17]/80 to-[#101827]'
+                      ? 'border-cinova-success-border bg-gradient-to-br from-[#071f17]/80 to-cinova-card'
                       : p.status === 'waiting_room'
-                        ? 'border-amber-500/45 bg-gradient-to-br from-[#291b06]/40 to-[#050B18]'
-                        : 'border-[#263449] bg-[#050B18] hover:border-[#008CFF]/60'
+                        ? 'border-cinova-warning-border bg-gradient-to-br from-[#291b06]/40 to-cinova-secondary'
+                        : 'border-cinova-border bg-cinova-secondary hover:border-cinova-gold/60'
                   }`}
                 >
                   <div>
@@ -897,20 +897,20 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                         )}
                       </div>
                       {!isTerminal && !isLive && (
-                        <span className="rounded-lg border border-[#1B263B] bg-[#101827] px-2 py-0.5 font-mono text-[10px] font-bold text-[#00D4FF]">
+                        <span className="rounded-lg border border-cinova-border-subtle bg-cinova-card px-2 py-0.5 font-mono text-[10px] font-bold text-cinova-gold">
                           {formatCountdown(p.scheduled_at_ms, nowMs)}
                         </span>
                       )}
                     </div>
 
                     {/* Title & Video */}
-                    <h3 className="mt-2.5 text-sm font-extrabold text-white">{p.title}</h3>
+                    <h3 className="mt-2.5 text-sm font-extrabold text-cinova-text">{p.title}</h3>
                     {p.video_title && (
-                      <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-[#7DD3FC]">
+                      <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-cinova-gold">
                         <Film className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{p.video_title}</span>
                         {p.platform_name && (
-                          <span className="shrink-0 rounded bg-[#0B1A33] px-1.5 py-0.5 text-[9px] font-bold text-[#00D4FF]">
+                          <span className="shrink-0 rounded bg-cinova-gold-muted px-1.5 py-0.5 text-[9px] font-bold text-cinova-gold">
                             {p.platform_name}
                           </span>
                         )}
@@ -920,23 +920,23 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                     {/* Host & Meta */}
                     <div className="mt-2.5 flex items-center gap-2">
                       <UserAvatar src={p.creator_avatar} name={p.creator_name} sizeClass="h-5 w-5" textClass="text-[9px]" />
-                      <span className="text-[11px] text-[#B0BAC9]">
-                        Hosted by <strong className="text-white">{p.is_creator ? 'You' : p.creator_name}</strong>
+                      <span className="text-[11px] text-cinova-secondary-text">
+                        Hosted by <strong className="text-cinova-text">{p.is_creator ? 'You' : p.creator_name}</strong>
                       </span>
-                      <span className="text-[#263449]">•</span>
-                      <span className="inline-flex items-center gap-1 text-[10px] text-[#8896AB]">
+                      <span className="text-[#34312A]">•</span>
+                      <span className="inline-flex items-center gap-1 text-[10px] text-cinova-muted">
                         {p.visibility === 'public' ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
                         {p.visibility}
                       </span>
                     </div>
 
-                    <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[11px] text-[#8896AB]">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[11px] text-cinova-muted">
                       <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3 text-[#00B7FF]" />
+                        <Clock className="h-3 w-3 text-cinova-gold" />
                         {formatLocalDateTime(p.scheduled_at_ms)}
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <Users className="h-3 w-3 text-[#00B7FF]" />
+                        <Users className="h-3 w-3 text-cinova-gold" />
                         {p.confirmed_participants}/{p.max_participants} confirmed
                       </span>
                       {p.room_status && (
@@ -946,12 +946,12 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                   </div>
 
                   {/* Actions */}
-                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#1B263B] pt-3">
+                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-cinova-border-subtle pt-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setDetailParty(p)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#263449] bg-[#101827] px-2.5 py-1.5 text-[11px] font-semibold text-[#B0BAC9] hover:border-[#008CFF] hover:text-white"
+                        className="inline-flex items-center gap-1 rounded-lg border border-cinova-border bg-cinova-card px-2.5 py-1.5 text-[11px] font-semibold text-cinova-secondary-text hover:border-cinova-gold hover:text-cinova-text"
                       >
                         <Eye className="h-3 w-3" />
                         Details
@@ -965,8 +965,8 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                             onClick={() => handleRsvp(p.id, 'accepted')}
                             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors disabled:opacity-50 ${
                               p.my_rsvp_status === 'accepted'
-                                ? 'border-emerald-500/55 bg-[#071f17] text-emerald-300'
-                                : 'border-[#263449] bg-[#101827] text-[#B0BAC9] hover:border-emerald-500/45 hover:text-emerald-200'
+                                ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
+                                : 'border-cinova-border bg-cinova-card text-cinova-secondary-text hover:border-cinova-success-border hover:text-cinova-success'
                             }`}
                           >
                             <Check className="h-3 w-3" />
@@ -978,8 +978,8 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                             onClick={() => handleRsvp(p.id, 'declined')}
                             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors disabled:opacity-50 ${
                               p.my_rsvp_status === 'declined'
-                                ? 'border-red-500/55 bg-[#1f0a0c] text-red-300'
-                                : 'border-[#263449] bg-[#101827] text-[#B0BAC9] hover:border-red-500/45 hover:text-red-200'
+                                ? 'badge-danger'
+                                : 'border-cinova-border bg-cinova-card text-cinova-secondary-text hover:border-cinova-danger-border hover:text-cinova-danger'
                             }`}
                           >
                             <X className="h-3 w-3" />
@@ -994,7 +994,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                             type="button"
                             onClick={() => openReschedule(p)}
                             title="Reschedule party"
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#263449] bg-[#101827] px-2.5 py-1.5 text-[11px] font-semibold text-[#B0BAC9] hover:border-[#008CFF] hover:text-white"
+                            className="inline-flex items-center gap-1 rounded-lg border border-cinova-border bg-cinova-card px-2.5 py-1.5 text-[11px] font-semibold text-cinova-secondary-text hover:border-cinova-gold hover:text-cinova-text"
                           >
                             <CalendarClock className="h-3 w-3" />
                             Reschedule
@@ -1003,7 +1003,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                             type="button"
                             onClick={() => setCancelConfirmParty(p)}
                             title="Cancel party"
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#263449] bg-[#101827] p-1.5 text-[#8896AB] hover:border-red-500/50 hover:text-red-300"
+                            className="inline-flex items-center gap-1 rounded-lg border border-cinova-border bg-cinova-card p-1.5 text-cinova-muted hover:border-cinova-danger-border hover:text-cinova-danger"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1018,7 +1018,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                             type="button"
                             disabled={busy}
                             onClick={() => handleStartParty(p)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/55 bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-xl border border-cinova-success-border bg-cinova-success px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-50"
                           >
                             <Radio className="h-3 w-3" />
                             Start
@@ -1052,9 +1052,9 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
       {detailParty && (
         <div
           onClick={(e) => { if (e.target === e.currentTarget) setDetailParty(null); }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
         >
-          <div className="animate-scale-pop max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6">
+          <div className="animate-scale-pop max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-cinova-border bg-cinova-card p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span
@@ -1062,11 +1062,11 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                 >
                   {getLifecycleBadge(detailParty.status).label}
                 </span>
-                <h3 className="font-display mt-2 text-lg font-extrabold text-white">
+                <h3 className="font-display mt-2 text-lg font-extrabold text-cinova-text">
                   {detailParty.title}
                 </h3>
                 {detailParty.video_title && (
-                  <p className="mt-0.5 text-xs font-medium text-[#7DD3FC]">
+                  <p className="mt-0.5 text-xs font-medium text-cinova-gold">
                     {detailParty.video_title}
                     {detailParty.platform_name ? ` · ${detailParty.platform_name}` : ''}
                   </p>
@@ -1075,36 +1075,36 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
               <button
                 type="button"
                 onClick={() => setDetailParty(null)}
-                className="rounded-lg p-1.5 text-[#8896AB] hover:bg-[#131D2D] hover:text-white"
+                className="rounded-lg p-1.5 text-cinova-muted hover:bg-cinova-elevated hover:text-cinova-text"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {detailParty.description && (
-              <p className="mt-3 rounded-xl border border-[#1B263B] bg-[#050B18] p-3 text-xs leading-relaxed text-[#B0BAC9]">
+              <p className="mt-3 rounded-xl border border-cinova-border-subtle bg-cinova-secondary p-3 text-xs leading-relaxed text-cinova-secondary-text">
                 {detailParty.description}
               </p>
             )}
 
             <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
-              <div className="rounded-xl border border-[#1B263B] bg-[#050B18] p-3">
-                <p className="text-[10px] font-bold uppercase text-[#8896AB]">When</p>
-                <p className="mt-1 font-semibold text-white">{formatLocalDateTime(detailParty.scheduled_at_ms)}</p>
+              <div className="rounded-xl border border-cinova-border-subtle bg-cinova-secondary p-3">
+                <p className="text-[10px] font-bold uppercase text-cinova-muted">When</p>
+                <p className="mt-1 font-semibold text-cinova-text">{formatLocalDateTime(detailParty.scheduled_at_ms)}</p>
               </div>
-              <div className="rounded-xl border border-[#1B263B] bg-[#050B18] p-3">
-                <p className="text-[10px] font-bold uppercase text-[#8896AB]">Capacity</p>
-                <p className="mt-1 font-semibold text-white">
+              <div className="rounded-xl border border-cinova-border-subtle bg-cinova-secondary p-3">
+                <p className="text-[10px] font-bold uppercase text-cinova-muted">Capacity</p>
+                <p className="mt-1 font-semibold text-cinova-text">
                   {detailParty.confirmed_participants} / {detailParty.max_participants} confirmed
                 </p>
               </div>
-              <div className="rounded-xl border border-[#1B263B] bg-[#050B18] p-3">
-                <p className="text-[10px] font-bold uppercase text-[#8896AB]">Host</p>
-                <p className="mt-1 font-semibold text-white">{detailParty.creator_name}</p>
+              <div className="rounded-xl border border-cinova-border-subtle bg-cinova-secondary p-3">
+                <p className="text-[10px] font-bold uppercase text-cinova-muted">Host</p>
+                <p className="mt-1 font-semibold text-cinova-text">{detailParty.creator_name}</p>
               </div>
-              <div className="rounded-xl border border-[#1B263B] bg-[#050B18] p-3">
-                <p className="text-[10px] font-bold uppercase text-[#8896AB]">Reminders</p>
-                <p className="mt-1 font-semibold text-white">
+              <div className="rounded-xl border border-cinova-border-subtle bg-cinova-secondary p-3">
+                <p className="text-[10px] font-bold uppercase text-cinova-muted">Reminders</p>
+                <p className="mt-1 font-semibold text-cinova-text">
                   {[
                     detailParty.remind_24h && '24h',
                     detailParty.remind_15m && '15m',
@@ -1117,16 +1117,16 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
             </div>
 
             <div className="mt-4">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#8896AB]">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-cinova-muted">
                 Participants &amp; Invitations
               </p>
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between rounded-xl border border-[#1B263B] bg-[#050B18] px-3 py-2">
+                <div className="flex items-center justify-between rounded-xl border border-cinova-border-subtle bg-cinova-secondary px-3 py-2">
                   <div className="flex items-center gap-2">
                     <UserAvatar src={detailParty.creator_avatar} name={detailParty.creator_name} sizeClass="h-6 w-6" textClass="text-[9px]" />
-                    <span className="text-xs font-semibold text-white">{detailParty.creator_name}</span>
+                    <span className="text-xs font-semibold text-cinova-text">{detailParty.creator_name}</span>
                   </div>
-                  <span className="rounded-full border border-[#008CFF]/45 bg-[#0B1A33] px-2 py-0.5 text-[10px] font-bold text-[#00D4FF]">
+                  <span className="rounded-full border border-cinova-gold/45 bg-cinova-gold-muted px-2 py-0.5 text-[10px] font-bold text-cinova-gold">
                     Host
                   </span>
                 </div>
@@ -1135,11 +1135,11 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                   return (
                     <div
                       key={inv.user_id}
-                      className="flex items-center justify-between rounded-xl border border-[#1B263B] bg-[#050B18] px-3 py-2"
+                      className="flex items-center justify-between rounded-xl border border-cinova-border-subtle bg-cinova-secondary px-3 py-2"
                     >
                       <div className="flex items-center gap-2">
                         <UserAvatar src={inv.avatar} name={inv.name} sizeClass="h-6 w-6" textClass="text-[9px]" />
-                        <span className="text-xs font-semibold text-white">{inv.name}</span>
+                        <span className="text-xs font-semibold text-cinova-text">{inv.name}</span>
                       </div>
                       <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.className}`}>
                         {badge.label}
@@ -1148,19 +1148,19 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                   );
                 })}
                 {(detailParty.invites || []).length === 0 && (
-                  <p className="text-xs text-[#8896AB]">No friends invited yet.</p>
+                  <p className="text-xs text-cinova-muted">No friends invited yet.</p>
                 )}
               </div>
             </div>
 
             {detailParty.is_creator && detailParty.status === 'live' && (
-              <div className="mt-5 flex justify-end border-t border-[#1B263B] pt-4">
+              <div className="mt-5 flex justify-end border-t border-cinova-border-subtle pt-4">
                 <button
                   type="button"
                   onClick={() => handleCompleteParty(detailParty.id)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#263449] bg-[#131D2D] px-4 py-2 text-xs font-bold text-white hover:border-[#008CFF]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-4 py-2 text-xs font-bold text-cinova-text hover:border-cinova-gold"
                 >
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  <CheckCircle2 className="h-4 w-4 text-cinova-success" />
                   Mark as Completed
                 </button>
               </div>
@@ -1173,24 +1173,24 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
       {rescheduleTarget && (
         <div
           onClick={(e) => { if (e.target === e.currentTarget && !rescheduling) setRescheduleTarget(null); }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
         >
           <form
             onSubmit={handleRescheduleSubmit}
-            className="animate-scale-pop w-full max-w-md space-y-3.5 rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6"
+            className="animate-scale-pop w-full max-w-md space-y-3.5 rounded-2xl border border-cinova-border bg-cinova-card p-5 sm:p-6"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-white">Reschedule Watch Party</h3>
+              <h3 className="font-display text-base font-bold text-cinova-text">Reschedule Watch Party</h3>
               <button
                 type="button"
                 onClick={() => setRescheduleTarget(null)}
-                className="rounded-lg p-1 text-[#8896AB] hover:text-white"
+                className="rounded-lg p-1 text-cinova-muted hover:text-cinova-text"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-bold text-[#B0BAC9]">Title</label>
+              <label className="mb-1 block text-[11px] font-bold text-cinova-secondary-text">Title</label>
               <input
                 type="text"
                 value={rescheduleTitle}
@@ -1200,7 +1200,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-[#B0BAC9]">New Date</label>
+                <label className="mb-1 block text-[11px] font-bold text-cinova-secondary-text">New Date</label>
                 <input
                   type="date"
                   required
@@ -1211,7 +1211,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-[#B0BAC9]">New Time</label>
+                <label className="mb-1 block text-[11px] font-bold text-cinova-secondary-text">New Time</label>
                 <input
                   type="time"
                   required
@@ -1222,7 +1222,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-bold text-[#B0BAC9]">Description</label>
+              <label className="mb-1 block text-[11px] font-bold text-cinova-secondary-text">Description</label>
               <textarea
                 rows={2}
                 value={rescheduleDesc}
@@ -1255,17 +1255,17 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
       {cancelConfirmParty && (
         <div
           onClick={(e) => { if (e.target === e.currentTarget) setCancelConfirmParty(null); }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
         >
-          <div className="animate-scale-pop w-full max-w-sm rounded-2xl border border-[#263449] bg-[#101827] p-6">
+          <div className="animate-scale-pop w-full max-w-sm rounded-2xl border border-cinova-border bg-cinova-card p-6">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-500/45 bg-[#1c090c] text-red-300">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger">
                 <XCircle className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-display text-base font-bold text-white">Cancel Watch Party?</h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#A1AAB8]">
-                  Cancel <strong className="text-white">{cancelConfirmParty.title}</strong>? All invited participants will be notified and reminders will be stopped.
+                <h3 className="font-display text-base font-bold text-cinova-text">Cancel Watch Party?</h3>
+                <p className="mt-1 text-xs leading-relaxed text-cinova-secondary-text">
+                  Cancel <strong className="text-cinova-text">{cancelConfirmParty.title}</strong>? All invited participants will be notified and reminders will be stopped.
                 </p>
               </div>
             </div>
@@ -1281,7 +1281,7 @@ export default function ScheduledPartiesPanel({ buddies = [] }) {
                 type="button"
                 disabled={busyPartyId === cancelConfirmParty.id}
                 onClick={handleConfirmCancel}
-                className="rounded-xl border border-red-500/50 bg-red-700 px-4 py-2 text-xs font-bold text-white hover:bg-red-600 disabled:opacity-50"
+                className="rounded-xl border border-cinova-danger-border bg-cinova-danger px-4 py-2 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
               >
                 Cancel Party
               </button>

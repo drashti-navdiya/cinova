@@ -45,13 +45,13 @@ export default function BuddyToastOverlay() {
         return (
           <div
             key={`invite-${invite.id}`}
-            className="surface-panel animate-scale-pop pointer-events-auto relative overflow-hidden rounded-2xl border-[#263449] p-4"
+            className="surface-popover animate-scale-pop pointer-events-auto relative overflow-hidden rounded-xl p-4"
           >
-            <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-[#0066FF] via-[#008CFF] to-[#00D4FF]" />
+            <div className="absolute inset-x-0 top-0 h-0.5 bg-cinova-gold" />
 
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#263449] bg-[#131D2D] text-xs font-bold text-white">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-cinova-border bg-cinova-elevated text-xs font-bold text-cinova-text">
                   {invite.sender_avatar ? (
                     <img
                       src={invite.sender_avatar}
@@ -63,11 +63,11 @@ export default function BuddyToastOverlay() {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#00D4FF]">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cinova-gold-text">
                     <Clapperboard className="h-3 w-3" />
                     Squad Room Drop
                   </p>
-                  <p className="truncate text-sm font-semibold text-white">
+                  <p className="truncate text-sm font-semibold text-cinova-text">
                     {invite.sender_name} summoned you
                   </p>
                 </div>
@@ -75,7 +75,7 @@ export default function BuddyToastOverlay() {
 
               <button
                 onClick={() => dismissInvitePopup(invite.id)}
-                className="rounded-lg p-1 text-[#A1AAB8] transition hover:bg-[#131D2D] hover:text-white"
+                className="rounded-lg p-1 text-cinova-secondary-text transition hover:bg-cinova-elevated hover:text-cinova-text"
                 title="Minimize"
               >
                 <X className="h-4 w-4" />
@@ -83,14 +83,14 @@ export default function BuddyToastOverlay() {
             </div>
 
             <div className="surface-inset mt-3 rounded-xl px-3 py-2.5">
-              <p className="truncate text-xs font-semibold text-white">{invite.room_title}</p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#A1AAB8]">
-                <Users className="h-3 w-3 text-[#00B7FF]" />
+              <p className="truncate text-xs font-semibold text-cinova-text">{invite.room_title}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-cinova-secondary-text">
+                <Users className="h-3 w-3 text-cinova-gold-text" />
                 {invite.active_member_count} in room · Instant entry
               </p>
             </div>
 
-            {inviteError && <p className="mt-2 text-xs text-red-300">{inviteError}</p>}
+            {inviteError && <p className="mt-2 text-xs text-cinova-danger">{inviteError}</p>}
 
             <div className="mt-3 flex items-center gap-2">
               <button
@@ -121,16 +121,16 @@ export default function BuddyToastOverlay() {
               dismissLiveAlert();
               openNotification(liveAlert);
             }}
-            className="surface-panel animate-scale-pop pointer-events-auto flex cursor-pointer items-start justify-between gap-3 rounded-2xl border-[#008CFF]/60 p-3.5 transition-colors hover:border-[#00B7FF]"
+            className="surface-panel animate-scale-pop pointer-events-auto flex cursor-pointer items-start justify-between gap-3 rounded-2xl border-cinova-gold/60 p-3.5 transition-colors hover:border-cinova-gold"
           >
             <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-[#008CFF]/50 bg-[#0B1A33] text-[#00D4FF]">
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-cinova-gold/50 bg-cinova-gold-muted text-cinova-gold-text">
                 <Bell className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-white">{liveAlert.title}</p>
-                <p className="mt-0.5 text-xs text-[#A1AAB8]">{liveAlert.message}</p>
-                <span className="mt-1 inline-block text-[11px] font-semibold text-[#00D4FF]">
+                <p className="text-xs font-semibold text-cinova-text">{liveAlert.title}</p>
+                <p className="mt-0.5 text-xs text-cinova-secondary-text">{liveAlert.message}</p>
+                <span className="mt-1 inline-block text-[11px] font-semibold text-cinova-gold-text">
                   Tap to view →
                 </span>
               </div>
@@ -142,7 +142,7 @@ export default function BuddyToastOverlay() {
                 dismissLiveAlert();
               }}
               aria-label="Dismiss notification"
-              className="rounded-lg p-1 text-[#A1AAB8] transition hover:bg-[#131D2D] hover:text-white"
+              className="rounded-lg p-1 text-cinova-secondary-text transition hover:bg-cinova-elevated hover:text-cinova-text"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -156,7 +156,7 @@ export default function BuddyToastOverlay() {
           className="surface-panel animate-scale-pop pointer-events-auto flex items-start justify-between gap-3 rounded-2xl p-3.5"
         >
           <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-[#008CFF]/50 bg-[#0B1A33] text-[#00D4FF]">
+            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-cinova-gold/50 bg-cinova-gold-muted text-cinova-gold-text">
               {toast.type === 'buddy_request' ? (
                 <UserPlus className="h-4 w-4" />
               ) : (
@@ -164,13 +164,13 @@ export default function BuddyToastOverlay() {
               )}
             </span>
             <div>
-              <p className="text-xs font-semibold text-white">{toast.title}</p>
-              <p className="mt-0.5 text-xs text-[#A1AAB8]">{toast.message}</p>
+              <p className="text-xs font-semibold text-cinova-text">{toast.title}</p>
+              <p className="mt-0.5 text-xs text-cinova-secondary-text">{toast.message}</p>
               {toast.type === 'buddy_request' && (
                 <Link
                   to="/buddies"
                   onClick={() => dismissToast(toast.id)}
-                  className="mt-1.5 inline-block text-[11px] font-semibold text-[#00D4FF] hover:text-white"
+                  className="mt-1.5 inline-block text-[11px] font-semibold text-cinova-gold-text hover:text-cinova-text"
                 >
                   Review in Squad →
                 </Link>
@@ -179,7 +179,7 @@ export default function BuddyToastOverlay() {
           </div>
           <button
             onClick={() => dismissToast(toast.id)}
-            className="rounded-lg p-1 text-[#A1AAB8] transition hover:bg-[#131D2D] hover:text-white"
+            className="rounded-lg p-1 text-cinova-secondary-text transition hover:bg-cinova-elevated hover:text-cinova-text"
           >
             <X className="h-3.5 w-3.5" />
           </button>

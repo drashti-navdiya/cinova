@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { BuddyProvider } from './context/BuddyContext';
 import { NotificationProvider } from './context/NotificationContext';
 import { CallProvider } from './context/CallContext';
@@ -88,7 +89,7 @@ function AppShell() {
   }, [location.pathname, location.search]);
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-[#070B14] text-white">
+    <div className="relative flex min-h-screen flex-col bg-cinova-bg text-cinova-text">
       <ScrollManager />
       <Navbar />
       <BuddyToastOverlay />
@@ -192,16 +193,18 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <NotificationProvider>
-          <BuddyProvider>
-            <CallProvider>
-              <AppShell />
-            </CallProvider>
-          </BuddyProvider>
-        </NotificationProvider>
-      </BrowserRouter>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <NotificationProvider>
+            <BuddyProvider>
+              <CallProvider>
+                <AppShell />
+              </CallProvider>
+            </BuddyProvider>
+          </NotificationProvider>
+        </BrowserRouter>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

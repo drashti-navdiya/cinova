@@ -39,14 +39,14 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-[#070B14] px-4 py-10 text-white">
-      <div className="w-full max-w-md rounded-2xl border border-[#263449] bg-[#101827] p-6 sm:p-8">
+    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-cinova-bg px-4 py-10 text-cinova-text">
+      <div className="w-full max-w-md rounded-2xl border border-cinova-border bg-cinova-card p-6 sm:p-8">
         <div className="mb-6">
-          <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
+          <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-cinova-border bg-cinova-elevated text-cinova-gold-text">
             <Mail className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h1 className="font-display text-2xl font-bold text-white">Forgot password?</h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#B0BAC9]">
+          <h1 className="font-display text-2xl font-bold text-cinova-text">Forgot password?</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-cinova-secondary-text">
             Enter the email address linked to your CINOVA account and we’ll prepare a password
             reset link.
           </p>
@@ -55,9 +55,9 @@ export default function ForgotPasswordPage() {
         {error && (
           <div
             role="alert"
-            className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-500/45 bg-[#1c090c] p-3.5 text-xs text-red-200 sm:text-sm"
+            className="mb-4 flex items-start gap-2.5 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg p-3.5 text-xs text-cinova-danger sm:text-sm"
           >
-            <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-red-400" />
+            <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-cinova-danger" />
             <span>{error}</span>
           </div>
         )}
@@ -67,8 +67,8 @@ export default function ForgotPasswordPage() {
             role="status"
             className={`mb-4 flex items-start gap-2.5 rounded-xl border p-3.5 text-xs sm:text-sm ${
               result.emailConfigured
-                ? 'border-emerald-500/45 bg-[#071f17] text-emerald-200'
-                : 'border-amber-500/45 bg-[#291b06] text-amber-100'
+                ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
+                : 'border-cinova-warning-border bg-cinova-warning-bg text-amber-100'
             }`}
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
@@ -80,7 +80,7 @@ export default function ForgotPasswordPage() {
           <div>
             <label
               htmlFor="forgot-email"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#B0BAC9]"
+              className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
             >
               Email Address
             </label>
@@ -105,10 +105,10 @@ export default function ForgotPasswordPage() {
           </button>
         </form>
 
-        <div className="mt-6 border-t border-[#1B263B] pt-4 text-center">
+        <div className="mt-6 border-t border-cinova-border-subtle pt-4 text-center">
           <Link
             to="/login"
-            className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-[#00B7FF] hover:text-white"
+            className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-cinova-gold-text hover:text-cinova-text"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to Sign In

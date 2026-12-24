@@ -10,9 +10,9 @@ export const STREAMING_PLATFORMS = [
     limitationMessage:
       'YouTube supports synchronized in-room playback (play, pause, seek, and ±10s skip when the video creator allows embedding).',
     domains: ['youtube.com', 'youtu.be', 'youtube-nocookie.com'],
-    accentRing: 'hover:border-[#008CFF] hover:bg-[#101827]',
-    selectedRing: 'border-[#008CFF] bg-[#050B18]',
-    badgeClass: 'border-emerald-500/40 bg-[#071f17] text-emerald-300',
+    accentRing: 'hover:border-cinova-gold hover:bg-cinova-card',
+    selectedRing: 'border-cinova-gold bg-cinova-secondary',
+    badgeClass: 'border-cinova-success-border bg-cinova-success-bg text-cinova-success',
   },
   {
     id: 'jiohotstar',
@@ -25,9 +25,9 @@ export const STREAMING_PLATFORMS = [
     limitationMessage:
       'Other streaming services open separately on their official websites and cannot be synchronized by CINOVA.',
     domains: ['hotstar.com', 'jiohotstar.com', 'jiocinema.com'],
-    accentRing: 'hover:border-[#008CFF] hover:bg-[#101827]',
-    selectedRing: 'border-[#263449] bg-[#050B18]',
-    badgeClass: 'border-[#263449] bg-[#101827] text-[#A1AAB8]',
+    accentRing: 'hover:border-cinova-gold hover:bg-cinova-card',
+    selectedRing: 'border-cinova-border bg-cinova-secondary',
+    badgeClass: 'border-cinova-border bg-cinova-card text-cinova-secondary-text',
   },
   {
     id: 'primevideo',
@@ -40,9 +40,9 @@ export const STREAMING_PLATFORMS = [
     limitationMessage:
       'Other streaming services open separately on their official websites and cannot be synchronized by CINOVA.',
     domains: ['primevideo.com', 'amazon.com', 'amazon.in', 'amazon.co.uk', 'amazon.de', 'amazon.co.jp'],
-    accentRing: 'hover:border-[#008CFF] hover:bg-[#101827]',
-    selectedRing: 'border-[#263449] bg-[#050B18]',
-    badgeClass: 'border-[#263449] bg-[#101827] text-[#A1AAB8]',
+    accentRing: 'hover:border-cinova-gold hover:bg-cinova-card',
+    selectedRing: 'border-cinova-border bg-cinova-secondary',
+    badgeClass: 'border-cinova-border bg-cinova-card text-cinova-secondary-text',
   },
   {
     id: 'disneyplus',
@@ -55,9 +55,9 @@ export const STREAMING_PLATFORMS = [
     limitationMessage:
       'Other streaming services open separately on their official websites and cannot be synchronized by CINOVA.',
     domains: ['disneyplus.com'],
-    accentRing: 'hover:border-[#008CFF] hover:bg-[#101827]',
-    selectedRing: 'border-[#263449] bg-[#050B18]',
-    badgeClass: 'border-[#263449] bg-[#101827] text-[#A1AAB8]',
+    accentRing: 'hover:border-cinova-gold hover:bg-cinova-card',
+    selectedRing: 'border-cinova-border bg-cinova-secondary',
+    badgeClass: 'border-cinova-border bg-cinova-card text-cinova-secondary-text',
   },
   {
     id: 'sonyliv',
@@ -70,9 +70,9 @@ export const STREAMING_PLATFORMS = [
     limitationMessage:
       'Other streaming services open separately on their official websites and cannot be synchronized by CINOVA.',
     domains: ['sonyliv.com'],
-    accentRing: 'hover:border-[#008CFF] hover:bg-[#101827]',
-    selectedRing: 'border-[#263449] bg-[#050B18]',
-    badgeClass: 'border-[#263449] bg-[#101827] text-[#A1AAB8]',
+    accentRing: 'hover:border-cinova-gold hover:bg-cinova-card',
+    selectedRing: 'border-cinova-border bg-cinova-secondary',
+    badgeClass: 'border-cinova-border bg-cinova-card text-cinova-secondary-text',
   },
   {
     id: 'zee5',
@@ -85,9 +85,9 @@ export const STREAMING_PLATFORMS = [
     limitationMessage:
       'Other streaming services open separately on their official websites and cannot be synchronized by CINOVA.',
     domains: ['zee5.com'],
-    accentRing: 'hover:border-[#008CFF] hover:bg-[#101827]',
-    selectedRing: 'border-[#263449] bg-[#050B18]',
-    badgeClass: 'border-[#263449] bg-[#101827] text-[#A1AAB8]',
+    accentRing: 'hover:border-cinova-gold hover:bg-cinova-card',
+    selectedRing: 'border-cinova-border bg-cinova-secondary',
+    badgeClass: 'border-cinova-border bg-cinova-card text-cinova-secondary-text',
   },
 ];
 

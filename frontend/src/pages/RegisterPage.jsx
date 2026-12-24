@@ -17,7 +17,7 @@ import AvatarPicker from '../components/AvatarPicker';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function getPasswordStrength(value) {
-  if (!value) return { score: 0, label: '', barClass: 'bg-[#263449]', textClass: 'text-[#A1AAB8]' };
+  if (!value) return { score: 0, label: '', barClass: 'bg-cinova-border', textClass: 'text-cinova-secondary-text' };
   let score = 0;
   if (value.length >= 6) score += 1;
   if (value.length >= 10) score += 1;
@@ -25,15 +25,15 @@ function getPasswordStrength(value) {
   if (/\d/.test(value) || /[^A-Za-z0-9]/.test(value)) score += 1;
 
   if (value.length < 8) {
-    return { score: 1, label: 'Too short (min 8 characters)', barClass: 'bg-red-500', textClass: 'text-red-300' };
+    return { score: 1, label: 'Too short (min 8 characters)', barClass: 'bg-cinova-danger', textClass: 'text-cinova-danger' };
   }
   if (score <= 2) {
-    return { score: 2, label: 'Fair', barClass: 'bg-amber-400', textClass: 'text-amber-300' };
+    return { score: 2, label: 'Fair', barClass: 'bg-cinova-warning', textClass: 'text-cinova-warning' };
   }
   if (score === 3) {
-    return { score: 3, label: 'Good', barClass: 'bg-[#00B7FF]', textClass: 'text-[#00B7FF]' };
+    return { score: 3, label: 'Good', barClass: 'bg-cinova-gold', textClass: 'text-cinova-gold-text' };
   }
-  return { score: 4, label: 'Strong', barClass: 'bg-emerald-400', textClass: 'text-emerald-300' };
+  return { score: 4, label: 'Strong', barClass: 'bg-cinova-success', textClass: 'text-cinova-success' };
 }
 
 export default function RegisterPage() {
@@ -121,31 +121,31 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-x-clip bg-[#070B14] px-4 py-8 text-[#FFFFFF] sm:px-6 sm:py-12">
-      <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] lg:grid-cols-12">
+    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-x-clip bg-cinova-bg px-4 py-8 text-cinova-text sm:px-6 sm:py-12">
+      <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-cinova-border bg-cinova-card lg:grid-cols-12">
         {/* Left Branding Panel (compact banner on mobile/tablet, full split column on desktop) */}
-        <div className="relative flex flex-col justify-between gap-6 overflow-hidden border-b border-[#263449] bg-[#050B18] p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r lg:p-9">
+        <div className="relative flex flex-col justify-between gap-6 overflow-hidden border-b border-cinova-border bg-cinova-secondary p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r lg:p-9">
           <div
             aria-hidden="true"
             className="absolute inset-0 bg-cover bg-center opacity-25"
             style={{ backgroundImage: `url(${CINEMA_IMAGES.neonTheater})` }}
           />
-          <div aria-hidden="true" className="absolute inset-0 bg-[#050B18]/80" />
+          <div aria-hidden="true" className="absolute inset-0 bg-cinova-secondary/80" />
 
           <div className="relative">
             <BrandLogo size="md" showTagline />
           </div>
 
           <div className="relative space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#263449] bg-[#131D2D] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FFFFFF]">
-              <AssetSvgIcon name="video" className="h-3.5 w-3.5 text-[#00B7FF]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-cinova-border bg-cinova-elevated px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-cinova-text">
+              <AssetSvgIcon name="video" className="h-3.5 w-3.5 text-cinova-gold-text" />
               Up to 5 Private Seats
             </span>
-            <h2 className="font-display text-2xl font-bold leading-snug text-[#FFFFFF] sm:text-3xl">
+            <h2 className="font-display text-2xl font-bold leading-snug text-cinova-text sm:text-3xl">
               One Movie.{' '}
-              <span className="text-[#00D4FF]">Infinite Reactions.</span>
+              <span className="text-cinova-gold-text">Infinite Reactions.</span>
             </h2>
-            <p className="text-xs leading-relaxed text-[#A1AAB8] sm:text-sm">
+            <p className="text-xs leading-relaxed text-cinova-secondary-text sm:text-sm">
               Bring your friends together. Create private watch rooms, share videos and enjoy
               synchronized playback.
             </p>
@@ -155,20 +155,20 @@ export default function RegisterPage() {
         {/* Right Form Panel */}
         <div className="p-6 sm:p-8 lg:col-span-7 lg:p-10">
           <div className="mb-6">
-            <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
-              <AssetSvgIcon name="addfriend" className="h-5 w-5 text-[#00B7FF]" />
+            <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-cinova-border bg-cinova-elevated text-cinova-gold-text">
+              <AssetSvgIcon name="addfriend" className="h-5 w-5 text-cinova-gold-text" />
             </div>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-[#FFFFFF] sm:text-3xl">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-cinova-text sm:text-3xl">
               Claim your CINOVA pass
             </h1>
-            <p className="mt-1 text-sm text-[#A1AAB8]">
+            <p className="mt-1 text-sm text-cinova-secondary-text">
               Join private watch rooms with friends and family.
             </p>
           </div>
 
           {location.state?.from === '/rooms' && !error && (
-            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#008CFF]/45 bg-[#0B1A33] p-3.5 text-sm text-[#B0BAC9]">
-              <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-[#00D4FF]" />
+            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-cinova-gold/45 bg-cinova-gold-muted p-3.5 text-sm text-cinova-secondary-text">
+              <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-cinova-gold-text" />
               <span>Create a free account to browse and join Public Watch Rooms.</span>
             </div>
           )}
@@ -176,9 +176,9 @@ export default function RegisterPage() {
           {error && (
             <div
               role="alert"
-              className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-500/45 bg-[#1c090c] p-3.5 text-xs text-red-200 sm:text-sm"
+              className="mb-5 flex items-start gap-2.5 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg p-3.5 text-xs text-cinova-danger sm:text-sm"
             >
-              <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-red-400" />
+              <AssetSvgIcon name="info" className="mt-0.5 h-4 w-4 text-cinova-danger" />
               <span>{error}</span>
             </div>
           )}
@@ -186,9 +186,9 @@ export default function RegisterPage() {
           {successMsg && !error && (
             <div
               role="status"
-              className="mb-5 flex items-center gap-2.5 rounded-xl border border-emerald-500/45 bg-[#071f17] p-3.5 text-xs text-emerald-200 sm:text-sm"
+              className="mb-5 flex items-center gap-2.5 rounded-xl border border-cinova-success-border bg-cinova-success-bg p-3.5 text-xs text-cinova-success sm:text-sm"
             >
-              <AssetSvgIcon name="done" className="h-4 w-4 text-emerald-400" />
+              <AssetSvgIcon name="done" className="h-4 w-4 text-cinova-success" />
               <span>{successMsg}</span>
             </div>
           )}
@@ -198,14 +198,14 @@ export default function RegisterPage() {
             <div>
               <label
                 htmlFor="register-full-name"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
               >
                 Full Name
               </label>
               <div className="relative">
                 <AssetSvgIcon
                   name="personsingle"
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A1AAB8]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cinova-secondary-text"
                 />
                 <input
                   id="register-full-name"
@@ -219,15 +219,15 @@ export default function RegisterPage() {
                   }}
                   onBlur={() => setTouched((t) => ({ ...t, name: true }))}
                   placeholder="Alex Mercer"
-                  className={`h-11 w-full rounded-xl border bg-[#050B18] pl-10 pr-4 text-sm text-[#FFFFFF] placeholder:text-[#718096] transition-colors focus:outline-none ${
+                  className={`h-11 w-full rounded-xl border bg-cinova-secondary pl-10 pr-4 text-sm text-cinova-text placeholder:text-cinova-muted transition-colors focus:outline-none ${
                     nameInvalid
-                      ? 'border-red-500/60 focus:border-red-400'
-                      : 'border-[#263449] focus:border-[#00B7FF]'
+                      ? 'border-cinova-danger-border focus:border-cinova-danger'
+                      : 'border-cinova-border focus:border-cinova-gold'
                   }`}
                 />
               </div>
               {nameInvalid && (
-                <p className="mt-1 text-xs text-red-300">Please enter your full name.</p>
+                <p className="mt-1 text-xs text-cinova-danger">Please enter your full name.</p>
               )}
             </div>
 
@@ -235,14 +235,14 @@ export default function RegisterPage() {
             <div>
               <label
                 htmlFor="register-email"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
               >
                 Email Address
               </label>
               <div className="relative">
                 <AssetSvgIcon
                   name="mail"
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A1AAB8]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cinova-secondary-text"
                 />
                 <input
                   id="register-email"
@@ -256,15 +256,15 @@ export default function RegisterPage() {
                   }}
                   onBlur={() => setTouched((t) => ({ ...t, email: true }))}
                   placeholder="alex@example.com"
-                  className={`h-11 w-full rounded-xl border bg-[#050B18] pl-10 pr-4 text-sm text-[#FFFFFF] placeholder:text-[#718096] transition-colors focus:outline-none ${
+                  className={`h-11 w-full rounded-xl border bg-cinova-secondary pl-10 pr-4 text-sm text-cinova-text placeholder:text-cinova-muted transition-colors focus:outline-none ${
                     emailInvalid
-                      ? 'border-red-500/60 focus:border-red-400'
-                      : 'border-[#263449] focus:border-[#00B7FF]'
+                      ? 'border-cinova-danger-border focus:border-cinova-danger'
+                      : 'border-cinova-border focus:border-cinova-gold'
                   }`}
                 />
               </div>
               {emailInvalid && (
-                <p className="mt-1 text-xs text-red-300">
+                <p className="mt-1 text-xs text-cinova-danger">
                   Please enter a valid email address (e.g. alex@example.com).
                 </p>
               )}
@@ -275,14 +275,14 @@ export default function RegisterPage() {
               <div>
                 <label
                   htmlFor="register-password"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
                 >
                   Password
                 </label>
                 <div className="relative">
                   <AssetSvgIcon
                     name="lock"
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A1AAB8]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cinova-secondary-text"
                   />
                   <input
                     id="register-password"
@@ -297,16 +297,16 @@ export default function RegisterPage() {
                     }}
                     onBlur={() => setTouched((t) => ({ ...t, password: true }))}
                     placeholder="Minimum 8 characters"
-                    className={`h-11 w-full rounded-xl border bg-[#050B18] pl-10 pr-11 text-sm text-[#FFFFFF] placeholder:text-[#718096] transition-colors focus:outline-none ${
+                    className={`h-11 w-full rounded-xl border bg-cinova-secondary pl-10 pr-11 text-sm text-cinova-text placeholder:text-cinova-muted transition-colors focus:outline-none ${
                       passwordTooShort
-                        ? 'border-red-500/60 focus:border-red-400'
-                        : 'border-[#263449] focus:border-[#00B7FF]'
+                        ? 'border-cinova-danger-border focus:border-cinova-danger'
+                        : 'border-cinova-border focus:border-cinova-gold'
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#A1AAB8] transition-colors hover:bg-[#101827] hover:text-[#FFFFFF]"
+                    className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-cinova-secondary-text transition-colors hover:bg-cinova-card hover:text-cinova-text"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -320,7 +320,7 @@ export default function RegisterPage() {
                         <div
                           key={step}
                           className={`h-1 rounded-full transition-colors ${
-                            strength.score >= step ? strength.barClass : 'bg-[#1B263B]'
+                            strength.score >= step ? strength.barClass : 'bg-cinova-border-subtle'
                           }`}
                         />
                       ))}
@@ -330,21 +330,21 @@ export default function RegisterPage() {
                     </p>
                   </div>
                 ) : (
-                  <p className="mt-1.5 text-[11px] text-[#8896AB]">At least 8 characters</p>
+                  <p className="mt-1.5 text-[11px] text-cinova-muted">At least 8 characters</p>
                 )}
               </div>
 
               <div>
                 <label
                   htmlFor="register-confirm-password"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
                 >
                   Confirm Password
                 </label>
                 <div className="relative">
                   <AssetSvgIcon
                     name="lock"
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A1AAB8]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cinova-secondary-text"
                   />
                   <input
                     id="register-confirm-password"
@@ -358,18 +358,18 @@ export default function RegisterPage() {
                     }}
                     onBlur={() => setTouched((t) => ({ ...t, confirm: true }))}
                     placeholder="Re-enter password"
-                    className={`h-11 w-full rounded-xl border bg-[#050B18] pl-10 pr-11 text-sm text-[#FFFFFF] placeholder:text-[#718096] transition-colors focus:outline-none ${
+                    className={`h-11 w-full rounded-xl border bg-cinova-secondary pl-10 pr-11 text-sm text-cinova-text placeholder:text-cinova-muted transition-colors focus:outline-none ${
                       passwordsMismatch
-                        ? 'border-red-500/60 focus:border-red-400'
+                        ? 'border-cinova-danger-border focus:border-cinova-danger'
                         : passwordsMatch
-                        ? 'border-emerald-500/50 focus:border-emerald-400'
-                        : 'border-[#263449] focus:border-[#00B7FF]'
+                        ? 'border-cinova-success-border focus:border-cinova-success-border'
+                        : 'border-cinova-border focus:border-cinova-gold'
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#A1AAB8] transition-colors hover:bg-[#101827] hover:text-[#FFFFFF]"
+                    className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-cinova-secondary-text transition-colors hover:bg-cinova-card hover:text-cinova-text"
                     aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                   >
                     {showConfirmPassword ? (
@@ -381,13 +381,13 @@ export default function RegisterPage() {
                 </div>
 
                 {passwordsMismatch && (
-                  <p className="mt-1.5 text-[11px] font-medium text-red-300">
+                  <p className="mt-1.5 text-[11px] font-medium text-cinova-danger">
                     Passwords do not match.
                   </p>
                 )}
                 {passwordsMatch && (
-                  <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-emerald-300">
-                    <AssetSvgIcon name="done" className="h-3 w-3 text-emerald-300" />
+                  <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-cinova-success">
+                    <AssetSvgIcon name="done" className="h-3 w-3 text-cinova-success" />
                     Passwords match
                   </p>
                 )}
@@ -395,9 +395,9 @@ export default function RegisterPage() {
             </div>
 
             {/* Avatar Preview + Modal Selector */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#263449] bg-[#050B18] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cinova-border bg-cinova-secondary p-3.5">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#008CFF] bg-[#131D2D] text-xs font-bold text-[#FFFFFF]">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-cinova-gold bg-cinova-elevated text-xs font-bold text-cinova-text">
                   {avatar ? (
                     <img
                       src={avatar}
@@ -405,19 +405,19 @@ export default function RegisterPage() {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <AssetSvgIcon name="personsingle" className="h-5 w-5 text-[#00B7FF]" />
+                    <AssetSvgIcon name="personsingle" className="h-5 w-5 text-cinova-gold-text" />
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-xs font-bold text-[#FFFFFF]">
-                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#00B7FF]" />
+                  <p className="flex items-center gap-1.5 text-xs font-bold text-cinova-text">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-cinova-gold-text" />
                     <span>
                       {selectedAvatarMeta
                         ? `${selectedAvatarMeta.name} · ${selectedAvatarMeta.style}`
                         : 'Profile Avatar (Optional)'}
                     </span>
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#A1AAB8]">
+                  <p className="mt-0.5 text-[11px] text-cinova-secondary-text">
                     {avatar
                       ? 'Choose from 20 Gen-Z avatars or change anytime in Profile.'
                       : 'No avatar selected — your initials will be used instead.'}
@@ -428,9 +428,9 @@ export default function RegisterPage() {
               <button
                 type="button"
                 onClick={() => setAvatarModalOpen(true)}
-                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#263449] bg-[#131D2D] px-3.5 py-2 text-xs font-bold text-[#FFFFFF] transition-colors hover:border-[#008CFF] hover:bg-[#0B1A33]"
+                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-3.5 py-2 text-xs font-bold text-cinova-text transition-colors hover:border-cinova-gold hover:bg-cinova-gold-muted"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#00B7FF]" />
+                <Sparkles className="h-3.5 w-3.5 text-cinova-gold-text" />
                 <span>Choose Avatar</span>
               </button>
             </div>
@@ -447,30 +447,30 @@ export default function RegisterPage() {
                 </>
               ) : (
                 <>
-                  <AssetSvgIcon name="addfriend" className="h-4 w-4 text-[#FFFFFF]" />
+                  <AssetSvgIcon name="addfriend" className="h-4 w-4 text-cinova-text" />
                   <span>Create Account</span>
                 </>
               )}
             </button>
-            <p className="mt-3 text-center text-[11px] leading-relaxed text-[#8896AB]">
+            <p className="mt-3 text-center text-[11px] leading-relaxed text-cinova-muted">
               By creating an account, you agree to our{' '}
-              <Link to="/terms" className="font-semibold text-[#00B7FF] hover:underline">
+              <Link to="/terms" className="font-semibold text-cinova-gold-text hover:underline">
                 Terms of Service
               </Link>{' '}
               and{' '}
-              <Link to="/privacy" className="font-semibold text-[#00B7FF] hover:underline">
+              <Link to="/privacy" className="font-semibold text-cinova-gold-text hover:underline">
                 Privacy Policy
               </Link>
               .
             </p>
           </form>
 
-          <p className="mt-6 text-center text-sm text-[#A1AAB8]">
+          <p className="mt-6 text-center text-sm text-cinova-secondary-text">
             Already have an account?{' '}
             <Link
               to="/login"
               state={{ from: redirectTo }}
-              className="font-semibold text-[#00B7FF] transition-colors hover:text-[#FFFFFF]"
+              className="font-semibold text-cinova-gold-text transition-colors hover:text-cinova-text"
             >
               Sign in
             </Link>
@@ -484,24 +484,24 @@ export default function RegisterPage() {
           onClick={(e) => {
             if (e.target === e.currentTarget) setAvatarModalOpen(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="register-avatar-modal-title"
-            className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] p-5 sm:p-6"
+            className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-cinova-border bg-cinova-card p-5 sm:p-6"
           >
-            <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#263449] pb-3.5">
+            <div className="mb-4 flex items-center justify-between gap-3 border-b border-cinova-border pb-3.5">
               <div>
                 <h2
                   id="register-avatar-modal-title"
-                  className="font-display flex items-center gap-2 text-base font-bold text-[#FFFFFF] sm:text-lg"
+                  className="font-display flex items-center gap-2 text-base font-bold text-cinova-text sm:text-lg"
                 >
-                  <Sparkles className="h-4 w-4 text-[#00B7FF]" />
+                  <Sparkles className="h-4 w-4 text-cinova-gold-text" />
                   Choose Your CINOVA Avatar
                 </h2>
-                <p className="mt-0.5 text-xs text-[#A1AAB8]">
+                <p className="mt-0.5 text-xs text-cinova-secondary-text">
                   Pick from 20 Gen-Z avatars, hit Surprise Me, or leave blank to use initials.
                 </p>
               </div>
@@ -509,7 +509,7 @@ export default function RegisterPage() {
                 type="button"
                 onClick={() => setAvatarModalOpen(false)}
                 aria-label="Close avatar picker"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-[#FFFFFF]"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cinova-border bg-cinova-elevated text-cinova-secondary-text transition-colors hover:border-cinova-gold hover:text-cinova-text"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -519,7 +519,7 @@ export default function RegisterPage() {
               <AvatarPicker value={avatar} onChange={setAvatar} allowCustomUrl={false} />
             </div>
 
-            <div className="mt-4 flex shrink-0 items-center justify-end gap-2.5 border-t border-[#263449] pt-4">
+            <div className="mt-4 flex shrink-0 items-center justify-end gap-2.5 border-t border-cinova-border pt-4">
               <button
                 type="button"
                 onClick={() => setAvatarModalOpen(false)}

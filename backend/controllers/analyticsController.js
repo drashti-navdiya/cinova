@@ -1,447 +1,314 @@
 import db from '../config/db.js';
+import {
+  ANALYTICS_TIMEZONE,
+  addDaysToDateKey,
+  enumerateDateKeys,
+  formatDateKeyLabel,
+  getIstDateKey,
+  istRangeToUtcBounds,
+  sqlIstDate,
+} from '../services/analyticsService.js';
 
-const calcTrendPct = (current, previous) => {
-  const cur = Number(current || 0);
-  const prev = Number(previous || 0);
-  if (prev <= 0) return null; // Only return a trend indicator when historical data exists
-  return Math.round(((cur - prev) / prev) * 100);
-};
-
-/**
- * Returns comprehensive personal & watch-party analytics derived strictly
- * from actual database records (watch_history, watch_sessions,
- * scheduled_parties, room_members, call_sessions).
- */
-export const getPersonalAnalytics = async (req, res) => {
+const safeQuery = async (sql, params) => {
   try {
-    const userId = Number(req.user.id);
-
-    // 1. Watch History KPIs
-    const [summaryRows] = await db.query(
-      `SELECT
-         COALESCE(SUM(total_watch_seconds), 0) AS total_watch_seconds,
-         COUNT(*) AS videos_watched,
-         SUM(CASE WHEN is_completed = TRUE THEN 1 ELSE 0 END) AS videos_completed,
-         SUM(CASE WHEN source_type = 'youtube' OR external_video_id IS NOT NULL THEN 1 ELSE 0 END) AS youtube_videos,
-         SUM(CASE WHEN source_type != 'youtube' AND external_video_id IS NULL THEN 1 ELSE 0 END) AS uploaded_videos
-       FROM watch_history
-       WHERE user_id = ?`,
-      [userId]
-    );
-    const summary = summaryRows[0] || {};
-    const totalWatchSeconds = Number(summary.total_watch_seconds || 0);
-    const videosWatched = Number(summary.videos_watched || 0);
-    const videosCompleted = Number(summary.videos_completed || 0);
-    const youtubeVideos = Number(summary.youtube_videos || 0);
-    const uploadedVideos = Number(summary.uploaded_videos || 0);
-
-    // 2. Watch Sessions (daily / weekly / monthly + 14-day period-over-period trend)
-    let totalSessions = videosWatched;
-    let dailyActivity = [];
-    let weeklyActivity = [];
-    let watchTimeTrendPct = null;
-    try {
-      const [sessCountRows] = await db.query(
-        `SELECT COUNT(*) AS cnt FROM watch_sessions WHERE user_id = ?`,
-        [userId]
-      );
-      totalSessions = Math.max(Number(sessCountRows[0]?.cnt || 0), videosWatched);
-
-      const [periodRows] = await db.query(
-        `SELECT
-           COALESCE(SUM(CASE WHEN session_date >= DATE_SUB(CURDATE(), INTERVAL 13 DAY) THEN watched_seconds ELSE 0 END), 0) AS cur_seconds,
-           COALESCE(SUM(CASE WHEN session_date < DATE_SUB(CURDATE(), INTERVAL 13 DAY)
-                              AND session_date >= DATE_SUB(CURDATE(), INTERVAL 27 DAY) THEN watched_seconds ELSE 0 END), 0) AS prev_seconds
-         FROM watch_sessions
-         WHERE user_id = ?`,
-        [userId]
-      );
-      watchTimeTrendPct = calcTrendPct(periodRows[0]?.cur_seconds, periodRows[0]?.prev_seconds);
-
-      const [dailyRows] = await db.query(
-        `SELECT DATE_FORMAT(session_date, '%Y-%m-%d') AS day,
-                COALESCE(SUM(watched_seconds), 0) AS seconds,
-                COUNT(*) AS sessions
-         FROM watch_sessions
-         WHERE user_id = ? AND session_date >= DATE_SUB(CURDATE(), INTERVAL 13 DAY)
-         GROUP BY session_date
-         ORDER BY session_date ASC`,
-        [userId]
-      );
-      const dailyMap = new Map(
-        dailyRows.map((r) => [
-          r.day,
-          { seconds: Number(r.seconds || 0), sessions: Number(r.sessions || 0) },
-        ])
-      );
-      for (let i = 13; i >= 0; i -= 1) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const key = d.toISOString().slice(0, 10);
-        const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        const entry = dailyMap.get(key) || { seconds: 0, sessions: 0 };
-        dailyActivity.push({
-          date: key,
-          label,
-          seconds: entry.seconds,
-          minutes: Math.round(entry.seconds / 60),
-          sessions: entry.sessions,
-        });
-      }
-
-      const [weeklyRows] = await db.query(
-        `SELECT YEARWEEK(session_date, 1) AS yw,
-                MIN(DATE_FORMAT(session_date, '%b %d')) AS week_label,
-                COALESCE(SUM(watched_seconds), 0) AS seconds,
-                COUNT(*) AS sessions
-         FROM watch_sessions
-         WHERE user_id = ? AND session_date >= DATE_SUB(CURDATE(), INTERVAL 56 DAY)
-         GROUP BY YEARWEEK(session_date, 1)
-         ORDER BY yw ASC`,
-        [userId]
-      );
-      weeklyActivity = weeklyRows.map((r) => ({
-        week: r.week_label,
-        seconds: Number(r.seconds || 0),
-        minutes: Math.round(Number(r.seconds || 0) / 60),
-        sessions: Number(r.sessions || 0),
-      }));
-    } catch {
-      // Table may still be initializing
-    }
-
-    // 3. Scheduled Watch Party Metrics (strictly from scheduled_parties & invites)
-    let partyMetrics = {
-      totalParties: 0,
-      completedParties: 0,
-      upcomingParties: 0,
-      liveParties: 0,
-      cancelledParties: 0,
-      expiredParties: 0,
-      avgDurationSeconds: 0,
-      totalParticipants: 0,
-      partiesTrendPct: null,
-      statusBreakdown: [],
-      dailyActivity: [],
-      weeklyActivity: [],
-      recentParties: [],
-    };
-    try {
-      const partyScopeWhere = `(sp.creator_id = ? OR EXISTS (
-        SELECT 1 FROM scheduled_party_invites spi WHERE spi.party_id = sp.id AND spi.user_id = ?
-      ))`;
-
-      const [partySummary] = await db.query(
-        `SELECT
-           COUNT(*) AS total_parties,
-           SUM(CASE WHEN sp.status = 'completed' THEN 1 ELSE 0 END) AS completed_parties,
-           SUM(CASE WHEN sp.status IN ('scheduled', 'invitations_sent', 'waiting_room') THEN 1 ELSE 0 END) AS upcoming_parties,
-           SUM(CASE WHEN sp.status = 'live' THEN 1 ELSE 0 END) AS live_parties,
-           SUM(CASE WHEN sp.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_parties,
-           SUM(CASE WHEN sp.status = 'expired' THEN 1 ELSE 0 END) AS expired_parties,
-           SUM(CASE WHEN sp.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) THEN 1 ELSE 0 END) AS cur_30d,
-           SUM(CASE WHEN sp.created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)
-                     AND sp.created_at >= DATE_SUB(NOW(), INTERVAL 60 DAY) THEN 1 ELSE 0 END) AS prev_30d,
-           AVG(CASE WHEN sp.started_at IS NOT NULL AND sp.completed_at IS NOT NULL
-                    AND TIMESTAMPDIFF(SECOND, sp.started_at, sp.completed_at) > 0
-                    THEN TIMESTAMPDIFF(SECOND, sp.started_at, sp.completed_at) ELSE NULL END) AS avg_party_sec
-         FROM scheduled_parties sp
-         WHERE ${partyScopeWhere}`,
-        [userId, userId]
-      );
-      const ps = partySummary[0] || {};
-      const totalParties = Number(ps.total_parties || 0);
-      const completedParties = Number(ps.completed_parties || 0);
-      const upcomingParties = Number(ps.upcoming_parties || 0);
-      const liveParties = Number(ps.live_parties || 0);
-      const cancelledParties = Number(ps.cancelled_parties || 0);
-      const expiredParties = Number(ps.expired_parties || 0);
-
-      // Unique participants across user's rooms + scheduled parties
-      const [participantRows] = await db.query(
-        `SELECT COUNT(DISTINCT uid) AS total_participants FROM (
-           SELECT rm2.user_id AS uid
-           FROM room_members rm1
-           JOIN room_members rm2 ON rm2.room_id = rm1.room_id
-           WHERE rm1.user_id = ? AND rm1.status = 'active'
-           UNION
-           SELECT spi.user_id AS uid
-           FROM scheduled_parties sp
-           JOIN scheduled_party_invites spi ON spi.party_id = sp.id
-           WHERE sp.creator_id = ? AND spi.rsvp_status = 'accepted'
-         ) t`,
-        [userId, userId]
-      );
-
-      // Daily watch party activity (last 14 days)
-      const [pDailyRows] = await db.query(
-        `SELECT DATE_FORMAT(sp.created_at, '%Y-%m-%d') AS day,
-                COUNT(*) AS created_count,
-                SUM(CASE WHEN sp.status = 'completed' THEN 1 ELSE 0 END) AS completed_count,
-                SUM(CASE WHEN sp.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_count
-         FROM scheduled_parties sp
-         WHERE ${partyScopeWhere}
-           AND sp.created_at >= DATE_SUB(CURDATE(), INTERVAL 13 DAY)
-         GROUP BY day
-         ORDER BY day ASC`,
-        [userId, userId]
-      );
-      const pDailyMap = new Map(pDailyRows.map((r) => [r.day, r]));
-      const pDaily = [];
-      for (let i = 13; i >= 0; i -= 1) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const key = d.toISOString().slice(0, 10);
-        const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        const row = pDailyMap.get(key);
-        pDaily.push({
-          date: key,
-          label,
-          created: Number(row?.created_count || 0),
-          completed: Number(row?.completed_count || 0),
-          cancelled: Number(row?.cancelled_count || 0),
-        });
-      }
-
-      // Weekly watch party activity (last 8 weeks)
-      const [pWeeklyRows] = await db.query(
-        `SELECT YEARWEEK(sp.created_at, 1) AS yw,
-                MIN(DATE_FORMAT(sp.created_at, '%b %d')) AS week_label,
-                COUNT(*) AS created_count,
-                SUM(CASE WHEN sp.status = 'completed' THEN 1 ELSE 0 END) AS completed_count,
-                SUM(CASE WHEN sp.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_count
-         FROM scheduled_parties sp
-         WHERE ${partyScopeWhere}
-           AND sp.created_at >= DATE_SUB(CURDATE(), INTERVAL 56 DAY)
-         GROUP BY yw
-         ORDER BY yw ASC`,
-        [userId, userId]
-      );
-      const pWeekly = pWeeklyRows.map((r) => ({
-        label: r.week_label,
-        created: Number(r.created_count || 0),
-        completed: Number(r.completed_count || 0),
-        cancelled: Number(r.cancelled_count || 0),
-      }));
-
-      // Recent watch parties
-      const [recentPartyRows] = await db.query(
-        `SELECT sp.id, sp.title, sp.video_title, sp.status,
-                UNIX_TIMESTAMP(sp.scheduled_at) * 1000 AS scheduled_at_ms,
-                sp.max_participants,
-                u.name AS host_name,
-                (SELECT COUNT(*) FROM scheduled_party_invites s2 WHERE s2.party_id = sp.id AND s2.rsvp_status = 'accepted') AS accepted_count
-         FROM scheduled_parties sp
-         JOIN users u ON u.id = sp.creator_id
-         WHERE ${partyScopeWhere}
-         ORDER BY sp.scheduled_at DESC
-         LIMIT 8`,
-        [userId, userId]
-      );
-
-      partyMetrics = {
-        totalParties,
-        completedParties,
-        upcomingParties,
-        liveParties,
-        cancelledParties,
-        expiredParties,
-        avgDurationSeconds: Math.round(Number(ps.avg_party_sec || 0)),
-        totalParticipants: Number(participantRows[0]?.total_participants || 0),
-        partiesTrendPct: calcTrendPct(ps.cur_30d, ps.prev_30d),
-        statusBreakdown: [
-          { key: 'completed', label: 'Completed', count: completedParties, color: '#10b981' },
-          { key: 'upcoming', label: 'Scheduled', count: upcomingParties, color: '#008CFF' },
-          { key: 'live', label: 'Live', count: liveParties, color: '#00D4FF' },
-          { key: 'cancelled', label: 'Cancelled', count: cancelledParties, color: '#f87171' },
-          { key: 'expired', label: 'Expired', count: expiredParties, color: '#fb923c' },
-        ].filter((item) => item.count > 0),
-        dailyActivity: pDaily,
-        weeklyActivity: pWeekly,
-        recentParties: recentPartyRows.map((p) => ({
-          id: Number(p.id),
-          title: p.title,
-          video_title: p.video_title || null,
-          status: p.status,
-          scheduled_at_ms: Number(p.scheduled_at_ms),
-          host_name: p.host_name,
-          participants: Number(p.accepted_count || 0) + 1,
-          max_participants: Number(p.max_participants || 5),
-        })),
-      };
-    } catch {
-      // Tables may still be initializing
-    }
-
-    // 4. Voice & Video Call Usage (strictly from call_sessions & call_session_participants)
-    let callMetrics = {
-      voiceCalls: 0,
-      voiceDurationSeconds: 0,
-      videoCalls: 0,
-      videoDurationSeconds: 0,
-      totalCalls: 0,
-      missedCalls: 0,
-      avgCallDurationSeconds: 0,
-    };
-    try {
-      const [callRows] = await db.query(
-        `SELECT
-           cs.call_type,
-           COUNT(DISTINCT cs.id) AS call_count,
-           SUM(CASE WHEN cs.status = 'completed' THEN 1 ELSE 0 END) AS completed_count,
-           SUM(CASE WHEN cs.status = 'missed' THEN 1 ELSE 0 END) AS missed_count,
-           COALESCE(SUM(cs.duration_seconds), 0) AS total_seconds
-         FROM call_sessions cs
-         LEFT JOIN call_session_participants csp ON csp.call_session_id = cs.id
-         WHERE cs.caller_id = ? OR csp.user_id = ?
-         GROUP BY cs.call_type`,
-        [userId, userId]
-      );
-      let completedAll = 0;
-      let totalSecAll = 0;
-      for (const r of callRows) {
-        const count = Number(r.call_count || 0);
-        const secs = Number(r.total_seconds || 0);
-        const missed = Number(r.missed_count || 0);
-        completedAll += Number(r.completed_count || 0);
-        totalSecAll += secs;
-        callMetrics.missedCalls += missed;
-        callMetrics.totalCalls += count;
-        if (r.call_type === 'video') {
-          callMetrics.videoCalls = count;
-          callMetrics.videoDurationSeconds = secs;
-        } else {
-          callMetrics.voiceCalls = count;
-          callMetrics.voiceDurationSeconds = secs;
-        }
-      }
-      callMetrics.avgCallDurationSeconds =
-        completedAll > 0 ? Math.round(totalSecAll / completedAll) : 0;
-    } catch {
-      // call_sessions table may still be initializing
-    }
-
-    // 5. Most-watched & video-wise history
-    const [videoRows] = await db.query(
-      `SELECT
-         wh.id,
-         wh.video_id,
-         wh.source_type,
-         wh.external_video_id,
-         COALESCE(v.title, wh.video_title_snapshot, IF(wh.external_video_id IS NOT NULL, 'YouTube Video', 'Removed Video')) AS title,
-         COALESCE(r.title, wh.room_title_snapshot, 'Watch Room') AS room_title,
-         COALESCE(wh.duration_seconds, v.duration_seconds) AS duration_seconds,
-         wh.total_watch_seconds,
-         wh.last_position_seconds,
-         wh.is_completed,
-         wh.last_watched_at,
-         COALESCE(v.thumbnail_url, wh.thumbnail_url) AS thumbnail_url
-       FROM watch_history wh
-       LEFT JOIN videos v ON v.id = wh.video_id
-       LEFT JOIN rooms r ON r.id = wh.last_room_id
-       WHERE wh.user_id = ?
-       ORDER BY wh.total_watch_seconds DESC, wh.last_watched_at DESC
-       LIMIT 25`,
-      [userId]
-    );
-
-    const videoBreakdown = videoRows.map((r) => ({
-      id: r.id,
-      video_id: r.video_id,
-      source_type: r.source_type || (r.external_video_id ? 'youtube' : 'uploaded'),
-      title: r.title,
-      room_title: r.room_title,
-      duration_seconds: r.duration_seconds ? Number(r.duration_seconds) : null,
-      total_watch_seconds: Number(r.total_watch_seconds || 0),
-      last_position_seconds: Number(r.last_position_seconds || 0),
-      is_completed: Boolean(r.is_completed),
-      last_watched_at: r.last_watched_at,
-      thumbnail_url: r.thumbnail_url || null,
-    }));
-
-    const mostWatchedVideo = videoBreakdown.length > 0 ? videoBreakdown[0] : null;
-    const avgWatchDuration =
-      totalSessions > 0 ? Math.round(totalWatchSeconds / totalSessions) : 0;
-
-    // 6. Recently watched
-    const [recentRows] = await db.query(
-      `SELECT
-         wh.id,
-         wh.video_id,
-         wh.source_type,
-         wh.external_video_id,
-         COALESCE(v.title, wh.video_title_snapshot, 'Video') AS title,
-         COALESCE(r.title, wh.room_title_snapshot, 'Watch Room') AS room_title,
-         wh.total_watch_seconds,
-         wh.is_completed,
-         wh.last_watched_at,
-         COALESCE(v.thumbnail_url, wh.thumbnail_url) AS thumbnail_url
-       FROM watch_history wh
-       LEFT JOIN videos v ON v.id = wh.video_id
-       LEFT JOIN rooms r ON r.id = wh.last_room_id
-       WHERE wh.user_id = ?
-       ORDER BY wh.last_watched_at DESC
-       LIMIT 10`,
-      [userId]
-    );
-
-    // 7. Group-wise watch stats (across user's rooms)
-    const [groupRows] = await db.query(
-      `SELECT
-         r.id AS room_id,
-         r.title AS room_title,
-         r.visibility,
-         r.status,
-         COALESCE(SUM(wh.total_watch_seconds), 0) AS total_watch_seconds,
-         COUNT(DISTINCT wh.video_id) + COUNT(DISTINCT wh.external_video_id) AS videos_watched,
-         (SELECT COUNT(*) FROM room_members rm2 WHERE rm2.room_id = r.id AND rm2.status = 'active') AS member_count
-       FROM rooms r
-       JOIN room_members rm ON rm.room_id = r.id AND rm.user_id = ?
-       LEFT JOIN watch_history wh ON wh.last_room_id = r.id AND wh.user_id = ?
-       GROUP BY r.id, r.title, r.visibility, r.status
-       ORDER BY total_watch_seconds DESC, r.updated_at DESC
-       LIMIT 12`,
-      [userId, userId]
-    );
-
-    return res.json({
-      success: true,
-      summary: {
-        totalWatchSeconds,
-        watchTimeTrendPct,
-        videosWatched,
-        videosCompleted,
-        youtubeVideos,
-        uploadedVideos,
-        totalSessions,
-        averageWatchSeconds: avgWatchDuration,
-        mostWatchedVideo,
-      },
-      partyMetrics,
-      callMetrics,
-      dailyActivity,
-      weeklyActivity,
-      videoBreakdown,
-      recentlyWatched: recentRows.map((r) => ({
-        ...r,
-        total_watch_seconds: Number(r.total_watch_seconds || 0),
-        is_completed: Boolean(r.is_completed),
-      })),
-      groupStats: groupRows.map((g) => ({
-        ...g,
-        total_watch_seconds: Number(g.total_watch_seconds || 0),
-        videos_watched: Number(g.videos_watched || 0),
-        member_count: Number(g.member_count || 0),
-      })),
-    });
-  } catch (error) {
-    console.error('[Analytics] Personal error:', error);
-    return res.status(500).json({ success: false, message: 'Failed to load viewing analytics.' });
+    const [rows] = await db.query(sql, params);
+    return rows;
+  } catch (err) {
+    console.warn('[PersonalAnalytics] Query skipped:', err.message);
+    return [];
   }
 };
 
 /**
- * Returns group-level viewing analytics for a specific room (all members combined).
+ * Returns strictly personal analytics for the currently authenticated user ONLY.
+ * Uses Asia/Kolkata timezone consistently and never exposes other users' or
+ * platform-wide statistics. No dummy values are ever returned.
+ *
+ * Query params:
+ * - range: '7d' | '30d' | '90d' (default '7d')
+ */
+export const getPersonalAnalytics = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const todayIst = getIstDateKey();
+
+    const rawRange = String(req.query.range || '7d').toLowerCase();
+    const rangeDaysMap = { '7d': 7, '30d': 30, '90d': 90 };
+    const range = rangeDaysMap[rawRange] ? rawRange : '7d';
+    const dayCount = rangeDaysMap[range];
+
+    const startDate = addDaysToDateKey(todayIst, -(dayCount - 1));
+    const endDate = todayIst;
+    const dateKeys = enumerateDateKeys(startDate, endDate, 92);
+    const { startUtc, endUtc } = istRangeToUtcBounds(startDate, endDate);
+
+    const istRoomCreated = sqlIstDate('created_at');
+    const istMemberJoined = sqlIstDate('joined_at');
+    const istChatCreated = sqlIstDate('created_at');
+    const istCallStarted = sqlIstDate('started_at');
+    const istHistoryWatched = sqlIstDate('last_watched_at');
+
+    const [
+      wsRows,
+      uniqueVideoRows,
+      roomsJoinedRows,
+      roomsCreatedRows,
+      activeDaysRows,
+      recentWatchRows,
+      recentJoinRows,
+      recentCreatedRows,
+      totalHistoryWatchRows,
+    ] = await Promise.all([
+      // 1. Daily actual watch duration (seconds) strictly from watch_sessions
+      safeQuery(
+        `SELECT DATE_FORMAT(session_date, '%Y-%m-%d') AS day,
+                COALESCE(SUM(watched_seconds), 0) AS seconds,
+                COUNT(*) AS sessions
+         FROM watch_sessions
+         WHERE user_id = ? AND session_date >= ? AND session_date <= ?
+         GROUP BY session_date
+         ORDER BY session_date ASC`,
+        [userId, startDate, endDate]
+      ),
+
+      // 2. Unique videos watched in range (deduplicated across uploaded & YouTube)
+      safeQuery(
+        `SELECT COUNT(DISTINCT video_key) AS cnt FROM (
+           SELECT IF(source_type = 'youtube' AND external_video_id IS NOT NULL,
+                     CONCAT('yt:', external_video_id),
+                     IF(video_id IS NOT NULL, CONCAT('up:', video_id), NULL)) AS video_key
+           FROM watch_sessions
+           WHERE user_id = ? AND session_date >= ? AND session_date <= ?
+           UNION
+           SELECT IF(source_type = 'youtube' AND external_video_id IS NOT NULL,
+                     CONCAT('yt:', external_video_id),
+                     IF(video_id IS NOT NULL, CONCAT('up:', video_id), NULL)) AS video_key
+           FROM watch_history
+           WHERE user_id = ? AND last_watched_at >= ? AND last_watched_at <= ?
+         ) v
+         WHERE video_key IS NOT NULL`,
+        [userId, startDate, endDate, userId, startUtc, endUtc]
+      ),
+
+      // 3. Unique rooms joined by this user in range
+      safeQuery(
+        `SELECT COUNT(DISTINCT room_id) AS cnt FROM (
+           SELECT room_id FROM room_members
+             WHERE user_id = ? AND joined_at >= ? AND joined_at <= ?
+           UNION
+           SELECT room_id FROM analytics_events
+             WHERE user_id = ? AND event_type = 'room_join' AND room_id IS NOT NULL
+               AND event_date >= ? AND event_date <= ?
+         ) r`,
+        [userId, startUtc, endUtc, userId, startDate, endDate]
+      ),
+
+      // 4. Rooms created (hosted) by this user in range
+      safeQuery(
+        `SELECT COUNT(*) AS cnt
+         FROM rooms
+         WHERE creator_id = ? AND created_at >= ? AND created_at <= ?`,
+        [userId, startUtc, endUtc]
+      ),
+
+      // 5. Distinct IST days active by this user in range
+      safeQuery(
+        `SELECT DISTINCT day FROM (
+           SELECT DATE_FORMAT(session_date, '%Y-%m-%d') AS day
+             FROM watch_sessions
+             WHERE user_id = ? AND session_date >= ? AND session_date <= ?
+           UNION
+           SELECT DATE_FORMAT(event_date, '%Y-%m-%d') AS day
+             FROM analytics_events
+             WHERE user_id = ? AND event_date >= ? AND event_date <= ?
+           UNION
+           SELECT ${istHistoryWatched} AS day
+             FROM watch_history
+             WHERE user_id = ? AND last_watched_at >= ? AND last_watched_at <= ?
+           UNION
+           SELECT ${istMemberJoined} AS day
+             FROM room_members
+             WHERE user_id = ? AND joined_at >= ? AND joined_at <= ?
+           UNION
+           SELECT ${istRoomCreated} AS day
+             FROM rooms
+             WHERE creator_id = ? AND created_at >= ? AND created_at <= ?
+           UNION
+           SELECT ${istChatCreated} AS day
+             FROM chat_messages
+             WHERE sender_id = ? AND message_type = 'text' AND created_at >= ? AND created_at <= ?
+           UNION
+           SELECT ${istCallStarted} AS day
+             FROM call_sessions
+             WHERE caller_id = ? AND started_at >= ? AND started_at <= ?
+         ) active_days
+         WHERE day IS NOT NULL`,
+        [
+          userId, startDate, endDate,
+          userId, startDate, endDate,
+          userId, startUtc, endUtc,
+          userId, startUtc, endUtc,
+          userId, startUtc, endUtc,
+          userId, startUtc, endUtc,
+          userId, startUtc, endUtc,
+        ]
+      ),
+
+      // 6. Recent activity — videos watched (actual watch duration)
+      safeQuery(
+        `SELECT
+           wh.id,
+           COALESCE(v.title, wh.video_title_snapshot, IF(wh.external_video_id IS NOT NULL, 'YouTube Video', 'Uploaded Video')) AS title,
+           COALESCE(r.title, wh.room_title_snapshot, 'Watch Room') AS room_title,
+           wh.total_watch_seconds,
+           wh.last_watched_at AS occurred_at
+         FROM watch_history wh
+         LEFT JOIN videos v ON v.id = wh.video_id
+         LEFT JOIN rooms r ON r.id = wh.last_room_id
+         WHERE wh.user_id = ? AND wh.last_watched_at >= ? AND wh.last_watched_at <= ?
+         ORDER BY wh.last_watched_at DESC
+         LIMIT 8`,
+        [userId, startUtc, endUtc]
+      ),
+
+      // 7. Recent activity — rooms joined
+      safeQuery(
+        `SELECT
+           rm.id,
+           rm.room_id,
+           r.title AS room_title,
+           rm.joined_at AS occurred_at
+         FROM room_members rm
+         JOIN rooms r ON r.id = rm.room_id
+         WHERE rm.user_id = ? AND rm.joined_at >= ? AND rm.joined_at <= ?
+         ORDER BY rm.joined_at DESC
+         LIMIT 8`,
+        [userId, startUtc, endUtc]
+      ),
+
+      // 8. Recent activity — rooms created (hosted)
+      safeQuery(
+        `SELECT
+           id AS room_id,
+           title AS room_title,
+           visibility,
+           created_at AS occurred_at
+         FROM rooms
+         WHERE creator_id = ? AND created_at >= ? AND created_at <= ?
+         ORDER BY created_at DESC
+         LIMIT 8`,
+        [userId, startUtc, endUtc]
+      ),
+
+      // 9. Fallback actual watch time total from watch_history (only if watch_sessions has no rows in range)
+      safeQuery(
+        `SELECT COALESCE(SUM(total_watch_seconds), 0) AS total_seconds
+         FROM watch_history
+         WHERE user_id = ? AND last_watched_at >= ? AND last_watched_at <= ?`,
+        [userId, startUtc, endUtc]
+      ),
+    ]);
+
+    // Build daily watch time series (all dates in range in Asia/Kolkata)
+    const dailyMap = new Map(
+      wsRows.map((r) => [
+        r.day,
+        { seconds: Number(r.seconds || 0), sessions: Number(r.sessions || 0) },
+      ])
+    );
+
+    let sessionWatchSeconds = 0;
+    const dailyWatch = dateKeys.map((dateKey) => {
+      const entry = dailyMap.get(dateKey) || { seconds: 0, sessions: 0 };
+      sessionWatchSeconds += entry.seconds;
+      return {
+        date: dateKey,
+        label: formatDateKeyLabel(dateKey),
+        seconds: entry.seconds,
+        sessions: entry.sessions,
+      };
+    });
+
+    const fallbackHistorySeconds = Number(totalHistoryWatchRows[0]?.total_seconds || 0);
+    const totalWatchSeconds =
+      sessionWatchSeconds > 0 ? sessionWatchSeconds : fallbackHistorySeconds;
+
+    const videosWatched = Number(uniqueVideoRows[0]?.cnt || 0);
+    const roomsJoined = Number(roomsJoinedRows[0]?.cnt || 0);
+    const roomsCreated = Number(roomsCreatedRows[0]?.cnt || 0);
+    const daysActive = activeDaysRows.length;
+
+    // Combine & sort user's own latest activities cleanly (max 8 items)
+    const activityItems = [];
+
+    for (const w of recentWatchRows) {
+      activityItems.push({
+        id: `watch-${w.id}`,
+        type: 'watch',
+        title: w.title,
+        subtitle: w.room_title,
+        durationSeconds: Number(w.total_watch_seconds || 0),
+        occurredAt: w.occurred_at,
+      });
+    }
+
+    const createdRoomIds = new Set(recentCreatedRows.map((r) => Number(r.room_id)));
+    for (const r of recentCreatedRows) {
+      activityItems.push({
+        id: `create-${r.room_id}`,
+        type: 'room_create',
+        title: r.room_title,
+        subtitle: r.visibility === 'public' ? 'Created public room' : 'Created private room',
+        occurredAt: r.occurred_at,
+      });
+    }
+
+    for (const j of recentJoinRows) {
+      // Avoid listing the host's own auto-join immediately alongside "Created room"
+      if (createdRoomIds.has(Number(j.room_id))) continue;
+      activityItems.push({
+        id: `join-${j.id}`,
+        type: 'room_join',
+        title: j.room_title,
+        subtitle: 'Joined watch room',
+        occurredAt: j.occurred_at,
+      });
+    }
+
+    activityItems.sort(
+      (a, b) => new Date(b.occurredAt || 0).getTime() - new Date(a.occurredAt || 0).getTime()
+    );
+
+    return res.json({
+      success: true,
+      meta: {
+        timezone: ANALYTICS_TIMEZONE,
+        range,
+        startDate,
+        endDate,
+        days: dayCount,
+      },
+      summary: {
+        totalWatchSeconds,
+        videosWatched,
+        roomsJoined,
+        roomsCreated,
+        daysActive,
+      },
+      dailyWatch,
+      recentActivity: activityItems.slice(0, 8),
+    });
+  } catch (error) {
+    console.error('[Analytics] Personal error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to load your personal analytics.',
+    });
+  }
+};
+
+/**
+ * Returns group-level viewing analytics for a specific room (active members only).
  */
 export const getRoomAnalytics = async (req, res) => {
   try {
@@ -451,7 +318,10 @@ export const getRoomAnalytics = async (req, res) => {
       [roomId, req.user.id]
     );
     if (memberCheck.length === 0) {
-      return res.status(403).json({ success: false, message: 'Only active room members can view room analytics.' });
+      return res.status(403).json({
+        success: false,
+        message: 'Only active room members can view room analytics.',
+      });
     }
 
     const [totals] = await db.query(
@@ -493,27 +363,16 @@ export const getRoomAnalytics = async (req, res) => {
       [roomId]
     );
 
-    let dailyActivity = [];
-    try {
-      const [dailyRows] = await db.query(
-        `SELECT DATE_FORMAT(session_date, '%Y-%m-%d') AS day,
-                COALESCE(SUM(watched_seconds), 0) AS seconds,
-                COUNT(DISTINCT user_id) AS viewers
-         FROM watch_sessions
-         WHERE room_id = ? AND session_date >= DATE_SUB(CURDATE(), INTERVAL 13 DAY)
-         GROUP BY session_date
-         ORDER BY session_date ASC`,
-        [roomId]
-      );
-      dailyActivity = dailyRows.map((r) => ({
-        date: r.day,
-        seconds: Number(r.seconds || 0),
-        minutes: Math.round(Number(r.seconds || 0) / 60),
-        viewers: Number(r.viewers || 0),
-      }));
-    } catch {
-      // ignore
-    }
+    const dailyRows = await safeQuery(
+      `SELECT DATE_FORMAT(session_date, '%Y-%m-%d') AS day,
+              COALESCE(SUM(watched_seconds), 0) AS seconds,
+              COUNT(DISTINCT user_id) AS viewers
+       FROM watch_sessions
+       WHERE room_id = ? AND session_date >= ?
+       GROUP BY session_date
+       ORDER BY session_date ASC`,
+      [roomId, addDaysToDateKey(getIstDateKey(), -13)]
+    );
 
     return res.json({
       success: true,
@@ -533,7 +392,12 @@ export const getRoomAnalytics = async (req, res) => {
         total_watch_seconds: Number(u.total_watch_seconds || 0),
         videos_watched: Number(u.videos_watched || 0),
       })),
-      dailyActivity,
+      dailyActivity: dailyRows.map((r) => ({
+        date: r.day,
+        seconds: Number(r.seconds || 0),
+        minutes: Math.round(Number(r.seconds || 0) / 60),
+        viewers: Number(r.viewers || 0),
+      })),
     });
   } catch (error) {
     console.error('[Analytics] Room error:', error);

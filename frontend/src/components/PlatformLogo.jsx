@@ -12,7 +12,7 @@ export default function PlatformLogo({ platformId, compact = false }) {
             <rect width="36" height="26" rx="7" fill="#FF0000" />
             <polygon points="15,8 24,13 15,18" fill="#FFFFFF" />
           </svg>
-          <span className={`font-display font-bold tracking-tight text-white ${compact ? 'text-sm' : 'text-base'}`}>
+          <span className={`font-display font-bold tracking-tight text-cinova-text ${compact ? 'text-sm' : 'text-base'}`}>
             YouTube
           </span>
         </div>
@@ -35,8 +35,8 @@ export default function PlatformLogo({ platformId, compact = false }) {
               fill="#FFFFFF"
             />
           </svg>
-          <span className={`font-display font-bold tracking-tight text-white ${compact ? 'text-xs' : 'text-sm'}`}>
-            Jio<span className="text-[#00D4FF]">Hotstar</span>
+          <span className={`font-display font-bold tracking-tight text-cinova-text ${compact ? 'text-xs' : 'text-sm'}`}>
+            Jio<span className="text-cinova-gold">Hotstar</span>
           </span>
         </div>
       );
@@ -72,8 +72,8 @@ export default function PlatformLogo({ platformId, compact = false }) {
             <path d="M6 19c5-7 15-8 22-3" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" fill="none" />
             <path d="M22 10v8M18 14h8" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
           </svg>
-          <span className={`font-display font-bold tracking-tight text-white ${compact ? 'text-xs' : 'text-sm'}`}>
-            Disney<span className="text-[#00D4FF]">+</span>
+          <span className={`font-display font-bold tracking-tight text-cinova-text ${compact ? 'text-xs' : 'text-sm'}`}>
+            Disney<span className="text-cinova-gold">+</span>
           </span>
         </div>
       );
@@ -92,8 +92,8 @@ export default function PlatformLogo({ platformId, compact = false }) {
             <rect width="32" height="32" rx="9" fill={`url(#sonyliv-${uid})`} />
             <polygon points="12,9 24,16 12,23" fill="#FFFFFF" />
           </svg>
-          <span className={`font-display font-bold tracking-tight text-white ${compact ? 'text-xs' : 'text-sm'}`}>
-            Sony<span className="text-white/75">LIV</span>
+          <span className={`font-display font-bold tracking-tight text-cinova-text ${compact ? 'text-xs' : 'text-sm'}`}>
+            Sony<span className="text-cinova-secondary-text">LIV</span>
           </span>
         </div>
       );
@@ -121,13 +121,13 @@ export default function PlatformLogo({ platformId, compact = false }) {
               5
             </text>
           </svg>
-          <span className={`font-display font-extrabold tracking-wide text-white ${compact ? 'text-xs' : 'text-sm'}`}>
-            ZEE<span className="text-violet-400">5</span>
+          <span className={`font-display font-extrabold tracking-wide text-cinova-text ${compact ? 'text-xs' : 'text-sm'}`}>
+            ZEE<span className="text-cinova-gold">5</span>
           </span>
         </div>
       );
 
     default:
-      return <span className="font-display text-sm font-bold text-white">{platformId}</span>;
+      return <span className="font-display text-sm font-bold text-cinova-text">{platformId}</span>;
   }
 }

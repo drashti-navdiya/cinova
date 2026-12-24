@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useAuth } from '../context/AuthContext';
 
@@ -7,38 +6,34 @@ export default function Footer() {
   const { user } = useAuth();
 
   const linkClass =
-    'inline-flex min-h-[36px] items-center rounded-md transition-colors duration-150 hover:text-[#00B7FF] focus-visible:text-[#00B7FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008CFF]';
+    'inline-flex min-h-[34px] items-center rounded transition-colors duration-200 hover:text-cinova-gold-text focus-visible:text-cinova-gold-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinova-gold';
 
   return (
-    <footer className="mt-14 border-t border-[#263449] bg-[#050B18] text-[#FFFFFF]">
-      <div className="mx-auto max-w-7xl px-4 py-9 sm:px-6 sm:py-10">
+    <footer className="mt-16 border-t border-cinova-border bg-cinova-secondary text-cinova-text">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12">
         <div className="grid gap-8 md:grid-cols-12 md:gap-6 lg:gap-10">
           {/* Brand Section */}
           <div className="md:col-span-5">
             <Link
               to={user ? '/dashboard' : '/'}
-              className="inline-flex rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#008CFF]"
+              className="inline-flex rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cinova-gold"
             >
               <BrandLogo size="md" showTagline />
             </Link>
 
-            <p className="mt-3.5 max-w-sm text-sm leading-relaxed text-[#B0BAC9]">
-              Different screens. One shared experience. Watch together, wherever you are.
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-cinova-secondary-text">
+              A refined watch-together space for synchronized screenings, real-time conversation,
+              and shared playlists.
             </p>
-
-            <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#101827] px-3.5 py-1.5 text-xs text-[#FFFFFF]">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#00B7FF]" />
-              <span>Private &amp; public rooms · Real-time live sync</span>
-            </div>
           </div>
 
-          {/* Three Navigation Columns */}
+          {/* Navigation Columns */}
           <div className="grid grid-cols-2 gap-7 sm:grid-cols-3 md:col-span-7 md:gap-6">
             <div>
-              <h4 className="font-display text-[11px] font-bold uppercase tracking-widest text-[#00B7FF]">
+              <h4 className="font-display text-xs font-semibold uppercase tracking-[0.16em] text-cinova-gold-text">
                 Explore
               </h4>
-              <ul className="mt-3 space-y-1 text-sm text-[#B0BAC9]">
+              <ul className="mt-3 space-y-1 text-sm text-cinova-secondary-text">
                 <li>
                   <Link to="/" className={linkClass}>
                     Home
@@ -48,7 +43,7 @@ export default function Footer() {
                   <>
                     <li>
                       <Link to="/rooms" className={linkClass}>
-                        Public Rooms
+                        Explore Rooms
                       </Link>
                     </li>
                     <li>
@@ -85,10 +80,10 @@ export default function Footer() {
             </div>
 
             <div>
-              <h4 className="font-display text-[11px] font-bold uppercase tracking-widest text-[#00B7FF]">
+              <h4 className="font-display text-xs font-semibold uppercase tracking-[0.16em] text-cinova-gold-text">
                 Account
               </h4>
-              <ul className="mt-3 space-y-1 text-sm text-[#B0BAC9]">
+              <ul className="mt-3 space-y-1 text-sm text-cinova-secondary-text">
                 {user ? (
                   <>
                     <li>
@@ -97,8 +92,8 @@ export default function Footer() {
                       </Link>
                     </li>
                     <li>
-                      <Link to="/profile#profile-display-name" className={linkClass}>
-                        Edit Profile
+                      <Link to="/analytics" className={linkClass}>
+                        Analytics
                       </Link>
                     </li>
                   </>
@@ -125,10 +120,10 @@ export default function Footer() {
             </div>
 
             <div>
-              <h4 className="font-display text-[11px] font-bold uppercase tracking-widest text-[#00B7FF]">
+              <h4 className="font-display text-xs font-semibold uppercase tracking-[0.16em] text-cinova-gold-text">
                 Legal
               </h4>
-              <ul className="mt-3 space-y-1 text-sm text-[#B0BAC9]">
+              <ul className="mt-3 space-y-1 text-sm text-cinova-secondary-text">
                 <li>
                   <Link to="/privacy" className={linkClass}>
                     Privacy Policy
@@ -149,10 +144,9 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Bottom Copyright Bar */}
-        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-[#263449] pt-5 text-xs text-[#B0BAC9] sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} CINOVA SyncWorld. All rights reserved.</p>
-          <p>Less scrolling. More watching together.</p>
+        <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-cinova-border pt-6 text-xs text-cinova-secondary-text sm:flex-row sm:items-center">
+          <p>© {new Date().getFullYear()} CINOVA. All rights reserved.</p>
+          <p>Private &amp; public rooms · Synchronized playback</p>
         </div>
       </div>
     </footer>

@@ -295,7 +295,7 @@ function RemoteAudioPlayer({
 function AvatarBadge({ src, name, sizeClass = 'h-16 w-16 text-lg' }) {
   return (
     <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#263449] bg-[#131D2D] font-bold text-white ${sizeClass}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-cinova-border bg-cinova-elevated font-bold text-white ${sizeClass}`}
     >
       {src ? (
         <img src={src} alt={name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
@@ -328,22 +328,22 @@ function AudioSettingsPopover({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className={`animate-scale-pop z-40 rounded-2xl border border-[#263449] bg-[#101827] p-3.5 shadow-2xl ${
+      className={`theater-scope animate-scale-pop z-40 rounded-xl border border-[#34312A] bg-[#202020] p-3.5 shadow-xl ${
         compact
           ? 'w-full'
           : 'absolute bottom-3 left-1/2 w-[calc(100%-1.5rem)] max-w-[290px] -translate-x-1/2'
       }`}
     >
-      <div className="mb-3 flex items-center justify-between border-b border-[#1B263B] pb-2">
+      <div className="mb-3 flex items-center justify-between border-b border-cinova-border-subtle pb-2">
         <span className="flex items-center gap-1.5 text-xs font-semibold text-white">
-          <Headphones className="h-3.5 w-3.5 text-[#00D4FF]" />
+          <Headphones className="h-3.5 w-3.5 text-cinova-gold" />
           Audio Settings
         </span>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close audio settings"
-          className="rounded-md p-1 text-[#8896AB] transition-colors hover:bg-[#131D2D] hover:text-white"
+          className="rounded-md p-1 text-cinova-muted transition-colors hover:bg-cinova-elevated hover:text-white"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -352,7 +352,7 @@ function AudioSettingsPopover({
       <div className="space-y-3">
         {audioInputDevices?.length > 0 && (
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-[#B0BAC9]">
+            <label className="mb-1 block text-[11px] font-medium text-cinova-secondary-text">
               Microphone
             </label>
             <select
@@ -373,7 +373,7 @@ function AudioSettingsPopover({
 
         {audioOutputSupported && audioOutputDevices?.length > 0 && (
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-[#B0BAC9]">
+            <label className="mb-1 block text-[11px] font-medium text-cinova-secondary-text">
               Speaker Output
             </label>
             <select
@@ -394,8 +394,8 @@ function AudioSettingsPopover({
 
         <div>
           <div className="mb-1.5 flex items-center justify-between text-[11px]">
-            <span className="font-medium text-[#B0BAC9]">Volume</span>
-            <span className="font-mono text-[#00D4FF]">
+            <span className="font-medium text-cinova-secondary-text">Volume</span>
+            <span className="font-mono text-cinova-gold">
               {isSpeakerOff ? 'Muted' : `${Math.round((Number(remoteVolume) ?? 1) * 100)}%`}
             </span>
           </div>
@@ -416,7 +416,7 @@ function AudioSettingsPopover({
         </div>
 
         {showEchoWarning && (
-          <p className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[10px] leading-snug text-amber-200">
+          <p className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[10px] leading-snug text-cinova-warning">
             Echo cancellation is unavailable on this device. Headphones are recommended.
           </p>
         )}
@@ -446,18 +446,18 @@ function FilterPickerPanel({
   const enabled = filterAdjustments?.enabled !== false;
 
   return (
-    <div className="animate-scale-pop max-h-[38dvh] shrink-0 overflow-y-auto border-t border-[#263449] bg-[#050B18]/98 px-3 py-2.5 sm:px-5 sm:py-3">
+    <div className="animate-scale-pop max-h-[38dvh] shrink-0 overflow-y-auto border-t border-cinova-border bg-cinova-secondary/98 px-3 py-2.5 sm:px-5 sm:py-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5 text-[#00D4FF]" />
+          <Sparkles className="h-3.5 w-3.5 text-cinova-gold" />
           <span className="text-xs font-bold text-white">Filters &amp; Effects</span>
           <button
             type="button"
             onClick={() => onUpdateAdjustments?.({ enabled: !enabled })}
             className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold transition-colors ${
               enabled
-                ? 'border-emerald-500/50 bg-[#071f17] text-emerald-300'
-                : 'border-[#263449] bg-[#131D2D] text-[#8896AB]'
+                ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
+                : 'border-cinova-border bg-cinova-elevated text-cinova-muted'
             }`}
           >
             {enabled ? 'ON' : 'OFF'}
@@ -481,7 +481,7 @@ function FilterPickerPanel({
                   enabled: true,
                 });
               }}
-              className="rounded-lg border border-[#263449] bg-[#131D2D] px-2 py-1 text-[10px] font-semibold text-[#B0BAC9] hover:border-[#008CFF] hover:text-white"
+              className="rounded-lg border border-cinova-border bg-cinova-elevated px-2 py-1 text-[10px] font-semibold text-cinova-secondary-text hover:border-cinova-gold hover:text-white"
             >
               Reset
             </button>
@@ -491,8 +491,8 @@ function FilterPickerPanel({
             onClick={() => setShowSliders((p) => !p)}
             className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition-colors ${
               showSliders
-                ? 'border-[#00B7FF] bg-[#0B1A33] text-[#00D4FF]'
-                : 'border-[#263449] bg-[#131D2D] text-[#B0BAC9] hover:text-white'
+                ? 'border-cinova-gold bg-cinova-gold-muted text-cinova-gold'
+                : 'border-cinova-border bg-cinova-elevated text-cinova-secondary-text hover:text-white'
             }`}
           >
             <SlidersHorizontal className="h-3 w-3" />
@@ -502,7 +502,7 @@ function FilterPickerPanel({
             type="button"
             onClick={onClose}
             aria-label="Close filters"
-            className="rounded-lg p-1 text-[#A1AAB8] hover:bg-[#131D2D] hover:text-white"
+            className="rounded-lg p-1 text-cinova-secondary-text hover:bg-cinova-elevated hover:text-white"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -517,8 +517,8 @@ function FilterPickerPanel({
             onClick={() => setCategory(cat.id)}
             className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold transition-colors ${
               category === cat.id
-                ? 'border-[#00B7FF] bg-[#008CFF] text-white'
-                : 'border-[#263449] bg-[#101827] text-[#8896AB] hover:border-[#008CFF] hover:text-white'
+                ? 'border-cinova-gold bg-cinova-gold text-cinova-on-gold'
+                : 'border-cinova-border bg-cinova-card text-cinova-muted hover:border-cinova-gold hover:text-white'
             }`}
           >
             {cat.label}
@@ -540,12 +540,12 @@ function FilterPickerPanel({
               title={f.description}
               className={`group relative flex w-[72px] shrink-0 flex-col items-center overflow-hidden rounded-xl border p-1.5 text-center transition-all ${
                 selected
-                  ? 'border-[#00D4FF] bg-[#0B1A33]'
-                  : 'border-[#263449] bg-[#101827] hover:border-[#008CFF]'
+                  ? 'border-cinova-gold bg-cinova-gold-muted'
+                  : 'border-cinova-border bg-cinova-card hover:border-cinova-gold'
               }`}
             >
               <div
-                className="relative flex h-10 w-full items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-[#0B1A33] via-[#131D2D] to-[#1e293b]"
+                className="relative flex h-10 w-full items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-[#1E1B14] via-[#262626] to-[#1e293b]"
                 style={{ filter: f.cssPreview || 'none' }}
               >
                 {localStream && f.category !== 'ar' && f.id !== 'bg_replace' ? (
@@ -559,7 +559,7 @@ function FilterPickerPanel({
                   <span className="text-lg leading-none">{f.emoji}</span>
                 )}
                 {selected && (
-                  <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#00D4FF] shadow" />
+                  <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-cinova-gold shadow" />
                 )}
               </div>
               <span className="mt-1 w-full truncate text-[10px] font-semibold text-white">
@@ -571,8 +571,8 @@ function FilterPickerPanel({
       </div>
 
       {activeFilter === 'bg_replace' && enabled && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#1B263B] pt-2">
-          <span className="text-[10px] font-semibold text-[#8896AB]">Backdrop:</span>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-cinova-border-subtle pt-2">
+          <span className="text-[10px] font-semibold text-cinova-muted">Backdrop:</span>
           {BACKGROUND_PRESETS.map((p) => {
             const active = (filterAdjustments?.bgPreset || 'cyber') === p.id;
             return (
@@ -582,8 +582,8 @@ function FilterPickerPanel({
                 onClick={() => onUpdateAdjustments?.({ bgPreset: p.id })}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-semibold transition-colors ${
                   active
-                    ? 'border-[#00D4FF] bg-[#0B1A33] text-white'
-                    : 'border-[#263449] bg-[#101827] text-[#B0BAC9]'
+                    ? 'border-cinova-gold bg-cinova-gold-muted text-white'
+                    : 'border-cinova-border bg-cinova-card text-cinova-secondary-text'
                 }`}
               >
                 <span
@@ -598,7 +598,7 @@ function FilterPickerPanel({
       )}
 
       {showSliders && (
-        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[#1B263B] pt-2 sm:grid-cols-4">
+        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-cinova-border-subtle pt-2 sm:grid-cols-4">
           {[
             { label: 'Intensity', min: 0.15, max: 1, step: 0.05, val: filterIntensity ?? 0.8, fmt: (v) => `${Math.round(v * 100)}%`, onChange: (v) => onIntensityChange(v) },
             { label: 'Brightness', min: 60, max: 145, step: 1, val: filterAdjustments?.brightness ?? 100, fmt: (v) => `${v}%`, onChange: (v) => onUpdateAdjustments?.({ brightness: v }) },
@@ -606,9 +606,9 @@ function FilterPickerPanel({
             { label: 'Saturation', min: 0, max: 180, step: 1, val: filterAdjustments?.saturation ?? 100, fmt: (v) => `${v}%`, onChange: (v) => onUpdateAdjustments?.({ saturation: v }) },
           ].map((s) => (
             <div key={s.label}>
-              <div className="mb-1 flex justify-between text-[10px] text-[#B0BAC9]">
+              <div className="mb-1 flex justify-between text-[10px] text-cinova-secondary-text">
                 <span>{s.label}</span>
-                <span className="font-mono text-[#00D4FF]">{s.fmt(s.val)}</span>
+                <span className="font-mono text-cinova-gold">{s.fmt(s.val)}</span>
               </div>
               <input
                 type="range"
@@ -1020,19 +1020,19 @@ export default function CallOverlay() {
 
       {/* Incoming Call Modal */}
       {incomingCall && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
-          <div className="animate-scale-pop relative w-full max-w-sm overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] p-6 text-center shadow-2xl sm:p-7">
-            <div className="mx-auto mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#263449] bg-[#131D2D] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white">
+        <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4">
+          <div className="theater-scope animate-scale-pop relative w-full max-w-sm overflow-hidden rounded-2xl border border-[#34312A] bg-[#181818] p-6 text-center shadow-2xl sm:p-7">
+            <div className="mx-auto mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#34312A] bg-[#202020] px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-[#F5F3EE]">
               {incomingCall.callType === 'video' ? (
-                <Video className="h-3.5 w-3.5 text-[#00B7FF]" />
+                <Video className="h-3.5 w-3.5 text-cinova-gold" />
               ) : (
-                <PhoneIncoming className="h-3.5 w-3.5 animate-pulse text-emerald-300" />
+                <PhoneIncoming className="h-3.5 w-3.5 animate-pulse text-cinova-success" />
               )}
               Incoming {incomingCall.callType === 'video' ? 'Video' : 'Voice'} Call
             </div>
 
             <div className="relative mx-auto my-4 flex h-24 w-24 items-center justify-center">
-              <span className="absolute inset-0 animate-ping rounded-full bg-[#008CFF]/25" />
+              <span className="absolute inset-0 animate-ping rounded-full bg-cinova-gold/25" />
               <AvatarBadge
                 src={incomingCall.caller?.avatar}
                 name={incomingCall.caller?.name}
@@ -1040,18 +1040,18 @@ export default function CallOverlay() {
               />
             </div>
 
-            <h2 className="font-display text-xl font-bold text-white">
+            <h2 className="font-display text-xl font-bold text-[#F5F3EE]">
               {incomingCall.caller?.name || 'Room Member'}
             </h2>
-            <p className="mt-1 text-xs text-[#A1AAB8]">
-              In <span className="font-medium text-white">{incomingCall.roomTitle || 'Watch Room'}</span>
+            <p className="mt-1 text-xs text-cinova-secondary-text">
+              In <span className="font-medium text-[#F5F3EE]">{incomingCall.roomTitle || 'Watch Room'}</span>
             </p>
 
             <div className="mt-6 flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={onRejectIncoming}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-red-500/50 bg-[#1c090c] px-4 py-3 text-xs font-bold text-red-200 transition-colors hover:bg-[#2a0d12]"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg px-4 py-3 text-xs font-bold text-cinova-danger transition-colors hover:bg-cinova-danger-bg"
               >
                 <PhoneOff className="h-4 w-4" />
                 Decline
@@ -1062,7 +1062,7 @@ export default function CallOverlay() {
                   unlockAudio();
                   onAcceptIncoming();
                 }}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-600 px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-emerald-500"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-cinova-success-border bg-emerald-600 px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-emerald-500"
               >
                 {incomingCall.callType === 'video' ? (
                   <Video className="h-4 w-4" />
@@ -1082,7 +1082,7 @@ export default function CallOverlay() {
           {/* Smoothly fading backdrop behind full-screen video call */}
           <div
             aria-hidden="true"
-            className={`call-backdrop-transition fixed inset-0 z-[64] bg-[#050911]/95 backdrop-blur-sm ${
+            className={`call-backdrop-transition fixed inset-0 z-[64] bg-black/92 backdrop-blur-sm ${
               isVideoMinimized ? 'pointer-events-none opacity-0' : 'opacity-100'
             }`}
           />
@@ -1096,9 +1096,9 @@ export default function CallOverlay() {
           >
             {/* Inner Rounded Surface */}
             <div
-              className={`relative flex h-full w-full flex-col overflow-hidden bg-[#0B1220] ${
+              className={`theater-scope relative flex h-full w-full flex-col overflow-hidden bg-[#101010] ${
                 isVideoMinimized
-                  ? 'rounded-2xl border border-[#008CFF]/75 bg-[#101827]/96 backdrop-blur-sm'
+                  ? 'rounded-2xl border border-cinova-gold/75 bg-cinova-card/96 backdrop-blur-sm'
                   : 'rounded-none border-0'
               }`}
             >
@@ -1110,7 +1110,7 @@ export default function CallOverlay() {
                 onPointerCancel={isVideoMinimized ? handleDragPointerUp : undefined}
                 title={isVideoMinimized ? 'Drag to move call window' : undefined}
                 style={isVideoMinimized ? { height: `${floatingDims.headerH}px` } : undefined}
-                className={`flex shrink-0 items-center justify-between gap-2 border-b border-[#1B263B] bg-[#070B14] transition-colors ${
+                className={`flex shrink-0 items-center justify-between gap-2 border-b border-cinova-border-subtle bg-cinova-bg transition-colors ${
                   isVideoMinimized
                     ? 'cursor-grab touch-none select-none px-2 py-1 active:cursor-grabbing'
                     : 'px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5 sm:py-3'
@@ -1119,7 +1119,7 @@ export default function CallOverlay() {
                 <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
                   {isVideoMinimized ? (
                     <>
-                      <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[#5B6B84]" />
+                      <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-cinova-muted" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span
@@ -1128,7 +1128,7 @@ export default function CallOverlay() {
                                 ? 'bg-emerald-400'
                                 : effectiveStatus === 'reconnecting'
                                 ? 'animate-ping bg-amber-400'
-                                : 'animate-pulse bg-[#00B7FF]'
+                                : 'animate-pulse bg-cinova-gold'
                             }`}
                           />
                           <p className="truncate text-[11px] font-bold text-white">
@@ -1137,9 +1137,9 @@ export default function CallOverlay() {
                               : activeCallRoomTitle || 'Video Call'}
                           </p>
                         </div>
-                        <p className="flex items-center gap-1 truncate font-mono text-[9.5px] leading-tight text-[#00D4FF]">
+                        <p className="flex items-center gap-1 truncate font-mono text-[9.5px] leading-tight text-cinova-gold">
                           {effectiveStatus === 'reconnecting' && (
-                            <RefreshCw className="h-2.5 w-2.5 shrink-0 animate-spin text-amber-300" />
+                            <RefreshCw className="h-2.5 w-2.5 shrink-0 animate-spin text-cinova-warning" />
                           )}
                           <span>{statusLabel}</span>
                         </p>
@@ -1147,27 +1147,27 @@ export default function CallOverlay() {
                     </>
                   ) : (
                     <>
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#263449] bg-[#101827] text-[#00D4FF]">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-cinova-border bg-cinova-card text-cinova-gold">
                         <Video className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
                         <p className="font-display truncate text-xs font-bold text-white sm:text-sm">
                           {activeCallRoomTitle || 'Video Call'}
                         </p>
-                        <p className="flex items-center gap-1.5 truncate text-[11px] text-[#8896AB]">
+                        <p className="flex items-center gap-1.5 truncate text-[11px] text-cinova-muted">
                           <span
                             className={`inline-block h-2 w-2 shrink-0 rounded-full ${
                               effectiveStatus === 'connected'
                                 ? 'bg-emerald-400'
                                 : effectiveStatus === 'reconnecting'
                                 ? 'animate-ping bg-amber-400'
-                                : 'animate-pulse bg-[#00B7FF]'
+                                : 'animate-pulse bg-cinova-gold'
                             }`}
                           />
-                          <span className="font-mono text-[#B0BAC9]">{statusLabel}</span>
+                          <span className="font-mono text-cinova-secondary-text">{statusLabel}</span>
                           <span className="hidden sm:inline">· {participantCount} in call</span>
                           {isScreenSharing && (
-                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cinova-success">
                               Sharing
                             </span>
                           )}
@@ -1184,7 +1184,7 @@ export default function CallOverlay() {
                       onClick={handleCycleCorner}
                       title={`Move call window (${CORNER_LABELS[floatingCorner]})`}
                       aria-label="Move floating call window to another corner"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-white"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-cinova-border bg-cinova-elevated text-cinova-secondary-text transition-colors hover:border-cinova-gold hover:text-white"
                     >
                       <CornerUpRight className="h-3.5 w-3.5" />
                     </button>
@@ -1199,18 +1199,18 @@ export default function CallOverlay() {
                     aria-pressed={isVideoMinimized}
                     className={`group inline-flex items-center justify-center gap-1.5 font-semibold text-white transition-all duration-200 active:scale-95 ${
                       isVideoMinimized
-                        ? 'h-7 rounded-lg border border-[#008CFF]/70 bg-[#0B1A33] px-2 text-[11px] hover:border-[#00B7FF] hover:bg-[#008CFF]'
-                        : 'min-h-[38px] rounded-xl border border-[#263449] bg-[#101827] px-3 py-1.5 text-xs hover:border-[#008CFF] hover:bg-[#131D2D]'
+                        ? 'h-7 rounded-lg border border-cinova-gold/70 bg-cinova-gold-muted px-2 text-[11px] hover:border-cinova-gold hover:bg-cinova-gold'
+                        : 'min-h-[38px] rounded-xl border border-cinova-border bg-cinova-card px-3 py-1.5 text-xs hover:border-cinova-gold hover:bg-cinova-elevated'
                     }`}
                   >
                     {isVideoMinimized ? (
                       <>
-                        <YouTubeMaximizeIcon className="h-3.5 w-3.5 shrink-0 text-[#00D4FF] transition-colors group-hover:text-white" />
+                        <YouTubeMaximizeIcon className="h-3.5 w-3.5 shrink-0 text-cinova-gold transition-colors group-hover:text-white" />
                         <span>Maximize</span>
                       </>
                     ) : (
                       <>
-                        <YouTubeMinimizeIcon className="h-4 w-4 shrink-0 text-[#00D4FF] transition-colors group-hover:text-white" />
+                        <YouTubeMinimizeIcon className="h-4 w-4 shrink-0 text-cinova-gold transition-colors group-hover:text-white" />
                         <span>Minimize</span>
                       </>
                     )}
@@ -1222,7 +1222,7 @@ export default function CallOverlay() {
                 <button
                   type="button"
                   onClick={unlockAudio}
-                  className="flex shrink-0 items-center justify-center gap-2 border-b border-amber-500/35 bg-[#291b06] px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-[#3a2608]"
+                  className="flex shrink-0 items-center justify-center gap-2 border-b border-amber-500/35 bg-cinova-warning-bg px-4 py-2 text-xs font-semibold text-cinova-warning hover:bg-cinova-warning-bg"
                 >
                   <Volume2 className="h-4 w-4" />
                   Audio paused by browser — Tap to enable call audio
@@ -1230,8 +1230,8 @@ export default function CallOverlay() {
               )}
 
               {!isVideoMinimized && callError && (
-                <div className="flex shrink-0 items-center gap-2 border-b border-red-500/35 bg-[#1c090c] px-4 py-2 text-xs text-red-200">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                <div className="flex shrink-0 items-center gap-2 border-b border-red-500/35 bg-cinova-danger-bg px-4 py-2 text-xs text-cinova-danger">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-cinova-danger" />
                   <span className="min-w-0 break-words">{callError}</span>
                 </div>
               )}
@@ -1240,7 +1240,7 @@ export default function CallOverlay() {
               <div
                 style={isVideoMinimized ? { padding: `${floatingDims.pad}px` } : undefined}
                 className={`relative min-h-0 flex-1 overflow-hidden ${
-                  isVideoMinimized ? 'bg-[#070B14]' : 'p-2 sm:p-3.5'
+                  isVideoMinimized ? 'bg-cinova-bg' : 'p-2 sm:p-3.5'
                 }`}
               >
                 <div
@@ -1249,7 +1249,7 @@ export default function CallOverlay() {
                   title={isVideoMinimized ? 'Click to maximize video call' : undefined}
                   className={`group relative h-full w-full overflow-hidden ${
                     isVideoMinimized
-                      ? 'cursor-pointer rounded-[10px] border border-[#263449] bg-[#050B18]'
+                      ? 'cursor-pointer rounded-[10px] border border-cinova-border bg-cinova-secondary'
                       : ''
                   }`}
                 >
@@ -1264,7 +1264,7 @@ export default function CallOverlay() {
                           isVideoMinimized ? 'h-12 w-12' : 'h-20 w-20 sm:h-24 sm:w-24'
                         }`}
                       >
-                        <span className="absolute inset-0 animate-ping rounded-full bg-[#008CFF]/25" />
+                        <span className="absolute inset-0 animate-ping rounded-full bg-cinova-gold/25" />
                         <AvatarBadge
                           src={user?.avatar}
                           name={user?.name}
@@ -1287,7 +1287,7 @@ export default function CallOverlay() {
                           : statusNote || 'Waiting for participants to join...'}
                       </p>
                       {!isVideoMinimized && (
-                        <p className="mt-1 max-w-xs text-xs text-[#8896AB]">
+                        <p className="mt-1 max-w-xs text-xs text-cinova-muted">
                           Minimize anytime to keep watching while staying on the call.
                         </p>
                       )}
@@ -1313,14 +1313,14 @@ export default function CallOverlay() {
                         return (
                           <div
                             key={peer.id}
-                            className={`relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden bg-[#050B18] ${
+                            className={`relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden bg-cinova-secondary ${
                               isVideoMinimized
                                 ? isPrimary
                                   ? `rounded-[10px] border-0 ${
                                       isLocalExpandedInMini ? 'pointer-events-none opacity-0' : ''
                                     }`
                                   : 'hidden'
-                                : 'rounded-xl border border-[#1B263B] sm:rounded-2xl'
+                                : 'rounded-xl border border-cinova-border-subtle sm:rounded-2xl'
                             }`}
                           >
                             {hasLiveVideo ? (
@@ -1348,7 +1348,7 @@ export default function CallOverlay() {
                                   {peer.name}
                                 </p>
                                 <p
-                                  className={`mt-0.5 text-[#8896AB] ${
+                                  className={`mt-0.5 text-cinova-muted ${
                                     isVideoMinimized ? 'text-[10px]' : 'text-xs'
                                   }`}
                                 >
@@ -1358,7 +1358,7 @@ export default function CallOverlay() {
                             )}
 
                             <div
-                              className={`absolute flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-lg border border-white/10 bg-[#070B14]/85 font-medium text-white backdrop-blur-xs ${
+                              className={`absolute flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-lg border border-white/10 bg-cinova-bg/85 font-medium text-white backdrop-blur-xs ${
                                 isVideoMinimized
                                   ? 'bottom-1.5 left-1.5 px-1.5 py-0.5 text-[10px]'
                                   : 'bottom-2.5 left-2.5 px-2.5 py-1 text-[11px] sm:bottom-3 sm:left-3 sm:text-xs'
@@ -1366,11 +1366,11 @@ export default function CallOverlay() {
                             >
                               <span className="truncate">{peer.name}</span>
                               {peer.screenSharing && (
-                                <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300">
+                                <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-cinova-success">
                                   Screen
                                 </span>
                               )}
-                              {peer.muted && <MicOff className="h-3 w-3 shrink-0 text-red-400" />}
+                              {peer.muted && <MicOff className="h-3 w-3 shrink-0 text-cinova-danger" />}
                             </div>
                           </div>
                         );
@@ -1382,7 +1382,7 @@ export default function CallOverlay() {
                   {!(isVideoMinimized && primaryRemoteHasVideo && !localHasVideo) && (
                     <div
                       style={localPipStyle}
-                      className={`call-pip-transition absolute z-20 overflow-hidden border-[#008CFF]/80 bg-[#050B18] shadow-xl ${
+                      className={`call-pip-transition absolute z-20 overflow-hidden border-cinova-gold/80 bg-cinova-secondary shadow-xl ${
                         isVideoMinimized && !primaryRemoteHasVideo && !localHasVideo
                           ? 'pointer-events-none opacity-0'
                           : 'opacity-100'
@@ -1396,20 +1396,20 @@ export default function CallOverlay() {
                           className={`h-full w-full ${isScreenSharing ? 'object-contain' : 'object-cover'}`}
                         />
                       ) : (
-                        <div className="flex h-full w-full flex-col items-center justify-center bg-[#101827] p-1 text-center">
+                        <div className="flex h-full w-full flex-col items-center justify-center bg-cinova-card p-1 text-center">
                           <AvatarBadge
                             src={user?.avatar}
                             name={user?.name}
                             sizeClass="h-7 w-7 text-[9px] sm:h-9 sm:w-9 sm:text-[11px]"
                           />
-                          <span className="mt-0.5 hidden text-[9px] font-medium text-[#8896AB] sm:inline">
+                          <span className="mt-0.5 hidden text-[9px] font-medium text-cinova-muted sm:inline">
                             Cam off
                           </span>
                         </div>
                       )}
-                      <div className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-[#050B18]/85 px-1.5 py-0.5 text-[9px] font-medium text-white sm:text-[10px]">
+                      <div className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-cinova-secondary/85 px-1.5 py-0.5 text-[9px] font-medium text-white sm:text-[10px]">
                         <span>{isScreenSharing ? 'Screen' : 'You'}</span>
-                        {isMuted && <MicOff className="h-2.5 w-2.5 text-red-400" />}
+                        {isMuted && <MicOff className="h-2.5 w-2.5 text-cinova-danger" />}
                       </div>
                     </div>
                   )}
@@ -1422,7 +1422,7 @@ export default function CallOverlay() {
                         e.stopPropagation();
                         unlockAudio();
                       }}
-                      className="absolute inset-x-1.5 top-1.5 z-30 flex items-center justify-center gap-1 rounded-lg border border-amber-500/50 bg-[#291b06]/95 px-2 py-1 text-[10px] font-semibold text-amber-200 shadow-lg"
+                      className="absolute inset-x-1.5 top-1.5 z-30 flex items-center justify-center gap-1 rounded-lg border border-cinova-warning-border bg-cinova-warning-bg/95 px-2 py-1 text-[10px] font-semibold text-cinova-warning shadow-lg"
                     >
                       <Volume2 className="h-3 w-3 shrink-0" />
                       <span className="truncate">Tap to enable audio</span>
@@ -1432,7 +1432,7 @@ export default function CallOverlay() {
                   {/* Subtle hover affordance on minimized video preview */}
                   {isVideoMinimized && (
                     <div className="pointer-events-none absolute inset-0 z-[25] flex items-center justify-center bg-black/0 transition-colors duration-200 group-hover:bg-black/25">
-                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#070B14]/80 text-[#00D4FF] opacity-0 shadow-lg backdrop-blur-xs transition-opacity duration-200 group-hover:opacity-100">
+                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-cinova-bg/80 text-cinova-gold opacity-0 shadow-lg backdrop-blur-xs transition-opacity duration-200 group-hover:opacity-100">
                         <YouTubeMaximizeIcon className="h-4 w-4" />
                       </span>
                     </div>
@@ -1475,7 +1475,7 @@ export default function CallOverlay() {
               {/* Call Controls Dock — full controls in Full Screen, compact single row in Minimized */}
               <div
                 style={isVideoMinimized ? { height: `${floatingDims.controlsH}px` } : undefined}
-                className={`flex shrink-0 items-center justify-center border-t border-[#1B263B] bg-[#070B14] ${
+                className={`flex shrink-0 items-center justify-center border-t border-cinova-border-subtle bg-cinova-bg ${
                   isVideoMinimized
                     ? 'flex-nowrap gap-1 px-2 py-1'
                     : 'flex-wrap gap-1.5 px-2.5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:gap-2.5 sm:px-4 sm:py-3'
@@ -1492,8 +1492,8 @@ export default function CallOverlay() {
                       : 'min-h-[42px] min-w-[42px] px-3 py-2 text-xs'
                   } ${
                     isMuted
-                      ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
-                      : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
+                      ? 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger hover:bg-cinova-danger-bg'
+                      : 'border-cinova-border bg-cinova-card text-white hover:border-cinova-gold hover:bg-cinova-elevated'
                   }`}
                 >
                   {isMuted ? <MicOff className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} /> : <Mic className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
@@ -1511,8 +1511,8 @@ export default function CallOverlay() {
                       : 'min-h-[42px] min-w-[42px] px-3 py-2 text-xs'
                   } ${
                     isVideoOff
-                      ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
-                      : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
+                      ? 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger hover:bg-cinova-danger-bg'
+                      : 'border-cinova-border bg-cinova-card text-white hover:border-cinova-gold hover:bg-cinova-elevated'
                   }`}
                 >
                   {isVideoOff ? <VideoOff className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} /> : <Video className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
@@ -1530,8 +1530,8 @@ export default function CallOverlay() {
                       : 'min-h-[42px] min-w-[42px] px-3 py-2 text-xs'
                   } ${
                     isSpeakerOff
-                      ? 'border-red-500/50 bg-[#1c090c] text-red-200 hover:bg-[#2a0d12]'
-                      : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
+                      ? 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger hover:bg-cinova-danger-bg'
+                      : 'border-cinova-border bg-cinova-card text-white hover:border-cinova-gold hover:bg-cinova-elevated'
                   }`}
                 >
                   {isSpeakerOff ? <VolumeX className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} /> : <Volume2 className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
@@ -1546,8 +1546,8 @@ export default function CallOverlay() {
                     aria-label={isScreenSharing ? 'Stop sharing screen' : 'Share screen'}
                     className={`hidden min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors sm:inline-flex ${
                       isScreenSharing
-                        ? 'border-emerald-500/50 bg-[#071f17] text-emerald-200'
-                        : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
+                        ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
+                        : 'border-cinova-border bg-cinova-card text-white hover:border-cinova-gold hover:bg-cinova-elevated'
                     }`}
                   >
                     {isScreenSharing ? <MonitorOff className="h-4 w-4" /> : <MonitorUp className="h-4 w-4" />}
@@ -1567,8 +1567,8 @@ export default function CallOverlay() {
                     aria-label="Video filters"
                     className={`inline-flex min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-40 ${
                       filterPanelOpen || activeFilter !== 'none'
-                        ? 'border-[#00B7FF] bg-[#008CFF] text-white'
-                        : 'border-[#263449] bg-[#101827] text-white hover:border-[#008CFF] hover:bg-[#131D2D]'
+                        ? 'border-cinova-gold bg-cinova-gold text-cinova-on-gold'
+                        : 'border-cinova-border bg-cinova-card text-white hover:border-cinova-gold hover:bg-cinova-elevated'
                     }`}
                   >
                     <Sparkles className="h-4 w-4" />
@@ -1590,8 +1590,8 @@ export default function CallOverlay() {
                       : 'min-h-[42px] min-w-[42px] px-3 py-2 text-xs'
                   } ${
                     audioSettingsOpen
-                      ? 'border-[#00B7FF] bg-[#008CFF] text-white'
-                      : 'border-[#263449] bg-[#101827] text-[#B0BAC9] hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white'
+                      ? 'border-cinova-gold bg-cinova-gold text-cinova-on-gold'
+                      : 'border-cinova-border bg-cinova-card text-cinova-secondary-text hover:border-cinova-gold hover:bg-cinova-elevated hover:text-white'
                   }`}
                 >
                   <SlidersHorizontal className={isVideoMinimized ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
@@ -1603,7 +1603,7 @@ export default function CallOverlay() {
                     onClick={onSwitchCamera}
                     title="Switch camera"
                     aria-label="Switch camera"
-                    className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-[#263449] bg-[#101827] px-3 py-2 text-[#B0BAC9] transition-colors hover:border-[#008CFF] hover:bg-[#131D2D] hover:text-white"
+                    className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-cinova-border bg-cinova-card px-3 py-2 text-cinova-secondary-text transition-colors hover:border-cinova-gold hover:bg-cinova-elevated hover:text-white"
                   >
                     <SwitchCamera className="h-4 w-4" />
                   </button>
@@ -1614,7 +1614,7 @@ export default function CallOverlay() {
                   onClick={onEndCall}
                   title="End call"
                   aria-label="End call"
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-500/50 bg-red-600 font-bold text-white transition-colors hover:bg-red-500 ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-cinova-danger-border bg-red-600 font-bold text-white transition-colors hover:bg-red-500 ${
                     isVideoMinimized
                       ? 'h-8 w-8 shrink-0'
                       : 'min-h-[42px] px-3.5 py-2 text-xs sm:px-4'
@@ -1662,15 +1662,15 @@ export default function CallOverlay() {
             role="alert"
             className={`flex items-start justify-between gap-3 rounded-2xl border p-4 shadow-2xl ${
               callState === 'error'
-                ? 'border-red-500/50 bg-[#1c090c] text-red-100'
-                : 'border-[#263449] bg-[#101827] text-white'
+                ? 'border-cinova-danger-border bg-cinova-danger-bg text-red-100'
+                : 'border-cinova-border bg-cinova-card text-white'
             }`}
           >
             <div className="flex min-w-0 items-start gap-2.5">
               {callState === 'error' ? (
-                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-400" />
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-cinova-danger" />
               ) : (
-                <PhoneOff className="mt-0.5 h-4 w-4 shrink-0 text-[#00D4FF]" />
+                <PhoneOff className="mt-0.5 h-4 w-4 shrink-0 text-cinova-gold" />
               )}
               <div className="min-w-0">
                 <p className="text-xs font-bold text-white">
@@ -1698,7 +1698,7 @@ export default function CallOverlay() {
               type="button"
               onClick={onDismissBanner}
               aria-label="Dismiss call notice"
-              className="rounded-lg p-1 text-white/70 hover:bg-white/10 hover:text-white"
+              className="rounded-lg p-1 text-[#AAA69C] hover:bg-white/10 hover:text-[#F5F3EE]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1721,7 +1721,7 @@ export default function CallOverlay() {
               onPointerMove={handleDragPointerMove}
               onPointerUp={handleDragPointerUp}
               onPointerCancel={handleDragPointerUp}
-              className="animate-scale-pop flex cursor-grab touch-none items-center gap-2 rounded-2xl border border-[#008CFF]/80 bg-[#101827]/95 px-2.5 py-2 shadow-2xl backdrop-blur-sm active:cursor-grabbing"
+              className="animate-scale-pop flex cursor-grab touch-none items-center gap-2 rounded-2xl border border-cinova-gold/80 bg-cinova-card/95 px-2.5 py-2 shadow-2xl backdrop-blur-sm active:cursor-grabbing"
             >
               <span
                 className={`h-2.5 w-2.5 shrink-0 rounded-full ${
@@ -1729,7 +1729,7 @@ export default function CallOverlay() {
                     ? 'bg-emerald-400'
                     : effectiveStatus === 'reconnecting'
                     ? 'animate-ping bg-amber-400'
-                    : 'animate-pulse bg-[#00B7FF]'
+                    : 'animate-pulse bg-cinova-gold'
                 }`}
               />
               <button
@@ -1741,7 +1741,7 @@ export default function CallOverlay() {
                 <p className="truncate text-[11px] font-bold text-white">
                   {callType === 'video' ? 'Video' : 'Voice'} · {statusLabel}
                 </p>
-                <p className="truncate text-[10px] text-[#8896AB]">
+                <p className="truncate text-[10px] text-cinova-muted">
                   {activeCallRoomTitle || 'Active Call'}
                 </p>
               </button>
@@ -1752,7 +1752,7 @@ export default function CallOverlay() {
                   onClick={handleCycleCorner}
                   title={`Move window (${CORNER_LABELS[floatingCorner]})`}
                   aria-label="Move floating call window to another corner"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#B0BAC9] hover:border-[#008CFF] hover:text-white"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-cinova-border bg-cinova-elevated text-cinova-secondary-text hover:border-cinova-gold hover:text-white"
                 >
                   <CornerUpRight className="h-3.5 w-3.5" />
                 </button>
@@ -1763,8 +1763,8 @@ export default function CallOverlay() {
                   aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
                   className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border ${
                     isMuted
-                      ? 'border-red-500/50 bg-[#1c090c] text-red-200'
-                      : 'border-[#263449] bg-[#131D2D] text-white'
+                      ? 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger'
+                      : 'border-cinova-border bg-cinova-elevated text-white'
                   }`}
                 >
                   {isMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -1774,7 +1774,7 @@ export default function CallOverlay() {
                   onClick={() => setWidgetCollapsed(false)}
                   title="Expand voice call"
                   aria-label="Expand voice call"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#008CFF]/60 bg-[#0B1A33] text-[#00D4FF] hover:bg-[#008CFF] hover:text-white"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-cinova-gold/60 bg-cinova-gold-muted text-cinova-gold hover:bg-cinova-gold hover:text-cinova-on-gold"
                 >
                   <YouTubeMaximizeIcon className="h-3.5 w-3.5" />
                 </button>
@@ -1783,14 +1783,14 @@ export default function CallOverlay() {
                   onClick={onEndCall}
                   title="End call"
                   aria-label="End call"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-500/50 bg-red-600 text-white hover:bg-red-500"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-cinova-danger-border bg-red-600 text-white hover:bg-red-500"
                 >
                   <PhoneOff className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
           ) : (
-            <div className="animate-scale-pop relative w-[268px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-[#008CFF]/80 bg-[#101827]/96 p-2.5 shadow-2xl backdrop-blur-sm sm:w-[316px] sm:p-3">
+            <div className="animate-scale-pop relative w-[268px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-cinova-gold/80 bg-cinova-card/96 p-2.5 shadow-2xl backdrop-blur-sm sm:w-[316px] sm:p-3">
               {/* Touch-Friendly Drag Handle Header (touch-none stops page scroll while dragging) */}
               <div
                 onPointerDown={handleDragPointerDown}
@@ -1801,7 +1801,7 @@ export default function CallOverlay() {
                 className="flex cursor-grab touch-none items-center justify-between gap-1.5 select-none active:cursor-grabbing"
               >
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <GripHorizontal className="h-4 w-4 shrink-0 text-[#5B6B84]" />
+                  <GripHorizontal className="h-4 w-4 shrink-0 text-cinova-muted" />
                   <div className="relative flex shrink-0 items-center -space-x-2">
                     {(remoteParticipants.length > 0 ? remoteParticipants : [user])
                       .slice(0, 2)
@@ -1810,7 +1810,7 @@ export default function CallOverlay() {
                           key={p?.id || 'me'}
                           src={p?.avatar}
                           name={p?.name}
-                          sizeClass="h-7 w-7 text-[10px] ring-2 ring-[#101827]"
+                          sizeClass="h-7 w-7 text-[10px] ring-2 ring-cinova-card"
                         />
                       ))}
                   </div>
@@ -1822,7 +1822,7 @@ export default function CallOverlay() {
                             ? 'bg-emerald-400'
                             : effectiveStatus === 'reconnecting'
                             ? 'animate-ping bg-amber-400'
-                            : 'animate-pulse bg-[#00B7FF]'
+                            : 'animate-pulse bg-cinova-gold'
                         }`}
                       />
                       <p className="truncate text-xs font-bold text-white">
@@ -1831,9 +1831,9 @@ export default function CallOverlay() {
                           : activeCallRoomTitle || 'Active Call'}
                       </p>
                     </div>
-                    <p className="flex items-center gap-1 truncate font-mono text-[10px] text-[#00D4FF]">
+                    <p className="flex items-center gap-1 truncate font-mono text-[10px] text-cinova-gold">
                       {effectiveStatus === 'reconnecting' && (
-                        <RefreshCw className="h-2.5 w-2.5 shrink-0 animate-spin text-amber-300" />
+                        <RefreshCw className="h-2.5 w-2.5 shrink-0 animate-spin text-cinova-warning" />
                       )}
                       <span>{statusLabel}</span>
                     </p>
@@ -1846,7 +1846,7 @@ export default function CallOverlay() {
                     onClick={handleCycleCorner}
                     title={`Move call window (${CORNER_LABELS[floatingCorner]})`}
                     aria-label="Move floating call window to another corner"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-white"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-cinova-border bg-cinova-elevated text-cinova-secondary-text transition-colors hover:border-cinova-gold hover:text-white"
                   >
                     <CornerUpRight className="h-3.5 w-3.5" />
                   </button>
@@ -1855,7 +1855,7 @@ export default function CallOverlay() {
                     onClick={() => setWidgetCollapsed(true)}
                     title="Minimize call window"
                     aria-label="Minimize call window to compact bar"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#263449] bg-[#131D2D] text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-white"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-cinova-border bg-cinova-elevated text-cinova-secondary-text transition-colors hover:border-cinova-gold hover:text-white"
                   >
                     <YouTubeMinimizeIcon className="h-3.5 w-3.5" />
                   </button>
@@ -1866,7 +1866,7 @@ export default function CallOverlay() {
                 <button
                   type="button"
                   onClick={unlockAudio}
-                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-[#291b06] px-2.5 py-1.5 text-[11px] font-semibold text-amber-200"
+                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-cinova-warning-border bg-cinova-warning-bg px-2.5 py-1.5 text-[11px] font-semibold text-cinova-warning"
                 >
                   <Volume2 className="h-3.5 w-3.5" />
                   Tap to enable call audio
@@ -1874,7 +1874,7 @@ export default function CallOverlay() {
               )}
 
               {(callError || (statusNote && effectiveStatus !== 'connected')) && (
-                <p className="mt-2 break-words rounded-lg border border-[#1B263B] bg-[#050B18] px-2.5 py-1.5 text-[11px] text-[#A1AAB8]">
+                <p className="mt-2 break-words rounded-lg border border-cinova-border-subtle bg-cinova-secondary px-2.5 py-1.5 text-[11px] text-cinova-secondary-text">
                   {callError || statusNote}
                 </p>
               )}
@@ -1909,8 +1909,8 @@ export default function CallOverlay() {
                   aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
                   className={`inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-xl border px-2 text-[11px] font-semibold transition-colors ${
                     isMuted
-                      ? 'border-red-500/50 bg-[#1c090c] text-red-200'
-                      : 'border-[#263449] bg-[#131D2D] text-white hover:border-[#008CFF]'
+                      ? 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger'
+                      : 'border-cinova-border bg-cinova-elevated text-white hover:border-cinova-gold'
                   }`}
                 >
                   {isMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -1924,8 +1924,8 @@ export default function CallOverlay() {
                   aria-label={isSpeakerOff ? 'Turn speaker on' : 'Mute speaker'}
                   className={`inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-xl border px-2 text-[11px] font-semibold transition-colors ${
                     isSpeakerOff
-                      ? 'border-red-500/50 bg-[#1c090c] text-red-200'
-                      : 'border-[#263449] bg-[#131D2D] text-white hover:border-[#008CFF]'
+                      ? 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger'
+                      : 'border-cinova-border bg-cinova-elevated text-white hover:border-cinova-gold'
                   }`}
                 >
                   {isSpeakerOff ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -1940,8 +1940,8 @@ export default function CallOverlay() {
                     aria-label={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
                     className={`inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-xl border px-2 text-[11px] font-semibold transition-colors ${
                       isVideoOff
-                        ? 'border-red-500/50 bg-[#1c090c] text-red-200'
-                        : 'border-[#263449] bg-[#131D2D] text-white hover:border-[#008CFF]'
+                        ? 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger'
+                        : 'border-cinova-border bg-cinova-elevated text-white hover:border-cinova-gold'
                     }`}
                   >
                     {isVideoOff ? <VideoOff className="h-3.5 w-3.5" /> : <Video className="h-3.5 w-3.5" />}
@@ -1956,8 +1956,8 @@ export default function CallOverlay() {
                   aria-label="Audio settings"
                   className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                     audioSettingsOpen
-                      ? 'border-[#00B7FF] bg-[#008CFF] text-white'
-                      : 'border-[#263449] bg-[#131D2D] text-[#B0BAC9] hover:border-[#008CFF] hover:text-white'
+                      ? 'border-cinova-gold bg-cinova-gold text-cinova-on-gold'
+                      : 'border-cinova-border bg-cinova-elevated text-cinova-secondary-text hover:border-cinova-gold hover:text-white'
                   }`}
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -1968,7 +1968,7 @@ export default function CallOverlay() {
                   onClick={onEndCall}
                   title="End call"
                   aria-label="End call"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-500/50 bg-red-600 text-white transition-colors hover:bg-red-500"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cinova-danger-border bg-red-600 text-white transition-colors hover:bg-red-500"
                 >
                   <PhoneOff className="h-3.5 w-3.5" />
                 </button>

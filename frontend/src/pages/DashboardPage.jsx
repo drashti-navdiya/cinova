@@ -11,8 +11,7 @@ import { copyToClipboard } from '../utils/clipboard';
 import StreamingPlatformHub from '../components/StreamingPlatformHub';
 import ShareRoomModal from '../components/ShareRoomModal';
 import ScheduledPartiesPanel from '../components/ScheduledPartiesPanel';
-import LottieAnimation from '../components/LottieAnimation';
-import heroAnimationData from '../assets/bdFDNhKTy2.json';
+import { CINEMA_IMAGES, getRoomCoverFallback } from '../assets/images';
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -354,68 +353,67 @@ export default function DashboardPage() {
   const hiddenRoomsCount = Math.max(0, filteredRooms.length - visibleRooms.length);
 
   return (
-    <div className="min-h-full overflow-x-clip bg-[#070B14] text-white">
+    <div className="min-h-full overflow-x-clip bg-cinova-bg text-cinova-text">
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
-        {/* Command Lounge Hero Banner */}
-        <section className="mb-7 overflow-visible rounded-2xl border border-[#263449] bg-[#101827] px-5 py-4 sm:px-8 sm:py-4">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6">
+        {/* Editorial Welcome Hero Banner */}
+        <section className="surface-card mb-8 overflow-hidden rounded-xl">
+          <div className="grid items-center gap-6 p-5 sm:p-7 lg:grid-cols-12 lg:gap-8">
             {/* Left Section */}
-            <div className="min-w-0 flex-1">
-              <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#050B18] px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-[#FFFFFF]">
-                <Zap className="h-3 w-3 fill-current text-[#00D4FF]" />
-                CINOVA Command Lounge
-              </div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-[#FFFFFF] sm:text-4xl">
-                Welcome back, <span className="text-[#00D4FF]">{user?.name}</span>
+            <div className="min-w-0 lg:col-span-7">
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-cinova-gold-text">
+                Your Screening Lounge
+              </p>
+              <h1 className="font-display mt-2 text-2xl font-bold tracking-tight text-cinova-text sm:text-3xl">
+                Welcome back, <span className="text-cinova-gold-text">{user?.name}</span>
               </h1>
-              <p className="mt-2 max-w-xl text-sm text-[#A1AAB8]">
-                Create a private watch room, join a friend with a room code, or continue watching
-                where you left off.
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-cinova-secondary-text">
+                Create a private screening room, join a friend with a room code, or resume where
+                you left off.
               </p>
 
-              {/* Quick Stats & Action Buttons Row */}
-              <div className="mt-4 flex flex-wrap items-center gap-2.5 text-xs">
-                <span className="inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#050B18] px-3.5 py-1.5 font-medium text-[#FFFFFF]">
-                  <span className="h-2 w-2 rounded-full bg-[#008CFF]" />
+              {/* Quick Stats & Action Links */}
+              <div className="mt-5 flex flex-wrap items-center gap-2.5 text-xs">
+                <span className="inline-flex items-center gap-2 rounded-full border border-cinova-border bg-cinova-secondary px-3.5 py-1.5 font-medium text-cinova-text">
+                  <span className="h-1.5 w-1.5 rounded-full bg-cinova-gold" />
                   {activeRoomsCount} Active Room{activeRoomsCount === 1 ? '' : 's'}
                 </span>
                 {continueWatching.length > 0 && (
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[#263449] bg-[#050B18] px-3.5 py-1.5 font-medium text-[#FFFFFF]">
-                    <AssetSvgIcon name="play" className="h-3.5 w-3.5 text-[#00B7FF]" />
+                  <span className="inline-flex items-center gap-2 rounded-full border border-cinova-border bg-cinova-secondary px-3.5 py-1.5 font-medium text-cinova-text">
+                    <AssetSvgIcon name="play" className="h-3.5 w-3.5 text-cinova-gold-text" />
                     {continueWatching.length} To Resume
                   </span>
                 )}
                 <Link
                   to="/buddies"
-                  className="group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[#263449] bg-[#050B18] px-3.5 py-1.5 text-xs font-medium text-[#FFFFFF] shadow-none transition-colors hover:border-[#008CFF] hover:bg-[#008CFF]"
+                  className="btn-secondary inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium"
                 >
-                  <AssetSvgIcon name="addfriend" className="h-3.5 w-3.5 text-[#FFFFFF]" />
+                  <AssetSvgIcon name="addfriend" className="h-3.5 w-3.5 text-cinova-gold-text" />
                   <span>Friends ({onlineBuddyCount} online)</span>
                   {incomingRequests.length > 0 && (
-                    <span className="rounded-full bg-[#008CFF] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#FFFFFF] group-hover:bg-[#050B18]">
+                    <span className="rounded-full bg-cinova-gold px-1.5 py-0.5 text-[10px] font-bold leading-none text-cinova-on-gold">
                       {incomingRequests.length}
                     </span>
                   )}
                 </Link>
                 <Link
                   to="/history"
-                  className="group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[#263449] bg-[#050B18] px-3.5 py-1.5 text-xs font-medium text-[#FFFFFF] shadow-none transition-colors hover:border-[#008CFF] hover:bg-[#008CFF]"
+                  className="btn-secondary inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium"
                 >
-                  <AssetSvgIcon name="watchhistory" className="h-3.5 w-3.5 text-[#FFFFFF]" />
+                  <AssetSvgIcon name="watchhistory" className="h-3.5 w-3.5 text-cinova-gold-text" />
                   <span>Watch History</span>
                 </Link>
               </div>
             </div>
 
-            {/* Right Section: Full-Size Circular Lottie Animation (trimmed transparent canvas margins) */}
-            <div className="-my-6 flex shrink-0 items-center justify-center sm:-my-7 md:-my-7 md:justify-end lg:-my-8">
-              <LottieAnimation
-                animationData={heroAnimationData}
-                loop={true}
-                autoplay={true}
-                ariaLabel="CINOVA watch lounge animation"
-                className="aspect-square w-[220px] max-w-full sm:w-[256px] md:w-[210px] lg:w-[240px] xl:w-[256px]"
-              />
+            {/* Right Section: Natural Cinema Photography */}
+            <div className="hidden lg:col-span-5 lg:block">
+              <div className="overflow-hidden rounded-lg border border-cinova-border bg-black">
+                <img
+                  src={CINEMA_IMAGES.coverTheater}
+                  alt="Private cinema screening theater"
+                  className="aspect-video w-full object-cover"
+                />
+              </div>
             </div>
           </div>
         </section>
@@ -424,16 +422,16 @@ export default function DashboardPage() {
         {roomInvites.length > 0 && (
           <section className="mb-10">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display flex items-center gap-2 text-lg font-bold text-white">
-                <AssetSvgIcon name="video" className="h-5 w-5 text-[#00B7FF]" />
+              <h2 className="font-display flex items-center gap-2 text-lg font-bold text-cinova-text">
+                <AssetSvgIcon name="video" className="h-5 w-5 text-cinova-gold-text" />
                 Direct Room Drops ({roomInvites.length})
               </h2>
-              <span className="text-xs text-[#A1AAB8]">One-tap entry—no code needed</span>
+              <span className="text-xs text-cinova-secondary-text">One-tap entry—no code needed</span>
             </div>
 
             {inviteError && (
-              <div className="mb-3 flex items-center gap-2 rounded-xl border border-red-500/45 bg-[#1c090c] p-3 text-xs text-red-200">
-                <AssetSvgIcon name="info" className="h-4 w-4 text-red-400" />
+              <div className="mb-3 flex items-center gap-2 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg p-3 text-xs text-cinova-danger">
+                <AssetSvgIcon name="info" className="h-4 w-4 text-cinova-danger" />
                 <span>{inviteError}</span>
               </div>
             )}
@@ -444,11 +442,11 @@ export default function DashboardPage() {
                 return (
                   <div
                     key={inv.id}
-                    className="relative flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] p-5 transition-colors hover:border-[#008CFF]"
+                    className="relative flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-cinova-border bg-cinova-card p-5 transition-colors hover:border-cinova-gold"
                   >
-                    <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-[#0066FF] via-[#008CFF] to-[#00D4FF]" />
+                    <div className="absolute inset-x-0 top-0 h-0.5 bg-cinova-gold" />
                     <div className="flex items-start gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#263449] bg-[#131D2D] text-xs font-bold text-white">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-cinova-border bg-cinova-elevated text-xs font-bold text-cinova-text">
                         {inv.sender_avatar ? (
                           <img
                             src={inv.sender_avatar}
@@ -460,11 +458,11 @@ export default function DashboardPage() {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#00D4FF]">
+                        <p className="text-xs font-semibold text-cinova-gold-text">
                           {inv.sender_name} invited you
                         </p>
-                        <h3 className="truncate text-sm font-bold text-white">{inv.room_title}</h3>
-                        <p className="mt-0.5 text-[11px] text-[#A1AAB8]">
+                        <h3 className="truncate text-sm font-bold text-cinova-text">{inv.room_title}</h3>
+                        <p className="mt-0.5 text-[11px] text-cinova-secondary-text">
                           {inv.active_member_count} in room
                         </p>
                       </div>
@@ -482,7 +480,7 @@ export default function DashboardPage() {
                       <button
                         onClick={() => handleRespondRoomInvite(inv.id, 'decline')}
                         disabled={isBusy}
-                        className="rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-2.5 text-xs text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-white disabled:opacity-50"
+                        className="rounded-xl border border-cinova-border bg-cinova-elevated px-3 py-2.5 text-xs text-cinova-secondary-text transition-colors hover:border-cinova-gold hover:text-cinova-text disabled:opacity-50"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -503,13 +501,13 @@ export default function DashboardPage() {
               onClick={() =>
                 setActiveDropdown((prev) => (prev === 'create' ? null : 'create'))
               }
-              className={`font-display inline-flex w-full items-center justify-center gap-2 rounded-xl border px-3.5 py-3.5 text-sm font-bold tracking-tight text-white transition-colors sm:gap-2.5 sm:px-5 sm:py-4 sm:text-base ${
+              className={`font-display inline-flex w-full items-center justify-center gap-2 rounded-xl border px-3.5 py-3.5 text-sm font-bold tracking-tight text-cinova-text transition-colors sm:gap-2.5 sm:px-5 sm:py-4 sm:text-base ${
                 activeDropdown === 'create'
-                  ? 'border-[#00B7FF] bg-gradient-to-r from-[#0066FF] via-[#008CFF] to-[#00D4FF]'
-                  : 'border-[#008CFF] bg-gradient-to-r from-[#0066FF] via-[#008CFF] to-[#00D4FF] hover:brightness-110'
+                  ? 'border-cinova-gold bg-cinova-gold'
+                  : 'border-cinova-gold bg-cinova-gold hover:brightness-110'
               }`}
             >
-              <AssetSvgIcon name="add" className="h-4 w-4 text-[#FFFFFF] sm:h-5 sm:w-5" />
+              <AssetSvgIcon name="add" className="h-4 w-4 text-cinova-text sm:h-5 sm:w-5" />
               <span>Create Watch Room</span>
               <ChevronDown
                 className={`h-4 w-4 shrink-0 transition-transform duration-150 sm:h-5 sm:w-5 ${
@@ -524,16 +522,16 @@ export default function DashboardPage() {
               onClick={() =>
                 setActiveDropdown((prev) => (prev === 'join' ? null : 'join'))
               }
-              className={`font-display inline-flex w-full items-center justify-center gap-2 rounded-xl border px-3.5 py-3.5 text-sm font-bold tracking-tight text-white transition-colors sm:gap-2.5 sm:px-5 sm:py-4 sm:text-base ${
+              className={`font-display inline-flex w-full items-center justify-center gap-2 rounded-xl border px-3.5 py-3.5 text-sm font-bold tracking-tight text-cinova-text transition-colors sm:gap-2.5 sm:px-5 sm:py-4 sm:text-base ${
                 activeDropdown === 'join'
-                  ? 'border-[#008CFF] bg-[#131D2D]'
-                  : 'border-[#263449] bg-[#101827] hover:border-[#008CFF] hover:bg-[#131D2D]'
+                  ? 'border-cinova-gold bg-cinova-elevated'
+                  : 'border-cinova-border bg-cinova-card hover:border-cinova-gold hover:bg-cinova-elevated'
               }`}
             >
-              <AssetSvgIcon name="joinroom" className="h-4 w-4 text-[#00B7FF] sm:h-5 sm:w-5" />
+              <AssetSvgIcon name="joinroom" className="h-4 w-4 text-cinova-gold-text sm:h-5 sm:w-5" />
               <span>Join Room</span>
               <ChevronDown
-                className={`h-4 w-4 shrink-0 text-[#A1AAB8] transition-transform duration-150 sm:h-5 sm:w-5 ${
+                className={`h-4 w-4 shrink-0 text-cinova-secondary-text transition-transform duration-150 sm:h-5 sm:w-5 ${
                   activeDropdown === 'join' ? 'rotate-180' : ''
                 }`}
               />
@@ -541,15 +539,15 @@ export default function DashboardPage() {
           </div>
 
           {activeDropdown === 'create' && (
-            <div className="mt-3 w-full min-w-0 overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] p-4 text-[#FFFFFF] sm:p-6">
-              <div className="mb-5 flex items-center justify-between gap-3 border-b border-[#263449] pb-3.5">
+            <div className="mt-3 w-full min-w-0 overflow-hidden rounded-2xl border border-cinova-border bg-cinova-card p-4 text-cinova-text sm:p-6">
+              <div className="mb-5 flex items-center justify-between gap-3 border-b border-cinova-border pb-3.5">
                 <div className="flex items-center gap-3">
-                  <AssetSvgIcon name="add" className="h-5 w-5 text-[#00B7FF]" />
+                  <AssetSvgIcon name="add" className="h-5 w-5 text-cinova-gold-text" />
                   <div>
-                    <h2 className="font-display text-base font-bold tracking-tight text-[#FFFFFF] sm:text-lg">
+                    <h2 className="font-display text-base font-bold tracking-tight text-cinova-text sm:text-lg">
                       Create a Watch Room
                     </h2>
-                    <p className="text-xs text-[#A1AAB8] sm:text-sm">
+                    <p className="text-xs text-cinova-secondary-text sm:text-sm">
                       Unlimited participants · Up to 5 shared video uploads per group
                     </p>
                   </div>
@@ -557,7 +555,7 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setActiveDropdown(null)}
-                  className="rounded-lg p-1.5 text-[#A1AAB8] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF]"
+                  className="rounded-lg p-1.5 text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text"
                   aria-label="Close Create Watch Room dropdown"
                 >
                   <X className="h-4 w-4" />
@@ -565,8 +563,8 @@ export default function DashboardPage() {
               </div>
 
               {createError && (
-                <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/45 bg-[#1c090c] p-3.5 text-xs text-red-200 sm:text-sm">
-                  <AssetSvgIcon name="info" className="h-4 w-4 text-red-400" />
+                <div className="mb-4 flex items-center gap-2 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg p-3.5 text-xs text-cinova-danger sm:text-sm">
+                  <AssetSvgIcon name="info" className="h-4 w-4 text-cinova-danger" />
                   <span>{createError}</span>
                 </div>
               )}
@@ -574,7 +572,7 @@ export default function DashboardPage() {
               <form onSubmit={handleCreateRoom} className="space-y-4">
                 {/* Room Visibility Selector */}
                 <div>
-                  <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]">
+                  <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text">
                     Room Visibility
                   </span>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -584,22 +582,22 @@ export default function DashboardPage() {
                       aria-pressed={visibility === 'private'}
                       className={`flex min-h-[74px] items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
                         visibility === 'private'
-                          ? 'border-[#008CFF] bg-[#0B1A33]'
-                          : 'border-[#263449] bg-[#050B18] hover:border-[#008CFF]'
+                          ? 'border-cinova-gold bg-cinova-gold-muted'
+                          : 'border-cinova-border bg-cinova-secondary hover:border-cinova-gold'
                       }`}
                     >
                       <span
                         className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
                           visibility === 'private'
-                            ? 'border-[#00B7FF]/60 bg-[#008CFF] text-white'
-                            : 'border-[#263449] bg-[#131D2D] text-[#A1AAB8]'
+                            ? 'border-cinova-gold/60 bg-cinova-gold text-cinova-on-gold'
+                            : 'border-cinova-border bg-cinova-elevated text-cinova-secondary-text'
                         }`}
                       >
                         <Lock className="h-4 w-4" />
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-sm font-bold text-white">Private Room</span>
-                        <span className="mt-0.5 block text-xs leading-snug text-[#A1AAB8]">
+                        <span className="block text-sm font-bold text-cinova-text">Private Room</span>
+                        <span className="mt-0.5 block text-xs leading-snug text-cinova-secondary-text">
                           Invite or code only. Supports uploaded videos &amp; YouTube.
                         </span>
                       </span>
@@ -611,22 +609,22 @@ export default function DashboardPage() {
                       aria-pressed={visibility === 'public'}
                       className={`flex min-h-[74px] items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
                         visibility === 'public'
-                          ? 'border-[#008CFF] bg-[#0B1A33]'
-                          : 'border-[#263449] bg-[#050B18] hover:border-[#008CFF]'
+                          ? 'border-cinova-gold bg-cinova-gold-muted'
+                          : 'border-cinova-border bg-cinova-secondary hover:border-cinova-gold'
                       }`}
                     >
                       <span
                         className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
                           visibility === 'public'
-                            ? 'border-[#00B7FF]/60 bg-[#008CFF] text-white'
-                            : 'border-[#263449] bg-[#131D2D] text-[#A1AAB8]'
+                            ? 'border-cinova-gold/60 bg-cinova-gold text-cinova-on-gold'
+                            : 'border-cinova-border bg-cinova-elevated text-cinova-secondary-text'
                         }`}
                       >
                         <Globe className="h-4 w-4" />
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-sm font-bold text-white">Public Room</span>
-                        <span className="mt-0.5 block text-xs leading-snug text-[#A1AAB8]">
+                        <span className="block text-sm font-bold text-cinova-text">Public Room</span>
+                        <span className="mt-0.5 block text-xs leading-snug text-cinova-secondary-text">
                           Listed in Public Rooms. Host controls playback (YouTube only).
                         </span>
                       </span>
@@ -638,7 +636,7 @@ export default function DashboardPage() {
                   <div>
                     <label
                       htmlFor="create-room-title"
-                      className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                      className="mb-2 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
                     >
                       Room Name (Optional)
                     </label>
@@ -649,27 +647,27 @@ export default function DashboardPage() {
                       onChange={(e) => setRoomTitle(e.target.value)}
                       placeholder={`${user?.name || 'Movie'}'s Watch Party`}
                       maxLength={150}
-                      className="w-full min-h-[44px] rounded-xl border border-[#263449] bg-[#050B18] px-4 py-3 text-sm text-[#FFFFFF] placeholder:text-[#8896AB] transition-colors focus:border-[#00B7FF] focus:outline-none sm:text-base"
+                      className="w-full min-h-[44px] rounded-xl border border-cinova-border bg-cinova-secondary px-4 py-3 text-sm text-cinova-text placeholder:text-cinova-muted transition-colors focus:border-cinova-gold focus:outline-none sm:text-base"
                     />
                   </div>
 
                   <div>
-                    <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]">
+                    <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text">
                       Room Capacity
                     </span>
-                    <div className="flex min-h-[44px] items-center justify-between rounded-xl border border-[#008CFF]/50 bg-[#0B1A33] px-4 py-2.5 text-xs font-bold text-[#00D4FF] sm:text-sm">
+                    <div className="flex min-h-[44px] items-center justify-between rounded-xl border border-cinova-gold/50 bg-cinova-gold-muted px-4 py-2.5 text-xs font-bold text-cinova-gold-text sm:text-sm">
                       <span>∞ Unlimited Participants</span>
-                      <span className="text-[10px] font-normal text-[#B0BAC9]">Max 5 uploads</span>
+                      <span className="text-[10px] font-normal text-cinova-secondary-text">Max 5 uploads</span>
                     </div>
                   </div>
                 </div>
 
                 {visibility === 'public' && (
-                  <div className="grid gap-4 rounded-xl border border-[#1B263B] bg-[#050B18] p-4 md:grid-cols-12">
+                  <div className="grid gap-4 rounded-xl border border-cinova-border-subtle bg-cinova-secondary p-4 md:grid-cols-12">
                     <div className="md:col-span-4">
                       <label
                         htmlFor="create-room-category"
-                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
                       >
                         Category
                       </label>
@@ -691,7 +689,7 @@ export default function DashboardPage() {
                     <div className="md:col-span-8">
                       <label
                         htmlFor="create-room-desc"
-                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]"
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text"
                       >
                         Short Description (Optional)
                       </label>
@@ -713,7 +711,7 @@ export default function DashboardPage() {
                   disabled={creating}
                   className="btn-primary font-display inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold tracking-tight disabled:opacity-60 sm:text-base"
                 >
-                  <AssetSvgIcon name="add" className="h-4 w-4 text-[#FFFFFF] sm:h-5 sm:w-5" />
+                  <AssetSvgIcon name="add" className="h-4 w-4 text-cinova-text sm:h-5 sm:w-5" />
                   {creating
                     ? 'Creating Room...'
                     : visibility === 'public'
@@ -725,15 +723,15 @@ export default function DashboardPage() {
           )}
 
           {activeDropdown === 'join' && (
-            <div className="mt-3 w-full min-w-0 overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] p-4 text-[#FFFFFF] sm:p-6">
-              <div className="mb-5 flex items-center justify-between gap-3 border-b border-[#263449] pb-3.5">
+            <div className="mt-3 w-full min-w-0 overflow-hidden rounded-2xl border border-cinova-border bg-cinova-card p-4 text-cinova-text sm:p-6">
+              <div className="mb-5 flex items-center justify-between gap-3 border-b border-cinova-border pb-3.5">
                 <div className="flex items-center gap-3">
-                  <AssetSvgIcon name="joinroom" className="h-5 w-5 text-[#00B7FF]" />
+                  <AssetSvgIcon name="joinroom" className="h-5 w-5 text-cinova-gold-text" />
                   <div>
-                    <h2 className="font-display text-base font-bold tracking-tight text-[#FFFFFF] sm:text-lg">
+                    <h2 className="font-display text-base font-bold tracking-tight text-cinova-text sm:text-lg">
                       Join a Room
                     </h2>
-                    <p className="text-xs text-[#A1AAB8] sm:text-sm">
+                    <p className="text-xs text-cinova-secondary-text sm:text-sm">
                       Enter a room code or paste an invite link from a friend
                     </p>
                   </div>
@@ -741,7 +739,7 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setActiveDropdown(null)}
-                  className="rounded-lg p-1.5 text-[#A1AAB8] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF]"
+                  className="rounded-lg p-1.5 text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text"
                   aria-label="Close Join Room dropdown"
                 >
                   <X className="h-4 w-4" />
@@ -749,24 +747,24 @@ export default function DashboardPage() {
               </div>
 
               {joinError && (
-                <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/45 bg-[#1c090c] p-3.5 text-xs text-red-200 sm:text-sm">
-                  <AssetSvgIcon name="info" className="h-4 w-4 text-red-400" />
+                <div className="mb-4 flex items-center gap-2 rounded-xl border border-cinova-danger-border bg-cinova-danger-bg p-3.5 text-xs text-cinova-danger sm:text-sm">
+                  <AssetSvgIcon name="info" className="h-4 w-4 text-cinova-danger" />
                   <span>{joinError}</span>
                 </div>
               )}
 
               {removedPrompt && (
-                <div className="mb-4 rounded-xl border border-[#263449] bg-[#050B18] p-4 text-xs text-[#FFFFFF] sm:text-sm">
+                <div className="mb-4 rounded-xl border border-cinova-border bg-cinova-secondary p-4 text-xs text-cinova-text sm:text-sm">
                   <p>{removedPrompt.message}</p>
                   {rejoinRequested ? (
-                    <p className="mt-2 font-semibold text-emerald-300">
+                    <p className="mt-2 font-semibold text-cinova-success">
                       Rejoin request sent! Try joining again once the host approves.
                     </p>
                   ) : (
                     <button
                       type="button"
                       onClick={handleSendRejoinRequest}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#263449] bg-[#101827] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:border-[#008CFF] hover:bg-[#008CFF]"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-cinova-border bg-cinova-card px-3.5 py-2 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
                     >
                       <Send className="h-3.5 w-3.5" />
                       Request Host Approval
@@ -777,7 +775,7 @@ export default function DashboardPage() {
 
               <form onSubmit={handleJoinRoom} className="space-y-4">
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#A1AAB8]">
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-cinova-secondary-text">
                     Room Code or Invite Link
                   </label>
                   <div className="relative flex items-center">
@@ -789,13 +787,13 @@ export default function DashboardPage() {
                         setJoinError('');
                       }}
                       placeholder="e.g. ABCD-EF23 or invite link"
-                      className="w-full rounded-xl border border-[#263449] bg-[#050B18] py-3 pl-4 pr-24 text-sm text-[#FFFFFF] placeholder:text-[#718096] transition-colors focus:border-[#00B7FF] focus:outline-none sm:text-base"
+                      className="w-full rounded-xl border border-cinova-border bg-cinova-secondary py-3 pl-4 pr-24 text-sm text-cinova-text placeholder:text-cinova-muted transition-colors focus:border-cinova-gold focus:outline-none sm:text-base"
                     />
                     {joinInput ? (
                       <button
                         type="button"
                         onClick={() => setJoinInput('')}
-                        className="absolute right-3 rounded-lg p-1 text-[#A1AAB8] transition-colors hover:bg-[#131D2D] hover:text-[#FFFFFF]"
+                        className="absolute right-3 rounded-lg p-1 text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text"
                         title="Clear"
                       >
                         <X className="h-4 w-4" />
@@ -804,16 +802,16 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={handlePasteJoin}
-                        className="absolute right-3 inline-flex items-center gap-1.5 rounded-lg border border-[#263449] bg-[#101827] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:border-[#008CFF] hover:bg-[#008CFF]"
+                        className="absolute right-3 inline-flex items-center gap-1.5 rounded-lg border border-cinova-border bg-cinova-card px-3 py-1.5 text-xs font-semibold text-cinova-on-gold transition-colors hover:border-cinova-gold hover:bg-cinova-gold"
                       >
-                        <AssetSvgIcon name="paste" className="h-3.5 w-3.5 text-[#FFFFFF]" />
+                        <AssetSvgIcon name="paste" className="h-3.5 w-3.5 text-cinova-text" />
                         Paste
                       </button>
                     )}
                   </div>
                 </div>
 
-                <p className="text-xs text-[#A1AAB8]">
+                <p className="text-xs text-cinova-secondary-text">
                   Private rooms support unlimited invited members and block unauthorized entry.
                 </p>
 
@@ -822,7 +820,7 @@ export default function DashboardPage() {
                   disabled={joining}
                   className="btn-primary font-display inline-flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold tracking-tight disabled:opacity-60 sm:text-base"
                 >
-                  <AssetSvgIcon name="joinroom" className="h-4 w-4 text-[#FFFFFF] sm:h-5 sm:w-5" />
+                  <AssetSvgIcon name="joinroom" className="h-4 w-4 text-cinova-text sm:h-5 sm:w-5" />
                   {joining ? 'Joining...' : 'Join Private Room'}
                 </button>
               </form>
@@ -834,11 +832,11 @@ export default function DashboardPage() {
         {continueWatching.length > 0 && (
           <section className="mb-10">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display flex items-center gap-2 text-lg font-bold text-white">
-                <AssetSvgIcon name="video" className="h-5 w-5 text-[#00B7FF]" />
+              <h2 className="font-display flex items-center gap-2 text-lg font-bold text-cinova-text">
+                <AssetSvgIcon name="video" className="h-5 w-5 text-cinova-gold-text" />
                 Pick Up Where You Left Off
               </h2>
-              <span className="text-xs text-[#A1AAB8]">Your personal unfinished queue</span>
+              <span className="text-xs text-cinova-secondary-text">Your personal unfinished queue</span>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -847,40 +845,50 @@ export default function DashboardPage() {
                 const pos = Number(item.last_position_seconds || 0);
                 const pct = duration > 0 ? Math.min(100, Math.round((pos / duration) * 100)) : 0;
 
+                const coverSrc =
+                  item.thumbnail_url || getRoomCoverFallback(item.category, item.video_id || item.id);
+
                 return (
                   <div
                     key={item.id}
-                    className="group flex flex-col justify-between rounded-2xl border border-[#263449] bg-[#101827] p-5 transition-colors hover:border-[#008CFF]"
+                    className="surface-card surface-card-hover group flex flex-col justify-between overflow-hidden rounded-xl"
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="line-clamp-1 font-semibold text-white">
-                          {item.video_title}
-                        </h3>
-                        <span className="shrink-0 rounded-full border border-[#263449] bg-[#131D2D] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      <div className="relative aspect-video w-full overflow-hidden bg-black">
+                        <img
+                          src={coverSrc}
+                          alt={item.video_title}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                        <span className="absolute bottom-2 right-2 rounded border border-white/15 bg-[#101010]/85 px-2 py-0.5 font-mono text-[10px] font-medium text-[#C5A45D]">
                           {pct}%
                         </span>
-                      </div>
-                      <p className="mt-1 text-xs text-[#A1AAB8]">
-                        From <span className="text-white">{item.room_title}</span>
-                      </p>
-
-                      <div className="mt-4">
-                        <div className="mb-1.5 flex justify-between font-mono text-[11px] text-[#A1AAB8]">
-                          <span>Paused at {formatDuration(pos)}</span>
-                          <span>{duration ? formatDuration(duration) : '—'}</span>
-                        </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#1B263B]">
+                        <div className="absolute inset-x-0 bottom-0 h-1 bg-[#34312A]">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#0066FF] via-[#008CFF] to-[#00D4FF]"
+                            className="h-full bg-[#C5A45D]"
                             style={{ width: `${pct || 5}%` }}
                           />
                         </div>
                       </div>
+
+                      <div className="p-4">
+                        <h3 className="font-display line-clamp-1 text-sm font-semibold text-cinova-text">
+                          {item.video_title}
+                        </h3>
+                        <p className="mt-1 text-xs text-cinova-secondary-text">
+                          From <span className="text-cinova-text">{item.room_title}</span>
+                        </p>
+                        <div className="mt-2 flex justify-between font-mono text-[11px] text-cinova-muted">
+                          <span>Paused at {formatDuration(pos)}</span>
+                          <span>{duration ? formatDuration(duration) : '—'}</span>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#1B263B] pt-3.5">
-                      <span className="text-[11px] text-[#718096]">
+                    <div className="flex items-center justify-between gap-3 border-t border-cinova-border px-4 py-3">
+                      <span className="text-[11px] text-cinova-muted">
                         {item.room_status === 'active'
                           ? 'Room Active'
                           : getRetentionLabel(item.retention_expires_at)}
@@ -891,9 +899,9 @@ export default function DashboardPage() {
                             ? `/watch/yt/${item.external_video_id}?resume=1`
                             : `/watch/${item.video_id}?resume=1`
                         }
-                        className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
+                        className="btn-primary inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
                       >
-                        <AssetSvgIcon name="play" className="h-3.5 w-3.5 text-[#FFFFFF]" />
+                        <AssetSvgIcon name="play" className="h-3 w-3" />
                         Resume
                       </Link>
                     </div>
@@ -911,33 +919,33 @@ export default function DashboardPage() {
               role="status"
               className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:text-sm ${
                 roomActionNotice.type === 'error'
-                  ? 'border-red-500/45 bg-[#1c090c] text-red-200'
+                  ? 'border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger'
                   : roomActionNotice.type === 'success'
-                  ? 'border-emerald-500/45 bg-[#071f17] text-emerald-200'
-                  : 'border-[#008CFF] bg-[#0B1A33] text-[#00D4FF]'
+                  ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
+                  : 'border-cinova-gold bg-cinova-gold-muted text-cinova-gold-text'
               }`}
             >
               <span>{roomActionNotice.text}</span>
               <button
                 type="button"
                 onClick={() => setRoomActionNotice({ type: '', text: '' })}
-                className="rounded p-1 hover:bg-[#131D2D]"
+                className="rounded p-1 hover:bg-cinova-elevated"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
 
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#263449] bg-[#050B18] px-5 py-3">
-            <h2 className="font-display text-lg font-bold text-white">Your Rooms</h2>
-            <span className="inline-flex items-center gap-2 rounded-lg bg-[#008CFF] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF]">
-              <AssetSvgIcon name="movie" className="h-3.5 w-3.5 text-white" />
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cinova-border bg-cinova-secondary px-5 py-3">
+            <h2 className="font-display text-lg font-bold text-cinova-text">Your Rooms</h2>
+            <span className="inline-flex items-center gap-2 rounded-lg bg-cinova-gold px-3.5 py-1.5 text-xs font-semibold text-cinova-on-gold">
+              <AssetSvgIcon name="movie" className="h-3.5 w-3.5 text-cinova-text" />
               {rooms.length} Total Room{rooms.length === 1 ? '' : 's'}
             </span>
           </div>
 
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[#263449] bg-[#101827] p-1 sm:w-auto sm:min-w-[320px]">
+            <div className="grid w-full grid-cols-3 gap-1 rounded-xl border border-cinova-border bg-cinova-card p-1 sm:w-auto sm:min-w-[320px]">
               {[
                 { id: 'active', label: `Active (${activeRoomsCount})` },
                 { id: 'past', label: `Past (${pastRoomsCount})` },
@@ -952,8 +960,8 @@ export default function DashboardPage() {
                   }}
                   className={`font-display min-h-[38px] rounded-lg px-3 py-1.5 text-center text-xs font-bold tracking-tight transition-colors sm:text-[13px] ${
                     roomFilter === tab.id
-                      ? 'bg-[#0073E6] text-[#FFFFFF]'
-                      : 'text-[#B0BAC9] hover:bg-[#131D2D] hover:text-[#FFFFFF]'
+                      ? 'bg-cinova-gold text-cinova-on-gold'
+                      : 'text-cinova-secondary-text hover:bg-cinova-elevated hover:text-cinova-text'
                   }`}
                 >
                   {tab.label}
@@ -963,7 +971,7 @@ export default function DashboardPage() {
 
             {rooms.length > 3 && (
               <div className="relative w-full sm:w-72">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8896AB]" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cinova-muted" />
                 <input
                   type="search"
                   value={roomSearch}
@@ -980,7 +988,7 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => setRoomSearch('')}
                     aria-label="Clear room search"
-                    className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#8896AB] hover:bg-[#131D2D] hover:text-white"
+                    className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-cinova-muted hover:bg-cinova-elevated hover:text-cinova-text"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -994,21 +1002,21 @@ export default function DashboardPage() {
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="h-44 animate-pulse rounded-2xl border border-[#1B263B] bg-[#101827]"
+                  className="h-44 animate-pulse rounded-2xl border border-cinova-border-subtle bg-cinova-card"
                 />
               ))}
             </div>
           ) : filteredRooms.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#263449] bg-[#101827] p-10 text-center">
-              <AssetSvgIcon name="movie" className="mx-auto h-10 w-10 text-[#8896AB]" />
-              <p className="mt-3 text-sm font-semibold text-white">
+            <div className="rounded-2xl border border-dashed border-cinova-border bg-cinova-card p-10 text-center">
+              <AssetSvgIcon name="movie" className="mx-auto h-10 w-10 text-cinova-muted" />
+              <p className="mt-3 text-sm font-semibold text-cinova-text">
                 {rooms.length === 0
                   ? 'No rooms yet'
                   : normalizedRoomSearch
                   ? 'No matching rooms found'
                   : `No ${roomFilter} rooms`}
               </p>
-              <p className="mt-1 text-xs text-[#B0BAC9]">
+              <p className="mt-1 text-xs text-cinova-secondary-text">
                 {rooms.length === 0
                   ? "Create your first room or enter a friend's room code above."
                   : normalizedRoomSearch
@@ -1026,67 +1034,79 @@ export default function DashboardPage() {
                 const rejoinStatus = room.my_rejoin_status;
                 const isBusyRejoin = rejoiningRoomId === room.id;
 
+                const coverSrc =
+                  room.media_thumbnail || getRoomCoverFallback(room.category, room.id);
+
                 return (
                   <div
                     key={room.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#263449] bg-[#101827] p-5 transition-colors hover:border-[#008CFF]"
+                    className="surface-card surface-card-hover flex flex-col justify-between overflow-hidden rounded-xl"
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          {room.visibility === 'public' ? (
-                            <Globe
-                              className="h-3.5 w-3.5 shrink-0 text-emerald-400"
-                              title="Public Room"
-                              aria-label="Public Room"
-                            />
-                          ) : (
-                            <Lock
-                              className="h-3.5 w-3.5 shrink-0 text-[#8896AB]"
-                              title="Private Room"
-                              aria-label="Private Room"
-                            />
-                          )}
-                          <h3 className="font-display line-clamp-1 text-base font-bold text-white">
-                            {room.title}
-                          </h3>
+                      <div className="relative aspect-video w-full overflow-hidden bg-black">
+                        <img
+                          src={coverSrc}
+                          alt={room.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20" />
+                        <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#101010]/85 px-2.5 py-0.5 text-[10px] font-medium text-[#F5F3EE]">
+                            {room.visibility === 'public' ? (
+                              <>
+                                <Globe className="h-3 w-3 text-[#C5A45D]" />
+                                Public
+                              </>
+                            ) : (
+                              <>
+                                <Lock className="h-3 w-3 text-[#AAA69C]" />
+                                Private
+                              </>
+                            )}
+                          </span>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                              isRemoved && isActive
+                                ? 'border-[#D4B06A]/50 bg-[#101010]/85 text-[#D4B06A]'
+                                : isActive
+                                ? 'border-[#6FAE89]/50 bg-[#101010]/85 text-[#6FAE89]'
+                                : 'border-white/15 bg-[#101010]/85 text-[#AAA69C]'
+                            }`}
+                          >
+                            {isActive && !isRemoved && (
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#6FAE89]" />
+                            )}
+                            {isRemoved && isActive ? 'Removed' : room.status}
+                          </span>
                         </div>
-                        <span
-                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                            isRemoved && isActive
-                              ? 'border border-amber-500/45 bg-[#291b06] text-amber-200'
-                              : isActive
-                              ? 'border border-[#008CFF] bg-[#0B1A33] text-white'
-                              : 'border border-[#1B263B] bg-[#131D2D] text-[#B0BAC9]'
-                          }`}
-                        >
-                          {isActive && !isRemoved && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#00D4FF]" />
-                          )}
-                          {isRemoved && isActive ? 'Removed' : room.status}
-                        </span>
                       </div>
 
-                      <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs text-[#A1AAB8]">
+                      <div className="p-4 pb-0">
+                        <h3 className="font-display line-clamp-1 text-base font-semibold text-cinova-text">
+                          {room.title}
+                        </h3>
+
+                      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-cinova-secondary-text">
                         <span className="inline-flex items-center gap-1">
                           {isHost && (
-                            <AssetSvgIcon name="host" className="h-3.5 w-3.5 text-[#00B7FF]" />
+                            <AssetSvgIcon name="host" className="h-3.5 w-3.5 text-cinova-gold-text" />
                           )}
-                          Host: <span className="text-white">{room.creator_name}</span>
+                          Host: <span className="text-cinova-text">{room.creator_name}</span>
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <AssetSvgIcon name="twopeople" className="h-3.5 w-3.5 text-[#A1AAB8]" />
+                          <AssetSvgIcon name="twopeople" className="h-3.5 w-3.5 text-cinova-secondary-text" />
                           {room.active_member_count} joined
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <AssetSvgIcon name="movie" className="h-3.5 w-3.5 text-[#A1AAB8]" />
+                          <AssetSvgIcon name="movie" className="h-3.5 w-3.5 text-cinova-secondary-text" />
                           {room.available_video_count}{' '}
                           {Number(room.available_video_count) === 1 ? 'video' : 'videos'}
                         </span>
                       </div>
 
-                      <div className="mt-3.5 flex items-center justify-between gap-2 rounded-xl border border-[#1B263B] bg-[#050B18] px-3.5 py-2 text-xs">
-                        <span className="font-mono font-semibold text-white">
+                      <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-cinova-border bg-cinova-secondary px-3 py-2 text-xs">
+                        <span className="font-mono font-semibold text-cinova-text">
                           {room.room_code}
                         </span>
                         {isActive && !isRemoved && (
@@ -1094,12 +1114,12 @@ export default function DashboardPage() {
                             <button
                               type="button"
                               onClick={() => handleCopyInvite(room)}
-                              className="inline-flex items-center gap-1 font-semibold text-[#00D4FF] transition-colors hover:text-white"
+                              className="inline-flex items-center gap-1 font-medium text-cinova-gold-text transition-colors hover:text-cinova-text"
                             >
                               {copiedId === room.id ? (
                                 <>
-                                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                                  <span className="text-emerald-300">Copied</span>
+                                  <Check className="h-3.5 w-3.5 text-cinova-success" />
+                                  <span className="text-cinova-success">Copied</span>
                                 </>
                               ) : (
                                 <>
@@ -1111,18 +1131,19 @@ export default function DashboardPage() {
                             <button
                               type="button"
                               onClick={() => setShareRoomTarget(room)}
-                              className="inline-flex items-center gap-1 rounded-md border border-[#263449] bg-[#131D2D] px-2 py-0.5 font-semibold text-white transition-colors hover:border-[#008CFF]"
+                              className="btn-secondary inline-flex items-center gap-1 rounded px-2 py-0.5 font-medium"
                               title="Share Room"
                             >
-                              <Share2 className="h-3 w-3 text-[#00D4FF]" />
+                              <Share2 className="h-3 w-3 text-cinova-gold-text" />
                               Share
                             </button>
                           </div>
                         )}
                       </div>
+                      </div>
 
                       {isActive && isRemoved && (
-                        <p className="mt-2.5 rounded-lg border border-amber-500/30 bg-[#1a1204] px-2.5 py-1.5 text-[11px] text-amber-200">
+                        <p className="mx-4 mt-2.5 rounded-lg border border-cinova-warning-border bg-cinova-warning-bg px-2.5 py-1.5 text-[11px] text-cinova-warning">
                           {rejoinStatus === 'pending'
                             ? 'Rejoin request pending host approval.'
                             : rejoinStatus === 'approved'
@@ -1134,8 +1155,8 @@ export default function DashboardPage() {
                       )}
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#1B263B] pt-3.5">
-                      <span className="text-[11px] text-[#718096]">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-cinova-border px-4 py-3.5">
+                      <span className="text-[11px] text-cinova-muted">
                         {isActive
                           ? `Created ${formatDateTime(room.created_at)}`
                           : getRetentionLabel(room.retention_expires_at)}
@@ -1148,7 +1169,7 @@ export default function DashboardPage() {
                             onClick={() => setRoomToDelete(room)}
                             title="Delete Room"
                             aria-label={`Delete ${room.title}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-red-500/40 bg-[#1c090c] text-red-300 transition-colors hover:bg-[#2a0d12]"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger transition-colors hover:bg-cinova-danger-bg"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1156,7 +1177,7 @@ export default function DashboardPage() {
 
                         {isActive ? (
                           isRemoved && rejoinStatus === 'pending' ? (
-                            <span className="inline-flex items-center gap-1 rounded-xl border border-amber-500/40 bg-[#291b06] px-3 py-1.5 text-xs font-semibold text-amber-200">
+                            <span className="inline-flex items-center gap-1 rounded-xl border border-cinova-warning-border bg-cinova-warning-bg px-3 py-1.5 text-xs font-semibold text-cinova-warning">
                               <Clock className="h-3.5 w-3.5" />
                               Pending
                             </span>
@@ -1175,7 +1196,7 @@ export default function DashboardPage() {
                               ) : (
                                 <>
                                   <span>{room.my_membership_status === 'left' || rejoinStatus === 'approved' ? 'Rejoin Room' : 'Enter'}</span>
-                                  <AssetSvgIcon name="sitenavigate" className="h-3.5 w-3.5 text-[#FFFFFF]" />
+                                  <AssetSvgIcon name="sitenavigate" className="h-3.5 w-3.5 text-cinova-text" />
                                 </>
                               )}
                             </button>
@@ -1183,7 +1204,7 @@ export default function DashboardPage() {
                         ) : (
                           <Link
                             to="/history"
-                            className="inline-flex items-center gap-1 rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-1.5 text-xs font-medium text-[#A1AAB8] transition-colors hover:border-[#008CFF] hover:text-white"
+                            className="inline-flex items-center gap-1 rounded-xl border border-cinova-border bg-cinova-elevated px-3 py-1.5 text-xs font-medium text-cinova-secondary-text transition-colors hover:border-cinova-gold hover:text-cinova-text"
                           >
                             Replay Vault
                           </Link>
@@ -1288,21 +1309,21 @@ export default function DashboardPage() {
           onClick={(e) => {
             if (e.target === e.currentTarget && !deletingRoom) setRoomToDelete(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
         >
           <div
             role="dialog"
             aria-modal="true"
-            className="animate-scale-pop w-full max-w-md rounded-2xl border border-[#263449] bg-[#101827] p-6"
+            className="animate-scale-pop w-full max-w-md rounded-2xl border border-cinova-border bg-cinova-card p-6"
           >
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-500/45 bg-[#1c090c] text-red-300">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cinova-danger-border bg-cinova-danger-bg text-cinova-danger">
                 <Trash2 className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="font-display text-lg font-bold text-white">Delete Watch Room?</h2>
-                <p className="mt-1 text-xs leading-relaxed text-[#A1AAB8]">
-                  Permanently delete <span className="font-semibold text-white">{roomToDelete.title}</span>?
+                <h2 className="font-display text-lg font-bold text-cinova-text">Delete Watch Room?</h2>
+                <p className="mt-1 text-xs leading-relaxed text-cinova-secondary-text">
+                  Permanently delete <span className="font-semibold text-cinova-text">{roomToDelete.title}</span>?
                   All participants will be notified and disconnected, and room chat and uploaded files will be removed. Personal Watch History records will be preserved.
                 </p>
               </div>
@@ -1312,7 +1333,7 @@ export default function DashboardPage() {
                 type="button"
                 disabled={deletingRoom}
                 onClick={() => setRoomToDelete(null)}
-                className="rounded-xl border border-[#263449] px-4 py-2 text-xs font-semibold text-white hover:bg-[#131D2D] disabled:opacity-50"
+                className="rounded-xl border border-cinova-border px-4 py-2 text-xs font-semibold text-cinova-text hover:bg-cinova-elevated disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -1320,7 +1341,7 @@ export default function DashboardPage() {
                 type="button"
                 disabled={deletingRoom}
                 onClick={handleConfirmDeleteRoom}
-                className="rounded-xl border border-red-500/50 bg-red-700 px-4 py-2 text-xs font-bold text-white hover:bg-red-600 disabled:opacity-50"
+                className="rounded-xl border border-cinova-danger-border bg-red-700 px-4 py-2 text-xs font-bold text-white hover:bg-red-600 disabled:opacity-50"
               >
                 {deletingRoom ? 'Deleting...' : 'Delete Room'}
               </button>

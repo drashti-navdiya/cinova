@@ -450,21 +450,21 @@ export default function YouTubeSyncPlayer({
       className={
         isFullscreen
           ? 'relative flex h-full w-full flex-col bg-black'
-          : 'relative flex w-full flex-col bg-[#050B18]'
+          : 'relative flex w-full flex-col bg-cinova-secondary'
       }
     >
       {/* Top Platform Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#263449] bg-[#101827] px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-cinova-border bg-cinova-card px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-3">
           <PlatformLogo platformId="youtube" compact />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="truncate text-xs font-bold text-[#FFFFFF]">
+              <p className="truncate text-xs font-bold text-[#F5F3EE]">
                 {title || 'YouTube Watch Party'}
               </p>
               <PlayerSyncBadge status={ytSyncStatus} labelOverride={ytBadgeOverride} />
             </div>
-            <p className="mt-0.5 truncate text-[11px] text-[#A1AAB8]">
+            <p className="mt-0.5 truncate text-[11px] text-cinova-secondary-text">
               {!socketConnected
                 ? 'Room socket disconnected — waiting to re-establish sync'
                 : embedError
@@ -483,15 +483,15 @@ export default function YouTubeSyncPlayer({
               onClick={onToggleFullscreenChat}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
                 fullscreenChatOpen
-                  ? 'border-[#00B7FF] bg-[#008CFF] text-[#FFFFFF]'
-                  : 'border-[#263449] bg-[#131D2D] text-[#FFFFFF] hover:border-[#008CFF] hover:bg-[#0B1A33]'
+                  ? 'border-cinova-gold bg-cinova-gold text-cinova-on-gold'
+                  : 'border-cinova-border bg-cinova-elevated text-[#F5F3EE] hover:border-cinova-gold hover:bg-cinova-gold-muted'
               }`}
               title={fullscreenChatOpen ? 'Hide chat dashboard' : 'Open chat dashboard'}
             >
-              <MessageSquare className="h-3.5 w-3.5 text-[#00D4FF]" />
+              <MessageSquare className="h-3.5 w-3.5 text-cinova-gold" />
               <span>Chat</span>
               {unreadChat > 0 && !fullscreenChatOpen && (
-                <span className="rounded-full bg-[#008CFF] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FFFFFF]">
+                <span className="rounded-full bg-cinova-gold px-1.5 py-0.5 font-mono text-[10px] font-bold text-cinova-on-gold">
                   {unreadChat}
                 </span>
               )}
@@ -501,20 +501,20 @@ export default function YouTubeSyncPlayer({
             href={externalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-1.5 text-[11px] font-semibold text-[#FFFFFF] transition-colors hover:border-[#008CFF] hover:bg-[#0B1A33]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-3 py-1.5 text-[11px] font-semibold text-[#F5F3EE] transition-colors hover:border-cinova-gold hover:bg-cinova-gold-muted"
           >
-            <ExternalLink className="h-3.5 w-3.5 text-[#00B7FF]" />
+            <ExternalLink className="h-3.5 w-3.5 text-cinova-gold" />
             <span>Open Platform</span>
           </a>
           <button
             type="button"
             onClick={handleCopyUrl}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#263449] bg-[#131D2D] px-3 py-1.5 text-[11px] font-semibold text-[#FFFFFF] transition-colors hover:border-[#008CFF] hover:bg-[#0B1A33]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-3 py-1.5 text-[11px] font-semibold text-[#F5F3EE] transition-colors hover:border-cinova-gold hover:bg-cinova-gold-muted"
           >
             {copied ? (
-              <Check className="h-3.5 w-3.5 text-emerald-400" />
+              <Check className="h-3.5 w-3.5 text-cinova-success" />
             ) : (
-              <Copy className="h-3.5 w-3.5 text-[#A1AAB8]" />
+              <Copy className="h-3.5 w-3.5 text-cinova-secondary-text" />
             )}
             <span>{copied ? 'Copied!' : 'Copy Link'}</span>
           </button>
@@ -527,14 +527,14 @@ export default function YouTubeSyncPlayer({
 
         {/* Loading Overlay while YouTube IFrame initializes */}
         {!playerReady && !embedError && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#050B18] p-6 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#263449] bg-[#131D2D] text-[#00B7FF]">
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-cinova-secondary p-6 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cinova-border bg-cinova-elevated text-cinova-gold">
               <Loader2 className="h-6 w-6 animate-spin" />
             </div>
-            <p className="font-display mt-4 text-sm font-bold text-[#FFFFFF]">
+            <p className="font-display mt-4 text-sm font-bold text-[#F5F3EE]">
               Loading YouTube Player...
             </p>
-            <p className="mt-1 max-w-sm truncate text-xs text-[#A1AAB8]">
+            <p className="mt-1 max-w-sm truncate text-xs text-cinova-secondary-text">
               {title || 'Preparing synchronized stream'}
             </p>
           </div>
@@ -542,25 +542,25 @@ export default function YouTubeSyncPlayer({
 
         {/* Buffering Status Pill */}
         {playerReady && isBuffering && !embedError && !autoplayBlocked && (
-          <div className="pointer-events-none absolute right-4 top-4 z-20 inline-flex items-center gap-2 rounded-full border border-[#008CFF] bg-[#101827] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF]">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00D4FF]" />
+          <div className="pointer-events-none absolute right-4 top-4 z-20 inline-flex items-center gap-2 rounded-full border border-cinova-gold bg-cinova-card px-3.5 py-1.5 text-xs font-semibold text-[#F5F3EE]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-cinova-gold" />
             <span>Buffering...</span>
           </div>
         )}
 
         {syncNotice && (
-          <div className="pointer-events-none absolute left-4 top-4 z-20 rounded-full border border-[#263449] bg-[#101827] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF]">
+          <div className="pointer-events-none absolute left-4 top-4 z-20 rounded-full border border-cinova-border bg-cinova-card px-3.5 py-1.5 text-xs font-semibold text-[#F5F3EE]">
             {syncNotice}
           </div>
         )}
 
         {autoplayBlocked && !embedError && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/90 p-5 text-center">
-            <div className="max-w-sm rounded-2xl border border-[#263449] bg-[#101827] p-6">
-              <p className="font-display text-sm font-bold text-[#FFFFFF]">
+            <div className="max-w-sm rounded-2xl border border-cinova-border bg-cinova-card p-6">
+              <p className="font-display text-sm font-bold text-[#F5F3EE]">
                 Browser Paused Autoplay
               </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#A1AAB8]">
+              <p className="mt-1.5 text-xs leading-relaxed text-cinova-secondary-text">
                 Tap below to start YouTube playback and align with your room.
               </p>
               <button
@@ -576,21 +576,21 @@ export default function YouTubeSyncPlayer({
         )}
 
         {embedError && (
-          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#101827] p-6 text-center">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-500/45 bg-[#291b06] text-amber-300">
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-cinova-card p-6 text-center">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-cinova-warning-border bg-cinova-warning-bg text-cinova-warning">
               <AlertTriangle className="h-6 w-6" />
             </div>
-            <h3 className="font-display text-base font-bold text-[#FFFFFF]">
+            <h3 className="font-display text-base font-bold text-[#F5F3EE]">
               Embedded Playback Not Permitted
             </h3>
-            <p className="mt-2 max-w-md text-xs leading-relaxed text-[#A1AAB8]">{embedError}</p>
+            <p className="mt-2 max-w-md text-xs leading-relaxed text-cinova-secondary-text">{embedError}</p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={handleRetryEmbed}
                 className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
               >
-                <RotateCcw className="h-3.5 w-3.5 text-[#00B7FF]" />
+                <RotateCcw className="h-3.5 w-3.5 text-cinova-gold" />
                 Retry Embed
               </button>
               <a
@@ -608,9 +608,9 @@ export default function YouTubeSyncPlayer({
                 className="btn-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold"
               >
                 {copied ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  <Check className="h-3.5 w-3.5 text-cinova-success" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5 text-[#A1AAB8]" />
+                  <Copy className="h-3.5 w-3.5 text-cinova-secondary-text" />
                 )}
                 {copied ? 'Copied!' : 'Copy Link'}
               </button>
@@ -621,9 +621,9 @@ export default function YouTubeSyncPlayer({
 
       {/* Synchronized Room Controls Bar */}
       {!embedError && (
-        <div className="border-t border-[#263449] bg-[#101827] px-3 py-2.5 sm:px-4 sm:py-3">
+        <div className="border-t border-cinova-border bg-cinova-card px-3 py-2.5 sm:px-4 sm:py-3">
           <div className="mb-2 flex items-center gap-2 sm:mb-2.5 sm:gap-3">
-            <span className="w-10 text-right font-mono text-[11px] text-[#FFFFFF] sm:w-12 sm:text-xs">
+            <span className="w-10 text-right font-mono text-[11px] text-[#F5F3EE] sm:w-12 sm:text-xs">
               {formatDuration(currentTime)}
             </span>
             <input
@@ -639,7 +639,7 @@ export default function YouTubeSyncPlayer({
               onTouchEnd={(e) => handleSeekTo(Number(e.currentTarget.value))}
               className="cinema-slider flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             />
-            <span className="w-10 font-mono text-[11px] text-[#A1AAB8] sm:w-12 sm:text-xs">
+            <span className="w-10 font-mono text-[11px] text-cinova-secondary-text sm:w-12 sm:text-xs">
               {formatDuration(duration)}
             </span>
           </div>
@@ -675,9 +675,9 @@ export default function YouTubeSyncPlayer({
                 onClick={() => handleRelativeSkip(-10)}
                 title="Backward 10 seconds for all"
                 aria-label="Rewind 10 seconds"
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[#263449] bg-[#131D2D] px-2.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:border-[#008CFF] hover:bg-[#0B1A33] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3"
+                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-cinova-border bg-cinova-elevated px-2.5 py-2 text-xs font-semibold text-[#F5F3EE] transition-colors hover:border-cinova-gold hover:bg-cinova-gold-muted disabled:cursor-not-allowed disabled:opacity-50 sm:px-3"
               >
-                <Rewind className="h-3.5 w-3.5 text-[#00B7FF]" />
+                <Rewind className="h-3.5 w-3.5 text-cinova-gold" />
                 <span>-10s</span>
               </button>
 
@@ -687,10 +687,10 @@ export default function YouTubeSyncPlayer({
                 onClick={() => handleRelativeSkip(10)}
                 title="Forward 10 seconds for all"
                 aria-label="Forward 10 seconds"
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[#263449] bg-[#131D2D] px-2.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:border-[#008CFF] hover:bg-[#0B1A33] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3"
+                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-cinova-border bg-cinova-elevated px-2.5 py-2 text-xs font-semibold text-[#F5F3EE] transition-colors hover:border-cinova-gold hover:bg-cinova-gold-muted disabled:cursor-not-allowed disabled:opacity-50 sm:px-3"
               >
                 <span>+10s</span>
-                <FastForward className="h-3.5 w-3.5 text-[#00B7FF]" />
+                <FastForward className="h-3.5 w-3.5 text-cinova-gold" />
               </button>
 
               <button
@@ -699,10 +699,10 @@ export default function YouTubeSyncPlayer({
                 onClick={handleSyncClick}
                 title={socketConnected ? 'Resync with room' : 'Waiting for room socket connection'}
                 aria-label="Resync with room"
-                className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1.5 rounded-xl border border-[#263449] bg-[#131D2D] px-2.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:border-[#008CFF] hover:bg-[#0B1A33] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3"
+                className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated px-2.5 py-2 text-xs font-semibold text-[#F5F3EE] transition-colors hover:border-cinova-gold hover:bg-cinova-gold-muted disabled:cursor-not-allowed disabled:opacity-50 sm:px-3"
               >
                 <RefreshCw
-                  className={`h-3.5 w-3.5 text-[#00B7FF] ${syncPending ? 'animate-spin' : ''}`}
+                  className={`h-3.5 w-3.5 text-cinova-gold ${syncPending ? 'animate-spin' : ''}`}
                 />
                 <span className="hidden sm:inline">{syncPending ? 'Syncing...' : 'Sync'}</span>
               </button>
@@ -722,7 +722,7 @@ export default function YouTubeSyncPlayer({
                   }
                 }}
                 aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
-                className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-transparent p-2 text-[#A1AAB8] transition-colors hover:border-[#263449] hover:bg-[#131D2D] hover:text-[#FFFFFF]"
+                className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-transparent p-2 text-cinova-secondary-text transition-colors hover:border-cinova-border hover:bg-cinova-elevated hover:text-[#F5F3EE]"
                 title={isMuted ? 'Unmute' : 'Mute'}
               >
                 {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
@@ -751,7 +751,7 @@ export default function YouTubeSyncPlayer({
                 type="button"
                 onClick={onToggleFullscreen}
                 aria-label={isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}
-                className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1.5 rounded-xl border border-[#263449] bg-[#131D2D] p-2 text-[#FFFFFF] transition-colors hover:border-[#008CFF] hover:bg-[#0B1A33]"
+                className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1.5 rounded-xl border border-cinova-border bg-cinova-elevated p-2 text-[#F5F3EE] transition-colors hover:border-cinova-gold hover:bg-cinova-gold-muted"
                 title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
               >
                 {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}

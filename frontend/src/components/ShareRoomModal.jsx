@@ -59,31 +59,31 @@ export default function ShareRoomModal({ open, room, onClose }) {
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="share-room-modal-title"
-        className="animate-scale-pop w-full max-w-md overflow-hidden rounded-2xl border border-[#263449] bg-[#101827]"
+        className="animate-scale-pop w-full max-w-md overflow-hidden rounded-2xl border border-cinova-border bg-cinova-card"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-[#263449] bg-[#050B18] px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-cinova-border bg-cinova-secondary px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#008CFF] bg-[#0B1A33] text-[#00D4FF]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-cinova-gold bg-cinova-gold-muted text-cinova-gold">
               <Share2 className="h-4 w-4" />
             </span>
             <div>
-              <h2 id="share-room-modal-title" className="font-display text-base font-bold text-white">
+              <h2 id="share-room-modal-title" className="font-display text-base font-bold text-cinova-text">
                 Share Watch Room
               </h2>
-              <p className="max-w-[240px] truncate text-xs text-[#A1AAB8]">{room.title}</p>
+              <p className="max-w-[240px] truncate text-xs text-cinova-secondary-text">{room.title}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close share dialog"
-            className="rounded-lg p-1.5 text-[#A1AAB8] transition-colors hover:bg-[#131D2D] hover:text-white"
+            className="rounded-lg p-1.5 text-cinova-secondary-text transition-colors hover:bg-cinova-elevated hover:text-cinova-text"
           >
             <X className="h-4 w-4" />
           </button>
@@ -91,12 +91,12 @@ export default function ShareRoomModal({ open, room, onClose }) {
 
         <div className="space-y-4 p-5">
           {/* Room Code Display */}
-          <div className="rounded-xl border border-[#263449] bg-[#050B18] p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A1AAB8]">
+          <div className="rounded-xl border border-cinova-border bg-cinova-secondary p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-cinova-secondary-text">
               Unique Room Code
             </p>
             <div className="mt-2 flex items-center justify-between gap-3">
-              <span className="font-mono text-2xl font-bold tracking-widest text-[#00D4FF]">
+              <span className="font-mono text-2xl font-bold tracking-widest text-cinova-gold">
                 {room.room_code}
               </span>
               <button
@@ -104,7 +104,7 @@ export default function ShareRoomModal({ open, room, onClose }) {
                 onClick={() => handleCopy(room.room_code, 'code')}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
                   copiedKey === 'code'
-                    ? 'border-emerald-500/45 bg-[#071f17] text-emerald-300'
+                    ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
                     : 'btn-primary'
                 }`}
               >
@@ -125,7 +125,7 @@ export default function ShareRoomModal({ open, room, onClose }) {
 
           {/* Shareable Link */}
           <div>
-            <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-[#A1AAB8]">
+            <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-cinova-secondary-text">
               Invitation Link
             </label>
             <div className="flex items-center gap-2">
@@ -141,8 +141,8 @@ export default function ShareRoomModal({ open, room, onClose }) {
                 onClick={() => handleCopy(inviteUrl, 'link')}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-colors ${
                   copiedKey === 'link'
-                    ? 'border-emerald-500/45 bg-[#071f17] text-emerald-300'
-                    : 'border-[#263449] bg-[#131D2D] text-white hover:border-[#008CFF] hover:bg-[#0B1A33]'
+                    ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
+                    : 'border-cinova-border bg-cinova-elevated text-cinova-text hover:border-cinova-gold hover:bg-cinova-gold-muted'
                 }`}
               >
                 {copiedKey === 'link' ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
@@ -157,7 +157,7 @@ export default function ShareRoomModal({ open, room, onClose }) {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-[#071f17] px-3.5 py-2.5 text-xs font-bold text-emerald-200 transition-colors hover:bg-[#0b2e22]"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-cinova-success-border bg-cinova-success-bg px-3.5 py-2.5 text-xs font-bold text-cinova-success transition-colors hover:bg-cinova-success-bg"
             >
               <MessageCircle className="h-4 w-4" />
               WhatsApp
@@ -166,7 +166,7 @@ export default function ShareRoomModal({ open, room, onClose }) {
               href={telegramUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-[#071929] px-3.5 py-2.5 text-xs font-bold text-sky-200 transition-colors hover:bg-[#0b263d]"
+              className="btn-secondary inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2.5 text-xs font-medium"
             >
               <Send className="h-4 w-4" />
               Telegram
@@ -189,8 +189,8 @@ export default function ShareRoomModal({ open, room, onClose }) {
               onClick={() => handleCopy(shareMessage, 'message')}
               className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-colors ${
                 copiedKey === 'message'
-                  ? 'border-emerald-500/45 bg-[#071f17] text-emerald-300'
-                  : 'border-[#263449] bg-[#131D2D] text-white hover:border-[#008CFF]'
+                  ? 'border-cinova-success-border bg-cinova-success-bg text-cinova-success'
+                  : 'border-cinova-border bg-cinova-elevated text-cinova-text hover:border-cinova-gold'
               }`}
             >
               {copiedKey === 'message' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}

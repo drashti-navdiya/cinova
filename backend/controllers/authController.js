@@ -10,6 +10,7 @@ import {
 } from '../utils/helpers.js';
 import { isSafeAvatarUrl, verifyImageMagicBytes } from '../utils/fileValidation.js';
 import { forceDisconnectUserPresence, setUserManualStatus } from '../services/presenceService.js';
+import { trackAnalyticsEvent, trackDailyActiveUser } from '../services/analyticsService.js';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,32}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -81,6 +82,14 @@ export const register = async (req, res) => {
     const user = rows[0];
     const token = signAuthToken(user);
 
+    trackAnalyticsEvent({
+      eventType: 'user_register',
+      userId: user.id,
+      entityId: user.id,
+      dedupKey: `register:${user.id}`,
+    });
+    trackDailyActiveUser(user.id);
+
     return res.status(201).json({
       success: true,
       message: 'Account created successfully.',
@@ -121,6 +130,14 @@ export const login = async (req, res) => {
     }
 
     const token = signAuthToken(user);
+
+    trackAnalyticsEvent({
+      eventType: 'user_login',
+      userId: user.id,
+      entityId: user.id,
+    });
+    trackDailyActiveUser(user.id);
+
     return res.json({
       success: true,
       message: 'Login successful.',

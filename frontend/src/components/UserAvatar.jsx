@@ -10,8 +10,8 @@ export default function UserAvatar({
   name = '',
   sizeClass = 'h-9 w-9',
   textClass = 'text-xs',
-  borderClass = 'border border-[#263449]',
-  bgClass = 'bg-[#131D2D]',
+  borderClass = 'border border-cinova-border',
+  bgClass = 'bg-cinova-secondary',
   className = '',
   loading = 'lazy',
   children,
@@ -26,7 +26,7 @@ export default function UserAvatar({
 
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ${sizeClass} ${textClass} ${borderClass} ${bgClass} ${className}`}
+      className={`relative inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-cinova-text ${sizeClass} ${textClass} ${borderClass} ${bgClass} ${className}`}
     >
       {showImage ? (
         <img
